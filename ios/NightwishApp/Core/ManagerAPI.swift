@@ -60,7 +60,8 @@ extension AppModel {
     }
 
     func getList(_ path: String) async throws -> [JSON] {
-        objects(try await call { try await $0.get(path) })
+        let value: Any = try await call { api in try await api.get(path) }
+        return objects(value)
     }
 
     @discardableResult

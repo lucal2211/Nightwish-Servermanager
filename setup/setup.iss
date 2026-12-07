@@ -135,7 +135,7 @@ begin
   Result := True;
   if CurPageID = wpSelectDir then begin
     IstUpdate := FileExists(ExpandConstant('{app}\Monitor\config.json'));
-    if IstUpdate then MsgBox(CustomMessage('UpdateHinweis'), mbInformation, MB_OK);
+    if IstUpdate and not WizardSilent then MsgBox(CustomMessage('UpdateHinweis'), mbInformation, MB_OK);
   end;
   if CurPageID = KontoSeite.ID then begin
     Name := Trim(KontoSeite.Values[0]);
@@ -166,6 +166,7 @@ var
   R: Integer;
 begin
   if CurStep = ssPostInstall then begin
+    IstUpdate := FileExists(ExpandConstant('{app}\Monitor\config.json'));
     WizardForm.StatusLabel.Caption := CustomMessage('Einrichten');
     Args := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install.ps1') + '" -Unbeaufsichtigt -Ziel "' + ExpandConstant('{app}') + '"';
     if not IstUpdate then begin

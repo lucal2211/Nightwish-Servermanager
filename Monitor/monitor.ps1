@@ -975,7 +975,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         "/api/anmeldeinfo" { Send-Json $ctx @{ registrierung = $(if (Test-Pro) { $RegModus } else { "aus" }) }; return $true }
         # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
         # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
-        "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and [string]$K.ProFreigabe -ne "eigentuemer") { try { $proBis = ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } catch {} }
+        "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and -not $K.ProFreigabe) { try { $proBis = ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } catch {} }
             Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl") }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()

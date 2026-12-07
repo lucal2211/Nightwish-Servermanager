@@ -18,7 +18,10 @@
   .marke span { font-size:18px; font-weight:500; letter-spacing:.02em; } .marke b { color:#e8b640; font-weight:800; letter-spacing:.06em; }
   .kpi { display:flex; gap:28px; margin-left:auto; }
   .kpi div { text-align:right; } .kpi b { display:block; font-size:20px; font-variant-numeric:tabular-nums; } .kpi span { color:var(--muted); font-size:12px; }
-  nav { display:flex; gap:4px; padding:0 24px; background:var(--panel); border-bottom:1px solid var(--line); }
+  nav { display:flex; flex-wrap:wrap; gap:4px; padding:0 24px; background:var(--panel); border-bottom:1px solid var(--line); }
+nav .ark-sub { flex-basis:100%; display:flex; gap:2px; border-top:1px solid var(--line); margin:0 -24px; padding:0 24px 0 36px; background:var(--panel2); }
+nav .ark-sub.versteckt { display:none; }
+nav .ark-sub button { padding:7px 12px; font-size:13px; }
   nav button { background:none; border:0; color:var(--muted); padding:10px 14px; cursor:pointer; font:inherit; border-bottom:2px solid transparent; }
   nav button.aktiv { color:var(--text); border-bottom-color:var(--accent); }
   main { padding:20px 24px; max-width:none; margin:0 auto; }
@@ -139,17 +142,20 @@
 </header>
 <nav>
   <button data-seite="dashboard" class="aktiv">Dashboard</button>
-  <button data-seite="uebersicht" data-recht="ark">ARK</button>
-  <button data-seite="verlauf" data-recht="ark">ARK-Verlauf</button>
-  <button data-seite="spieler" data-recht="spieler" data-modul="ark">Spieler</button>
-  <button data-seite="nachricht" data-recht="nachricht" data-modul="ark">Nachricht senden</button>
-  <button data-seite="servereinst" data-recht="servermanager" data-modul="ark">ARK-Verwaltung</button>
+  <button data-arkhaupt="1" data-recht="ark">ARK</button>
   <button data-seite="spiel-minecraft" data-recht="minecraft">Minecraft</button>
   <button data-seite="spiel-palworld" data-recht="palworld">Palworld</button>
   <button data-seite="spiel-fs25" data-recht="fs25">FS25</button>
   <button data-seite="spiel-7d2d" data-recht="7d2d">7 Days to Die</button>
   <button data-seite="spiel-subnautica" data-recht="subnautica">Subnautica</button>
   <button data-seite="benutzer" data-recht="admin">Benutzer <span id="offen" class="badge rot versteckt"></span></button>
+  <div class="ark-sub versteckt" id="arkSub">
+    <button data-seite="uebersicht" data-recht="ark">Übersicht</button>
+    <button data-seite="verlauf" data-recht="ark">Verlauf</button>
+    <button data-seite="spieler" data-recht="spieler" data-modul="ark">Spieler</button>
+    <button data-seite="nachricht" data-recht="nachricht" data-modul="ark">Nachricht senden</button>
+    <button data-seite="servereinst" data-recht="servermanager" data-modul="ark">Verwaltung</button>
+  </div>
 </nav>
 <div class="layout">
 <main>
@@ -368,7 +374,7 @@ let farbeVon = {}, status = null, spielerDaten = [], sortierung = { s:"zuletzt",
 // ---------- Navigation ----------
 // Ort in der Adresse merken (#seite/server/unterreiter), damit Neuladen dort bleibt
 function merkeOrt() {
-  const seite = (document.querySelector("nav button.aktiv") || {}).dataset?.seite || "uebersicht";
+  const seite = (document.querySelector("nav button[data-seite].aktiv") || {}).dataset?.seite || "uebersicht";
   const teile = seite === "servereinst" ? [seite, smServer, smReiter] : [seite];
   history.replaceState(null, "", "#" + teile.map(encodeURIComponent).join("/"));
 }
@@ -379,8 +385,10 @@ function stelleOrtWiederHer() {
   if (b && !b.classList.contains("versteckt")) b.click();
 }
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => setTimeout(merkeOrt, 0)));
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("aktiv", x === b));
+function arkSubZeigen() { const akt = document.querySelector("#arkSub button.aktiv"); $("#arkSub").classList.toggle("versteckt", !akt); document.querySelector("[data-arkhaupt]").classList.toggle("aktiv", !!akt); }
+document.querySelector("[data-arkhaupt]").addEventListener("click", () => { const z = [...document.querySelectorAll("#arkSub button")].find(x => !x.classList.contains("versteckt")); if (z) z.click(); });
+document.querySelectorAll("nav button[data-seite]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("aktiv", x === b)); arkSubZeigen();
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("versteckt", s.id !== b.dataset.seite));
   if (b.dataset.seite === "verlauf") ladeVerlauf();
   if (b.dataset.seite === "spieler") ladeSpieler();

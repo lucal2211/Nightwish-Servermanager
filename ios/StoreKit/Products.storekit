@@ -1,0 +1,113 @@
+{
+  "identifier" : "4E1A2C7B",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "49.99",
+      "familyShareable" : true,
+      "internalID" : "6740000003",
+      "localizations" : [
+        {
+          "description" : "Unlocks all manager features for good.",
+          "displayName" : "Pro forever",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Schaltet alle Manager-Funktionen dauerhaft frei.",
+          "displayName" : "Pro dauerhaft",
+          "locale" : "de"
+        }
+      ],
+      "productID" : "de.lucania.nightwish.pro.lifetime",
+      "referenceName" : "Pro dauerhaft",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6740000000",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "de_DE",
+    "_storefront" : "DEU",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21500001",
+      "localizations" : [
+
+      ],
+      "name" : "Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "2.99",
+          "familyShareable" : true,
+          "groupNumber" : 2,
+          "internalID" : "6740000001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "All manager features, billed monthly.",
+              "displayName" : "Pro monthly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Alle Manager-Funktionen, monatlich.",
+              "displayName" : "Pro monatlich",
+              "locale" : "de"
+            }
+          ],
+          "productID" : "de.lucania.nightwish.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro monatlich",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "24.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "6740000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "All manager features, billed yearly.",
+              "displayName" : "Pro yearly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Alle Manager-Funktionen, jährlich.",
+              "displayName" : "Pro jährlich",
+              "locale" : "de"
+            }
+          ],
+          "productID" : "de.lucania.nightwish.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pro jährlich",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

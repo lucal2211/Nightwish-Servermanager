@@ -972,6 +972,9 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         "/login" { Send-Antwort $ctx 200 "text/html; charset=utf-8" ([IO.File]::ReadAllBytes((Join-Path $Basis "login.html"))); return $true }
         "/i18n.js" { Send-Antwort $ctx 200 "application/javascript; charset=utf-8" ([IO.File]::ReadAllBytes((Join-Path $Basis "i18n.js"))); return $true }
         "/api/anmeldeinfo" { Send-Json $ctx @{ registrierung = $RegModus }; return $true }
+        # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
+        # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
+        "/api/info" { Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf") }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()
             if (($sperrIp -and (Test-Gesperrt $Fehlversuche $sperrIp 5)) -or (Test-Gesperrt $FehlNamen $nameKey 10)) {

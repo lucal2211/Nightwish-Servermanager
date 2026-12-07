@@ -1,0 +1,12 @@
+import SwiftUI
+
+enum Brand {
+    static let gold = Color(red: 232 / 255, green: 182 / 255, blue: 64 / 255)
+    static let background = Color(red: 7 / 255, green: 29 / 255, blue: 42 / 255)
+    static let card = Color(red: 14 / 255, green: 44 / 255, blue: 62 / 255)
+}
+
+/// Very small DE/EN helper: German if the device's first language is German, otherwise English.
+func L(_ en: String, _ de: String) -> String {
+    (Locale.preferredLanguages.first ?? "en").hasPrefix("de") ? de : en
+}

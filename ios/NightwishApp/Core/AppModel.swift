@@ -13,7 +13,8 @@ final class AppModel: ObservableObject {
     @Published var locked = false
     @Published var servers: [GameServer] = []
     @Published var games: [String] = []
-    @Published var permissions: [String] = []
+    @Published var permissions = Permissions()
+    @Published var backend = BackendInfo.legacy
     @Published var lastError: String?
     @Published var loading = false
     @Published var lastUpdate: Date?
@@ -29,7 +30,9 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var canControl: Bool { permissions.contains("steuern") || permissions.contains("admin") }
+    var canControl: Bool { permissions.canControl }
+
+    func server(_ id: String) -> GameServer? { servers.first { $0.id == id } }
 
     // MARK: Sign in / out
 
@@ -68,6 +71,8 @@ final class AppModel: ObservableObject {
         HTTPCookieStorage.shared.cookies?.forEach { HTTPCookieStorage.shared.deleteCookie($0) }
         refreshTask?.cancel()
         servers = []
+        permissions = Permissions()
+        backend = .legacy
         signedIn = false
         api = nil
     }
@@ -78,7 +83,8 @@ final class AppModel: ObservableObject {
         do { try await a.login(user: userName, password: pw); return true } catch { lastError = error.localizedDescription; return false }
     }
 
-    private func call<T>(_ op: (Api) async throws -> T) async throws -> T {
+    /// Runs an API call and signs in again once if the session has expired.
+    func call<T>(_ op: (Api) async throws -> T) async throws -> T {
         guard let a = api else { throw ApiError.notLoggedIn }
         do { return try await op(a) } catch ApiError.notLoggedIn {
             if await relogin() { return try await op(a) }
@@ -109,7 +115,7 @@ final class AppModel: ObservableObject {
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                try? await Task.sleep(for: .seconds(15))
                 guard let self, self.signedIn, !self.locked else { continue }
                 await self.refresh()
             }
@@ -119,11 +125,13 @@ final class AppModel: ObservableObject {
     func refresh() async {
         guard signedIn, !locked else { return }
         do {
-            let me = try await call { try await $0.get("api/ich") } as? [String: Any] ?? [:]
-            permissions = (me["rechte"] as? [String]) ?? []
-            let off = (me["aus"] as? [String]) ?? []
-            let admin = permissions.contains("admin")
-            games = Games.order.filter { !off.contains($0) && (admin || permissions.contains($0)) }
+            // api/info is public and new; older backends answer 404 -> keep the legacy feature set
+            if let info = try? await call({ try await $0.get("api/info", as: BackendInfo.self) }) { backend = info }
+
+            let me = try await call { try await $0.get("api/ich", as: Me.self) }
+            permissions = Permissions(rights: Set(me.rechte))
+            let off = me.aus
+            games = Games.order.filter { !off.contains($0) && permissions.has($0) }
 
             var list: [GameServer] = []
             for g in games {
@@ -143,7 +151,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// action: start | stop | restart. warnMinutes only for stop/restart.
+    /// action: start | stop | restart. warnMinutes only for stop/restart. Free for everyone with the "steuern" right.
     func control(_ s: GameServer, action: String, warnMinutes: Int = 0) async -> String {
         do {
             let r: Any
@@ -152,9 +160,10 @@ final class AppModel: ObservableObject {
             } else {
                 r = try await call { try await $0.post("api/spiel/steuerung", ["id": s.key, "aktion": action, "minuten": warnMinutes]) }
             }
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(for: .milliseconds(1500))
             await refresh()
-            return str((r as? [String: Any])?["meldung"]).isEmpty ? L("Done", "Erledigt") : str((r as? [String: Any])?["meldung"])
+            let text = str((r as? [String: Any])?["meldung"])
+            return text.isEmpty ? L("Done", "Erledigt") : text
         } catch {
             return error.localizedDescription
         }

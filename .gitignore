@@ -9,3 +9,8 @@ Monitor/Zugang_*.txt
 *.bak
 *.tmp
 release/
+# Xcode: persoenliche Einstellungen und Build-Ausgaben
+xcuserdata/
+DerivedData/
+*.xcuserstate
+.DS_Store

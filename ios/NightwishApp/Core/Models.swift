@@ -1,0 +1,167 @@
+import Foundation
+
+// MARK: - Account and backend
+
+/// Answer of GET api/ich.
+struct Me: Decodable {
+    let name: String
+    let rechte: [String]
+    let aus: [String]
+    let sprache: String?
+
+    private enum CodingKeys: String, CodingKey { case name, rechte, aus, sprache }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        rechte = Me.list(c, .rechte)
+        aus = Me.list(c, .aus)
+        sprache = try? c.decode(String.self, forKey: .sprache)
+    }
+
+    /// PowerShell sometimes sends a one-element list as a plain string; accept both.
+    private static func list(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> [String] {
+        if let a = try? c.decode([String].self, forKey: key) { return a }
+        if let s = try? c.decode(String.self, forKey: key) { return [s] }
+        return []
+    }
+}
+
+/// Answer of GET api/info (public). Older backends do not have it; then `BackendInfo.legacy` is used.
+struct BackendInfo: Decodable {
+    let api: Int
+    let funktionen: [String]
+
+    static let legacy = BackendInfo(api: 0, funktionen: ["status", "steuerung", "spiele"])
+    func supports(_ feature: String) -> Bool { funktionen.contains(feature) }
+}
+
+/// Rights of the signed-in user, as the server reports them (api/ich already expands admin to all rights).
+struct Permissions {
+    var rights: Set<String> = []
+
+    func has(_ right: String) -> Bool { rights.contains("admin") || rights.contains(right) }
+    var isAdmin: Bool { rights.contains("admin") }
+    var canControl: Bool { has("steuern") }
+    var canManage: Bool { has("servermanager") }
+    var canSeePlayers: Bool { has("spieler") }
+    var canMessage: Bool { has("nachricht") }
+}
+
+// MARK: - Servers
+
+/// Models are parsed loosely, so new fields on the server never break the app.
+struct GameServer: Identifiable, Hashable {
+    let id: String          // "ark:<name>" or the game server id
+    let game: String        // ark, minecraft, palworld, fs25, 7d2d, subnautica
+    let key: String         // name (ARK) or id (other games) used for control calls
+    let name: String
+    let online: Bool
+    let responding: Bool
+    let phase: String
+    let players: Int
+    let maxPlayers: Int?
+    let detail: String
+    let uptimeSince: Date?
+    let version: String
+    let updateStatus: String
+}
+
+/// Navigation target for a server detail page. Only the id, so the page always shows fresh data.
+struct ServerRoute: Hashable {
+    let id: String
+}
+
+enum Games {
+    static let order = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"]
+
+    static func title(_ id: String) -> String {
+        switch id {
+        case "ark": return "ARK: Survival Ascended"
+        case "minecraft": return "Minecraft"
+        case "palworld": return "Palworld"
+        case "fs25": return "Farming Simulator 25"
+        case "7d2d": return "7 Days to Die"
+        case "subnautica": return "Subnautica (Nitrox)"
+        default: return id
+        }
+    }
+}
+
+/// Which detail pages exist for a game. Mirrors what the backend offers per game.
+struct GameCapabilities {
+    var players = false
+    var console = false
+    var backups = true
+    var settings = true
+    var mods = false
+    var files = false
+
+    static func of(_ game: String) -> GameCapabilities {
+        switch game {
+        case "ark": return GameCapabilities(players: true, console: true, mods: true)
+        case "minecraft": return GameCapabilities(players: true, console: true, mods: true, files: true)
+        case "palworld": return GameCapabilities(players: true, console: true, files: true)
+        case "7d2d": return GameCapabilities(players: true, console: true, files: true)
+        case "subnautica": return GameCapabilities(console: true, files: true)
+        case "fs25": return GameCapabilities(console: true, files: true)
+        default: return GameCapabilities()
+        }
+    }
+}
+
+// MARK: - Parsing helpers
+
+private let isoFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+    return f
+}()
+
+func parseDate(_ v: Any?) -> Date? {
+    guard let s = v as? String, !s.isEmpty else { return nil }
+    return isoFormatter.date(from: String(s.prefix(19)))
+}
+
+func str(_ v: Any?) -> String {
+    if let s = v as? String { return s }
+    if let n = v as? NSNumber { return n.stringValue }
+    return ""
+}
+
+func int(_ v: Any?) -> Int? {
+    if let n = v as? NSNumber { return n.intValue }
+    if let s = v as? String { return Int(s) }
+    return nil
+}
+
+extension GameServer {
+    static func fromArk(_ d: [String: Any]) -> GameServer {
+        let name = str(d["name"])
+        let online = (d["online"] as? Bool) ?? false
+        let rcon = (d["rcon"] as? Bool) ?? false
+        return GameServer(id: "ark:\(name)", game: "ark", key: name, name: name, online: online, responding: rcon, phase: "",
+                          players: int(d["anzahl"]) ?? 0, maxPlayers: int(d["max"]),
+                          detail: [str(d["map"]), str(d["port"]).isEmpty ? "" : "Port \(str(d["port"]))"].filter { !$0.isEmpty }.joined(separator: " · "),
+                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: str(d["updateStatus"]))
+    }
+
+    static func fromGame(_ d: [String: Any], game: String) -> GameServer {
+        let id = str(d["id"])
+        let online = (d["online"] as? Bool) ?? false
+        let players = (d["spieler"] as? [Any])?.count ?? 0
+        return GameServer(id: id, game: game, key: id, name: str(d["name"]), online: online, responding: (d["rcon"] as? Bool) ?? false,
+                          phase: str(d["phase"]), players: online ? players : 0, maxPlayers: int(d["max"]),
+                          detail: [str(d["karte"]), str(d["port"]).isEmpty ? "" : "Port \(str(d["port"]))"].filter { !$0.isEmpty }.joined(separator: " · "),
+                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: "")
+    }
+}
+
+func uptimeText(_ since: Date?) -> String {
+    guard let s = since else { return "" }
+    let m = Int(Date().timeIntervalSince(s) / 60)
+    if m < 60 { return "\(m) min" }
+    if m < 1440 { return "\(m / 60) h \(m % 60) min" }
+    return "\(m / 1440) d \((m % 1440) / 60) h"
+}

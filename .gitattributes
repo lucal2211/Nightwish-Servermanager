@@ -1,0 +1,4 @@
+*.pbxproj text eol=lf
+*.swift text eol=lf
+*.json text eol=lf
+*.md text eol=lf

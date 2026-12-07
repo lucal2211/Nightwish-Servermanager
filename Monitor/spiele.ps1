@@ -616,7 +616,7 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
             $art = [string]$q["art"]; if (-not $art) { Send-Json $ctx @{ arten = (Get-SpielLogArten $s); startBefehl = (Get-SpielStartAnzeige $s) }; return }
             Send-Json $ctx @{ zeilen = [string[]]@(Get-SpielLogZeilen $s $art) }; return }
         "/api/spiel/umzug" {
-            if (-not ($darf.servermanager -and $darf.steuern)) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
             if ($s.spiel -eq "subnautica") { Send-Text $ctx 400 "Für Nitrox gibt es keinen Umzug"; return }
             if ($s.spiel -eq "fs25") { Get-Process dedicatedServer -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2 }
             if (Get-SpielProzess $s) { Send-Text $ctx 409 "Bitte den Server zuerst stoppen"; return }

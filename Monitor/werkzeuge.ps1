@@ -174,7 +174,7 @@ function New-SpielServerEintrag($spiel, $name, $pfad) {
 }
 function Invoke-SpielServerApi($ctx, $b, $ich, $darf) {
     $spiel = [string]$b.spiel
-    if (-not ($darf[$spiel] -and $darf.servermanager)) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+    if (-not ($darf[$spiel] -and $darf.admin)) { Send-Text $ctx 403 "Nur für Admins"; return }
     switch ([string]$b.aktion) {
         "entfernen" {
             $s = Get-SpielServer ([string]$b.id); if (-not $s -or $s.spiel -ne $spiel) { throw "Server nicht gefunden" }

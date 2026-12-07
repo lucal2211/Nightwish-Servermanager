@@ -224,8 +224,8 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
         <div class="bn-chips" id="modulListe"></div><div style="margin-top:8px"><button class="b primaer" id="modulSpeichern">Module speichern</button></div></div>
       <div class="werkzeug"><button class="b primaer" id="bNeu">Neuer Benutzer</button></div>
       <p class="klein" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken setzen und speichern, um sie freizuschalten.
-        Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Die Spiel-Rechte (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) schalten die jeweiligen Bereiche frei, die übrigen Rechte gelten innerhalb dieser Spiele. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.<br>
-        <b>Spieler</b> = Spielerliste mit IDs und Sitzungen · <b>Nachricht</b> = Chat an Server senden · <b>Steuern</b> = Starten, Stoppen, Speichern, Update, Wilddinos · <b>Servermanager</b> = Server-Einstellungen, Server vom Monitor verwalten lassen, CPU-Kerne · <b>Admin</b> = alles plus Benutzerverwaltung</p>
+        Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Ein Spiel-Recht (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gibt vollen Zugriff auf dieses Spiel: Spieler, Nachrichten, Starten/Stoppen, Einstellungen, Backups, Mods und Dateien. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.<br>
+        <b>Admin</b> = alles, dazu Benutzerverwaltung, Root-Server neu starten sowie Server anlegen, umziehen und entfernen</p>
       <div id="bTabelle" class="bn-raster"></div>
     </div>
   </section>
@@ -280,6 +280,7 @@ async function ladeIch() {
   $("#spracheWahl").value = window.nwSprache ? nwSprache() : "de";
   document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul))));
   if (darf("admin")) ladeBenutzer();
+  $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin"));
 }
 $("#spracheWahl").onchange = async e => { const s = e.target.value; try { await post("api/sprache", { sprache: s }); } catch (err) {} nwSetzeSprache(s); };
 $("#abmelden").onclick = async () => { try { await post("api/logout", {}); } catch (e) {} location.href = "/login"; };
@@ -291,7 +292,7 @@ $("#pwAendern").onclick = async () => {
 };
 
 // ---------- Benutzerverwaltung (Admin) ----------
-const RECHTE = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "spieler", "nachricht", "steuern", "servermanager", "admin"];
+const RECHTE = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "admin"];   // nur noch Spiele + Admin
 async function ladeBenutzer() {
   const liste = await api("api/benutzer");
   const offen = liste.filter(b => !b.aktiv).length;
@@ -304,7 +305,7 @@ async function ladeBenutzer() {
     <div class="bn-kopf"><b style="font-size:15px">${esc(b.name)}</b>${b.name === ich.name ? ` <span class="klein">(du)</span>` : ""}${!b.aktiv ? ` <span class="badge rot">wartet</span>` : ""}
       <label class="bn-chip ${b.aktiv ? "an" : ""}" style="margin-left:auto"><input type="checkbox" data-f="aktiv" ${b.aktiv ? "checked" : ""}>freigeschaltet</label></div>
     <div class="bn-zeile"><span class="klein">Spiele</span><div class="bn-chips">${SPIELR.map(r => chip(b, r)).join("")}</div></div>
-    <div class="bn-zeile"><span class="klein">Rechte</span><div class="bn-chips">${FUNKR.map(r => chip(b, r)).join("")}</div></div>
+    <div class="bn-zeile"><span class="klein">Admin</span><div class="bn-chips">${chip(b, "admin")}<span class="klein" style="align-self:center">Root-Neustart, Benutzer, Server anlegen/umziehen/entfernen</span></div></div>
     <div class="bn-fuss"><span class="klein">Erstellt ${zeit(b.erstellt)} · Letzter Login ${zeit(b.letzterLogin)}${b.startPw ? ` · Start-Passwort <code title="Wird ausgeblendet, sobald ${esc(b.name)} das Passwort selbst ändert">${esc(b.startPw)}</code>` : ""}</span>
       <span class="bn-knoepfe"><button class="b primaer" data-ba="speichern">Speichern</button><button class="b" data-ba="passwort">Passwort</button>${b.name === ich.name ? "" : `<button class="b rot" data-ba="loeschen">Löschen</button>`}</span></div></div>`).join("");
 }
@@ -424,7 +425,7 @@ function zeigeServerEinst() {
       ${smZ("Server", `<b>${esc(s.sitzung || s.name)}</b>`)}${smZ("Pfad", esc(s.pfad))}${smZ("Map-Ordner", seWert(w.MapFolder))}${smZ("Map-Datei", seWert(w.MapFile))}
       ${smZ("Custom Map", w.CutomMapActivated ? esc(w.CutomMapPath) : "nein")}
       ${smZ("Server-exe", s.exe ? "vorhanden" : `<b style="color:var(--red)">fehlt!</b>`)}
-    ${darf("servermanager") ? `<div class="sm-knoepfe" style="margin-top:8px">${darf("steuern") ? `<button class="b" id="smUmzug" data-pfad="${esc(s.pfad)}" ${laeuft || s.umzug ? "disabled" : ""}>Server umziehen</button>` : ""}<button class="b rot" id="smEntfernen" ${laeuft || s.umzug ? "disabled title='Server zuerst stoppen'" : ""}>Server entfernen</button></div>` : ""}${umzugText(s.umzug)}</div>
+    ${darf("admin") ? `<div class="sm-knoepfe" style="margin-top:8px">${darf("steuern") ? `<button class="b" id="smUmzug" data-pfad="${esc(s.pfad)}" ${laeuft || s.umzug ? "disabled" : ""}>Server umziehen</button>` : ""}<button class="b rot" id="smEntfernen" ${laeuft || s.umzug ? "disabled title='Server zuerst stoppen'" : ""}>Server entfernen</button></div>` : ""}${umzugText(s.umzug)}</div>
     <div class="panel sm-box"><h4>Server Controls</h4>
       <label class="sm-chk" style="cursor:pointer"><input type="checkbox" id="seVerw" ${v ? "checked" : ""} ${darf("servermanager") ? "" : "disabled"}> <b>Vom Monitor verwaltet</b></label>
       <div class="klein" style="margin-bottom:6px">Gesteuert von: <b>${wer}</b>${phase ? ` · <b style="color:var(--amber)">${phase}</b>` : ""}</div>
@@ -995,7 +996,7 @@ async function ladeSpiel(spiel) {
   const el = $("#spiel-" + spiel); if (!el) return;
   if (!GS_REITER[spiel]) { zeigeSpielPlatzhalter(spiel); return; }
   try { gsDaten[spiel] = await api(`api/spiel/liste?spiel=${spiel}`); } catch (e) { el.innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
-  const l = gsDaten[spiel]; if (!l.length) { const g = SPIELE.find(x => x.id === spiel); el.innerHTML = `<div class="panel"><h3 style="margin-top:0">${esc(g.name)}</h3><div class="sm-hinweis">Hier ist noch kein Server eingetragen.</div>${darf("servermanager") ? `<button class="b primaer" data-gsneu="1">Neuer Server</button>` : ""}</div>`; return; }
+  const l = gsDaten[spiel]; if (!l.length) { const g = SPIELE.find(x => x.id === spiel); el.innerHTML = `<div class="panel"><h3 style="margin-top:0">${esc(g.name)}</h3><div class="sm-hinweis">Hier ist noch kein Server eingetragen.</div>${darf("admin") ? `<button class="b primaer" data-gsneu="1">Neuer Server</button>` : ""}</div>`; return; }
   if (!l.some(s => s.id === gsAktiv[spiel])) gsAktiv[spiel] = l[0].id; if (!gsReiter[spiel]) gsReiter[spiel] = "konsole";
   zeigeSpiel(spiel);
 }
@@ -1005,11 +1006,11 @@ function zeigeSpiel(spiel) {
   const g = SPIELE.find(x => x.id === spiel), an = s.online;
   const phase = s.phase === "startet" ? "startet…" : s.phase === "stoppt" ? "stoppt (Spieler werden gewarnt)…" : s.phase === "beendet" ? "wird beendet…" : "";
   const zustand = !an ? `<span style="color:var(--red)">aus</span>` : s.rcon ? `<span style="color:var(--green)">läuft</span>` : `<span style="color:var(--amber)">startet / RCON antwortet nicht</span>`;
-  el.innerHTML = `<div class="sm-tabs">${gsDaten[spiel].map(x => `<button data-gsserver="${esc(x.id)}" data-gsspiel="${spiel}" class="${x.id === s.id ? "aktiv" : ""}"><span class="punkt ${x.online ? (x.rcon ? "an" : "warn") : "aus"}"></span>${esc(x.name)}</button>`).join("")}${darf("servermanager") ? `<button data-gsneu="1" style="margin-left:auto">+ Neuer Server</button>` : ""}</div>
+  el.innerHTML = `<div class="sm-tabs">${gsDaten[spiel].map(x => `<button data-gsserver="${esc(x.id)}" data-gsspiel="${spiel}" class="${x.id === s.id ? "aktiv" : ""}"><span class="punkt ${x.online ? (x.rcon ? "an" : "warn") : "aus"}"></span>${esc(x.name)}</button>`).join("")}${darf("admin") ? `<button data-gsneu="1" style="margin-left:auto">+ Neuer Server</button>` : ""}</div>
   <div class="sm-kopf">
     <div class="panel sm-box"><h4>Installation · ${esc(g.name)}</h4>${smZ("Server", `<b>${esc(s.name)}</b>`)}${smZ("Ordner", esc(s.pfad))}${s.datenPfad ? smZ("Datenordner", esc(s.datenPfad)) : ""}${spiel === "minecraft" ? smZ("Loader", esc(((s.loader || "?") + " " + (s.mcVersion || "")).trim())) + smZ("Java", esc(s.java || "–")) : ""}${s.port ? smZ("Port", esc(s.port)) : ""}${smZ("Backup-Ordner", esc(s.backupOrdner))}
       ${s.installStatus ? `<div class="klein" style="color:var(--amber);margin-top:6px">${esc(s.installStatus)}</div>` : ""}${s.neuEinrichten ? `<div class="klein" style="color:var(--amber);margin-top:6px">Wird nach der SteamCMD-Installation eingerichtet…</div>` : ""}
-      ${darf("servermanager") ? `<div class="sm-knoepfe" style="margin-top:8px">${spiel === "minecraft" && darf("steuern") ? `<button class="b" data-gsinst="1" ${an || s.installStatus ? "disabled" : ""}>Neu installieren / Loader wechseln</button>` : ""}${spiel !== "subnautica" && darf("steuern") ? `<button class="b" data-gsumzug="1" ${an || s.umzug || s.installStatus ? "disabled" : ""}>Server umziehen</button>` : ""}<button class="b rot" data-gsentf="1" ${an || s.umzug ? "disabled title='Server zuerst stoppen'" : ""}>Server entfernen</button></div>` : ""}${umzugText(s.umzug)}</div>
+      ${darf("servermanager") ? `<div class="sm-knoepfe" style="margin-top:8px">${spiel === "minecraft" && darf("steuern") ? `<button class="b" data-gsinst="1" ${an || s.installStatus ? "disabled" : ""}>Neu installieren / Loader wechseln</button>` : ""}${spiel !== "subnautica" && darf("admin") ? `<button class="b" data-gsumzug="1" ${an || s.umzug || s.installStatus ? "disabled" : ""}>Server umziehen</button>` : ""}${darf("admin") ? `<button class="b rot" data-gsentf="1" ${an || s.umzug ? "disabled title='Server zuerst stoppen'" : ""}>Server entfernen</button>` : ""}</div>` : ""}${umzugText(s.umzug)}</div>
     <div class="panel sm-box"><h4>Server Controls</h4>
       ${phase ? `<div class="klein" style="color:var(--amber);margin-bottom:6px">${phase}</div>` : ""}
       ${darf("steuern") ? `<div class="sm-knoepfe">

@@ -94,6 +94,9 @@
   };
   // Satzteile (fuer zusammengesetzte Texte und Meldungen vom Server); laengste zuerst
   const TEILE = [
+    ["Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Ein Spiel-Recht (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gibt vollen Zugriff auf dieses Spiel: Spieler, Nachrichten, Starten/Stoppen, Einstellungen, Backups, Mods und Dateien. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.", "Every enabled user sees the dashboard and root usage. A game permission (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gives full access to that game: players, messages, start/stop, settings, backups, mods and files. Start passwords (set by the admin when creating or resetting) are shown here until the user changes their password."],
+    ["= alles, dazu Benutzerverwaltung, Root-Server neu starten sowie Server anlegen, umziehen und entfernen", "= everything, plus user management, restarting the root server and adding, moving and removing servers"],
+    ["Root-Neustart, Benutzer, Server anlegen/umziehen/entfernen", "Root restart, users, add/move/remove servers"], ["Nur für Admins", "Admins only"],
     ["Über den Servermanager wirst du automatisch als Admin angemeldet, auch von außerhalb, wenn der Servermanager dort erreichbar ist.", "Via the server manager you are logged in as admin automatically, also from outside if the server manager is reachable there."],
     ["Spielstände, Karte, Mods und alle Spieleinstellungen änderst du in der Giants-Weboberfläche.", "Savegames, map, mods and all game settings are changed in the Giants web interface."],
     ["Die Spiel-Ports (UDP) müssen in der Windows-Firewall und gegebenenfalls am Router freigegeben sein.", "The game ports (UDP) must be open in the Windows firewall and, if needed, on the router."],

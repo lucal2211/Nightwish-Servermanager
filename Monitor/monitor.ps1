@@ -1025,6 +1025,10 @@ function Invoke-Anfrage($ctx) {
     }
     $darf = @{}; foreach ($r in $AlleRechte) { $darf[$r] = [bool](Get-Recht $ich $r) }
     foreach ($m in $SpielRechte) { if (-not (Test-Modul $m)) { $darf[$m] = $false } }
+    # Rechte-Modell: nur noch Spiele + Admin. Wer ein Spiel darf, darf darin alles (Spieler, Nachrichten, Steuern, Verwalten).
+    # Root-Neustart, Benutzer sowie Server anlegen/umziehen/entfernen bleiben Admins vorbehalten.
+    $hatSpiel = @($SpielRechte | Where-Object { $darf[$_] }).Count -gt 0
+    foreach ($f in "spieler", "nachricht", "steuern", "servermanager") { $darf[$f] = [bool]($hatSpiel -or $darf.admin) }
     if ($pfad -like "/api/spiel/*") { Invoke-SpielApi $ctx $pfad $ich $darf $q; return }
     if ($ctx.Request.Url.AbsolutePath -like "/fs25web*") { if (-not ($darf.fs25 -and $darf.servermanager)) { Send-Text $ctx 403 "Dafür brauchst du die Rechte FS25 und Verwalten"; return }; Invoke-FsProxy $ctx $ich; return }
     switch -Regex ($pfad) {
@@ -1089,13 +1093,13 @@ function Invoke-Anfrage($ctx) {
             try { $txt = if ([string]$b.aktion -eq "abbrechen") { Stop-RootNeustart $ich } else { Request-RootNeustart ([math]::Max(0, [math]::Min(30, [int]$b.minuten))) $ich }; Send-Json $ctx @{ meldung = $txt } } catch { Send-Text $ctx 400 $_.Exception.Message }
             return }
         '^/api/umzug$' {
-            if (-not ($darf.servermanager -and $darf.steuern -and $darf.ark)) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if (-not ($darf.admin -and $darf.ark)) { Send-Text $ctx 403 "Nur für Admins"; return }
             $b = Read-Body $ctx; $name = [string]$b.server; $i = Get-ServerInfo $name; if (-not $i) { Send-Text $ctx 404 "Server nicht gefunden"; return }
             if (Get-ServerProzess $i.Exe) { Send-Text $ctx 409 "Bitte den Server zuerst stoppen"; return }
             try { if ($Verwaltet[$name]) { $Verwaltet[$name].soll = "aus"; Save-Verwaltung }; Send-Json $ctx @{ meldung = (Start-ServerUmzug "ark:$name" $name $i.Pfad ([string]$b.ziel) ([bool]$b.loeschen) $ich) } } catch { Send-Text $ctx 400 $_.Exception.Message }
             return }
         '^/api/serverentfernen$' {
-            if (-not ($darf.servermanager -and $darf.ark)) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if (-not ($darf.admin -and $darf.ark)) { Send-Text $ctx 403 "Nur für Admins"; return }
             $b = Read-Body $ctx; $name = [string]$b.server; $i = Get-ServerInfo $name; if (-not $i) { Send-Text $ctx 404 "Server nicht gefunden"; return }
             if (Get-ServerProzess $i.Exe) { Send-Text $ctx 409 "Bitte den Server zuerst stoppen"; return }
             $eig = @(if (Test-Path -LiteralPath $EigeneServerDatei) { Get-Content -LiteralPath $EigeneServerDatei -Raw | ConvertFrom-Json } else { @() })
@@ -1249,7 +1253,7 @@ function Invoke-Anfrage($ctx) {
             Send-Json $ctx ([ordered]@{ id = [string]$m.id; name = $m.name; zusammenfassung = $m.summary; autor = (@($m.authors | ForEach-Object name) -join ", ")
                 aktualisiert = $m.dateModified; downloads = $m.downloadCount; bild = $m.logo.thumbnailUrl; seite = $m.links.websiteUrl }); return }
         '^/api/neuerserver$' {
-            if (-not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
             $liste = @(Get-ServerListe); $alleProfile = @($liste | ForEach-Object { $pf = Join-Path (Get-ProfilOrdner $_.Name $_.ServerPath) "serverProfil.json"; if (Test-Path -LiteralPath $pf) { Get-Content -LiteralPath $pf -Raw | ConvertFrom-Json } })
             $belegt = @($alleProfile | ForEach-Object { [int]$_.ServerPort; [int]$_.RCONPort })
             if ($ctx.Request.HttpMethod -eq "GET") {   # Vorschlag fuer das Formular

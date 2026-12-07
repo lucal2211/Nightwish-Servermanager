@@ -1,6 +1,19 @@
 ﻿; Nightwish Servermanager – Setup (Inno Setup 6)
 ; Bauen: setup\build_setup.ps1  ->  release\NightwishServermanager-Setup-<Version>.exe
-#define AppName "Nightwish Servermanager"
+; Pro:   build_setup.ps1 -Edition Pro -Quelle <Pro-Ordner>  (gleiche AppId: Pro ersetzt Free beim Installieren)
+#ifndef Edition
+  #define Edition "Free"
+#endif
+#ifndef Quelle
+  #define Quelle ".."
+#endif
+#if Edition == "Pro"
+  #define AppName "Nightwish Servermanager Pro"
+  #define Datei "NightwishServermanagerPro-Setup-"
+#else
+  #define AppName "Nightwish Servermanager"
+  #define Datei "NightwishServermanager-Setup-"
+#endif
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
@@ -15,9 +28,9 @@ DefaultDirName=C:\Nightwish Servermanager
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\release
-OutputBaseFilename=NightwishServermanager-Setup-{#AppVersion}
-SetupIconFile=..\Monitor\bilder\favicon.ico
+OutputDir={#Quelle}\release
+OutputBaseFilename={#Datei}{#AppVersion}
+SetupIconFile={#Quelle}\Monitor\bilder\favicon.ico
 UninstallDisplayIcon={app}\Monitor\bilder\favicon.ico
 Compression=lzma2
 SolidCompression=yes
@@ -72,9 +85,9 @@ Name: "steamcmd"; Description: "{cm:TaskSteam}"
 Name: "icon"; Description: "{cm:TaskIcon}"
 
 [Files]
-Source: "..\install.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\Monitor\*"; DestDir: "{app}\Monitor"; Excludes: "config.json,daten\*,app_profil\*,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Quelle}\install.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Quelle}\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Quelle}\Monitor\*"; DestDir: "{app}\Monitor"; Excludes: "config.json,daten\*,app_profil\*,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"" -Entfernen -Ziel ""{app}"""; Flags: runhidden waituntilterminated; RunOnceId: "Entfernen"

@@ -605,9 +605,6 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
         "/api/spiel/mods" {
             if (-not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }
             try { Invoke-SpielMods $ctx $s $b $post $ich } catch { Send-Text $ctx 400 $_.Exception.Message }; return }
-        "/api/spiel/modsuche" {
-            if (-not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }
-            try { Send-Json $ctx (Find-ModrinthMods $s ([string]$q["q"])) } catch { Send-Text $ctx 400 "Modrinth-Suche fehlgeschlagen: $($_.Exception.Message)" }; return }
         "/api/spiel/dateien" {
             if (-not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }
             try { Invoke-SpielDateien $ctx $s $b $q $post $ich } catch { Send-Text $ctx 400 $_.Exception.Message }; return }

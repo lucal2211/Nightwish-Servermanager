@@ -3,7 +3,7 @@
 // erst ganze Texte (EXAKT), dann bekannte Satzteile (TEILE), dann Muster (MUSTER).
 // Logs, Konsolen, Editoren und Eingabefelder werden nie angefasst.
 (function () {
-  const EXAKT = {
+  const EXAKT = { "Aktivieren": "Activate",
     "Abbrechen": "Cancel", "Abmelden": "Log out", "Admin": "Admin", "Adresse": "Address", "Aktiv": "Active", "Aktiv auf": "Active on",
     "Aktualisieren": "Refresh", "Aktualisiert": "Updated", "aktuell": "up to date", "alle": "all", "alle 5 s aktualisieren": "refresh every 5 s",
     "Alle Kacheln sind schon auf deinem Dashboard.": "All tiles are already on your dashboard.", "Alle laufenden Server": "All running servers",
@@ -94,6 +94,13 @@
   };
   // Satzteile (fuer zusammengesetzte Texte und Meldungen vom Server); laengste zuerst
   const TEILE = [
+    ["Pro bringt Discord-Benachrichtigungen, den geplanten Root-Neustart, die Mod-Suche (Modrinth, CurseForge) und mehrere Benutzer mit eigenen Rechten. Alle Spiele lassen sich auch in der kostenlosen Version voll verwalten.", "Pro adds Discord notifications, the planned host restart, mod search (Modrinth, CurseForge) and multiple users with their own permissions. Every game is fully manageable in the free version too."],
+    ["Lizenz von diesem Server entfernen? Pro-Funktionen sind danach aus, der Schlüssel kann auf einem anderen Server aktiviert werden.", "Remove the license from this server? Pro features turn off, and the key can be activated on another server."],
+    ["Du nutzt die kostenlose Version.", "You are using the free version."], ["Die Pro-Version gibt es mit Lizenz:", "The Pro version is available with a license:"], ["Lizenz holen", "Get a license"],
+    ["freigeschaltet (Eigentümer-Freigabe in config.json).", "unlocked (owner release in config.json)."], ["zuletzt geprüft", "last checked"], ["Lizenzschlüssel", "License key"], ["Lizenz entfernen", "Remove license"], ["Pro-Version", "Pro version"],
+    ["Diese Funktion gibt es in der Pro-Version.", "This feature is part of the Pro version."], ["Pro ist freigeschaltet. Danke!", "Pro is unlocked. Thank you!"], ["Lizenz entfernt", "License removed"],
+    ["Lizenz nicht aktiviert:", "License not activated:"], ["Das sieht nicht nach einem Lizenzschlüssel aus", "That does not look like a license key"], ["Dieser Schlüssel gehört nicht zum Nightwish Servermanager", "This key does not belong to Nightwish Servermanager"], ["Lizenzserver nicht erreichbar:", "License server not reachable:"],
+    ["Lizenz ungueltig", "License invalid"], ["aktiv · Schlüssel", "active · key"],
     ["Der Servermanager schickt ausgewählte Ereignisse an einen Discord-Kanal. Webhook anlegen: in Discord Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren.", "The server manager sends selected events to a Discord channel. Create a webhook: in Discord edit channel → Integrations → Webhooks → New Webhook → Copy Webhook URL."],
     ["Discord-Benachrichtigungen", "Discord notifications"], ["Absendername", "Sender name"], ["Warnen ab weniger als … GB frei", "Warn below … GB free"], ["Test-Nachricht senden", "Send test message"], ["Webhook entfernen", "Remove webhook"],
     ["Webhook entfernen? Dann werden keine Discord-Nachrichten mehr gesendet.", "Remove the webhook? No more Discord messages will be sent."], ["Gespeichert, Test-Nachricht wird gesendet", "Saved, sending test message"],

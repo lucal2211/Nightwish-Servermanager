@@ -8,6 +8,9 @@ $UA = @{ "User-Agent" = "NightwishServermanager/1.0 (Windows)" }
 Add-Type -AssemblyName Microsoft.VisualBasic
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
+# ---------- Edition: Free (Pro-Teile sind markiert und fehlen in der Free-Version) ----------
+function Test-Pro { $false }
+
 # ---------- Pfade ----------
 function Get-SpielWurzeln($s) {
     $w = [ordered]@{ server = [string]$s.pfad }
@@ -165,7 +168,8 @@ function Register-FsAufgabe($s) {
     Write-Log "Aufgabe 'Nightwish FS25 Dedicated' angelegt ($exe, Benutzer $WinBenutzer)"
 }
 
-# ---------- Server anlegen / entfernen ----------function New-SpielId($spiel) { $pre = @{ minecraft = "mc"; palworld = "pal"; fs25 = "fs"; "7d2d" = "7d"; subnautica = "sn" }[$spiel]; $i = 1; while (Get-SpielServer "$pre$i") { $i++ }; "$pre$i" }
+# ---------- Server anlegen / entfernen ----------
+function New-SpielId($spiel) { $pre = @{ minecraft = "mc"; palworld = "pal"; fs25 = "fs"; "7d2d" = "7d"; subnautica = "sn" }[$spiel]; $i = 1; while (Get-SpielServer "$pre$i") { $i++ }; "$pre$i" }
 function New-ZufallsText($n) { -join ((New-Zufall $n) | ForEach-Object { "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[$_ % 55] }) }
 function New-SpielServerEintrag($spiel, $name, $pfad) {
     $s = [pscustomobject][ordered]@{ id = (New-SpielId $spiel); spiel = $spiel; name = $name; pfad = $pfad; startArgs = ""; soll = "aus"; autostart = $false; neustartAn = $false; neustartZeit = "05:00"
@@ -428,7 +432,6 @@ function Set-PalLuaMod($s, $name, $an) {
 function Invoke-SpielMods($ctx, $s, $b, $post, $ich) {
     if (-not $post) { Send-Json $ctx (Get-SpielModListe $s); return }
     $ak = [string]$b.aktion
-    if ($ak -eq "modrinth") { Send-Json $ctx @{ meldung = (Install-ModrinthMod $s ([string]$b.projekt) $ich) }; return }
     if ($ak -eq "ue4ss") { Send-Json $ctx @{ meldung = (Install-PalUe4ss $s $ich) }; return }
     if (Get-SpielProzess $s) { Send-Text $ctx 409 "Bitte den Server zuerst stoppen"; return }
     $d = Get-SichererName ([string]$b.datei); if (-not $d) { throw "Mod fehlt" }
@@ -455,31 +458,6 @@ function Invoke-SpielMods($ctx, $s, $b, $post, $ich) {
     }
     throw "Unbekannte Aktion"
 }
-function Find-ModrinthMods($s, $text) {
-    $info = Get-McLoaderInfo $s; $lo = if ($info.loader -in "paper", "spigot") { "paper" } else { $info.loader }
-    $typ = if ($lo -eq "paper") { "plugin" } else { "mod" }
-    $facets = @(@("project_type:$typ"), @("server_side:required", "server_side:optional")); if ($lo -and $lo -ne "vanilla") { $facets += , @("categories:$lo") }; if ($info.mc) { $facets += , @("versions:$($info.mc)") }
-    $url = "https://api.modrinth.com/v2/search?limit=25&query=$([uri]::EscapeDataString($text))&facets=$([uri]::EscapeDataString((ConvertTo-Json -InputObject $facets -Compress)))"
-    $r = Invoke-RestMethod $url -Headers $UA -TimeoutSec 20
-    @{ loader = $lo; mc = $info.mc; treffer = @($r.hits | ForEach-Object { @{ id = $_.project_id; slug = $_.slug; titel = $_.title; text = $_.description; autor = $_.author; downloads = $_.downloads; icon = $_.icon_url; server = $_.server_side; client = $_.client_side } }) }
-}
-function Install-ModrinthMod($s, $projekt, $ich) {
-    if (Get-SpielProzess $s) { throw "Bitte den Server zuerst stoppen" }
-    if ($projekt -notmatch '^[A-Za-z0-9_\-]{2,64}$') { throw "Ungültige Projekt-ID" }
-    $info = Get-McLoaderInfo $s; $lo = if ($info.loader -in "paper", "spigot") { "paper" } else { $info.loader }
-    $loaders = if ($lo -eq "paper") { '["paper","spigot","bukkit"]' } else { ConvertTo-Json -InputObject @([string]$lo) -Compress }
-    $gv = [uri]::EscapeDataString((ConvertTo-Json -InputObject @([string]$info.mc) -Compress)); $lq = [uri]::EscapeDataString($loaders)
-    $v = @(Invoke-RestMethod ("https://api.modrinth.com/v2/project/$projekt/version?loaders=" + $lq + "&game_versions=" + $gv) -Headers $UA -TimeoutSec 20)
-    if (-not $v.Count) { throw "Keine passende Version für $lo $($info.mc) gefunden" }
-    $ver = @($v | Where-Object { $_.version_type -eq "release" } | Select-Object -First 1); if (-not $ver) { $ver = $v[0] } else { $ver = $ver[0] }
-    $f = @($ver.files | Where-Object { $_.primary }) ; if (-not $f) { $f = @($ver.files) }; $f = $f[0]
-    $o = Join-Path $s.pfad $(if ($lo -eq "paper") { "plugins" } else { "mods" }); New-Item -ItemType Directory -Force -Path $o | Out-Null
-    $ziel = Join-Path $o (Get-SichererName $f.filename); Invoke-WebRequest $f.url -OutFile $ziel -UseBasicParsing -Headers $UA -TimeoutSec 300
-    $sha = (Get-FileHash -LiteralPath $ziel -Algorithm SHA1).Hash.ToLower(); if ($f.hashes.sha1 -and $sha -ne $f.hashes.sha1) { Remove-Item -LiteralPath $ziel -Force; throw "Prüfsumme stimmt nicht, Download verworfen" }
-    $abh = @($ver.dependencies | Where-Object { $_.dependency_type -eq "required" -and $_.project_id } | ForEach-Object { $_.project_id })
-    $hinweis = ""; if ($abh.Count) { try { $namen = @(Invoke-RestMethod "https://api.modrinth.com/v2/projects?ids=$([uri]::EscapeDataString((ConvertTo-Json -InputObject @($abh) -Compress)))" -Headers $UA -TimeoutSec 20 | ForEach-Object { $_.title }); $hinweis = " Benötigt zusätzlich: $($namen -join ', ')." } catch {} }
-    Write-Log "Modrinth-Mod installiert: $($s.name) $($f.filename) (von $ich)"; "$($f.filename) installiert.$hinweis"
-}
 function Install-PalUe4ss($s, $ich) {
     if (Get-SpielProzess $s) { throw "Bitte den Server zuerst stoppen" }
     $o = Get-PalModOrte $s; $zip = Join-Path $UploadOrdner "UE4SS-Palworld.zip"
@@ -488,51 +466,6 @@ function Install-PalUe4ss($s, $ich) {
     Invoke-WebRequest $a.browser_download_url -OutFile $zip -UseBasicParsing -Headers $UA -TimeoutSec 300
     $n = Expand-SicheresZip $zip $o.w64; Remove-Item -LiteralPath $zip -Force
     Write-Log "UE4SS fuer Palworld installiert ($n Dateien, $($r.name), von $ich)"; "UE4SS installiert ($n Dateien). Lua-Mods kommen nach $(Get-RelPfad $s.pfad (Get-PalModOrte $s).lua)."
-}
-
-# ---------- Root-Server neu starten ----------
-$WiederanlaufDatei = Join-Path $Daten "wiederanlauf.json"
-$RootNeustart = $null
-function Request-RootNeustart($minuten, $ich) {
-    if ($script:RootNeustart) { throw "Ein Root-Neustart ist schon geplant" }
-    $ark = @(); foreach ($n in @($Verwaltet.Keys)) { $i = Get-ServerInfo $n; if ($i -and (Get-ServerProzess $i.Exe)) { $ark += $n } }
-    $spiele = @($SpielServer | Where-Object { Get-SpielProzess $_ } | ForEach-Object { $_.id })
-    (ConvertTo-Json -InputObject @{ zeit = (Get-Date).ToString("s"); ark = $ark; spiele = $spiele; von = $ich } -Compress) | Set-Content -LiteralPath $WiederanlaufDatei -Encoding UTF8
-    foreach ($n in $ark) { try { [void](Request-EigenerStopp $n $minuten "Root-Neustart von $ich") } catch { Write-Log "Root-Neustart: Stopp $n fehlgeschlagen: $($_.Exception.Message)" } }
-    foreach ($id in $spiele) { $s = Get-SpielServer $id; try { [void](Request-SpielStopp $s $minuten "Root-Neustart von $ich") } catch {} }
-    $script:RootNeustart = @{ ab = (Get-Date).AddMinutes($minuten); von = $ich; ark = $ark; spiele = $spiele }
-    Write-Log "ROOT-NEUSTART angefordert von $ich in $minuten min. Laufende Server: ARK $($ark -join ', ') / Spiele $($spiele -join ', ')"
-    "Root-Neustart in $minuten min geplant. $($ark.Count + $spiele.Count) laufende Server werden gestoppt und danach wieder gestartet."
-}
-function Stop-RootNeustart($ich) {
-    if (-not $script:RootNeustart) { return "Es ist kein Root-Neustart geplant" }
-    $r = $script:RootNeustart; $script:RootNeustart = $null; Remove-Item -LiteralPath $WiederanlaufDatei -Force -ErrorAction SilentlyContinue
-    # alles, was gestoppt werden sollte, wieder auf "an"
-    foreach ($n in $r.ark) { if ($Verwaltet[$n]) { $Verwaltet[$n].soll = "an"; $Verwaltet[$n].phase = "" } }; Save-Verwaltung
-    foreach ($id in $r.spiele) { $s = Get-SpielServer $id; if ($s) { Set-Wert $s "soll" "an"; (Get-SpielLauf $id).phase = "" } }; Save-Spiele
-    Write-Log "Root-Neustart abgebrochen von $ich"; "Root-Neustart abgebrochen. Server, die schon aus sind, starten gleich wieder."
-}
-function Get-RootNeustartStatus { if (-not $script:RootNeustart) { return $null }; $r = $script:RootNeustart
-    $noch = @(@($r.ark | Where-Object { $i = Get-ServerInfo $_; $i -and (Get-ServerProzess $i.Exe) }) + @($r.spiele | Where-Object { $s = Get-SpielServer $_; $s -and (Get-SpielProzess $s) }))
-    @{ ab = $r.ab.ToString("s"); von = $r.von; laufenNoch = $noch } }
-function Invoke-RootNeustart {
-    if (-not $script:RootNeustart) { return }; $r = $script:RootNeustart; $jetzt = Get-Date
-    if ($jetzt -lt $r.ab) { return }
-    $st = Get-RootNeustartStatus
-    if ($st.laufenNoch.Count -and $jetzt -lt $r.ab.AddMinutes(8)) { return }
-    if ($st.laufenNoch.Count) { Write-Log "Root-Neustart: $($st.laufenNoch -join ', ') laufen nach 8 min noch, starte trotzdem neu" }
-    Write-Log "ROOT-NEUSTART jetzt (angefordert von $($r.von))"; $script:RootNeustart = $null
-    Start-Process "shutdown.exe" -ArgumentList "/r /t 10 /d p:4:1 /c `"Nightwish Servermanager: Neustart angefordert von $($r.von)`"" -WindowStyle Hidden
-}
-# Beim Start des Managers: nach einem Root-Neustart alles wieder hochfahren, was vorher lief
-function Invoke-Wiederanlauf {
-    if (-not (Test-Path -LiteralPath $WiederanlaufDatei)) { return }
-    try { $w = Get-Content -LiteralPath $WiederanlaufDatei -Raw | ConvertFrom-Json } catch { Remove-Item -LiteralPath $WiederanlaufDatei -Force; return }
-    if (-not $BootStart -or ((Get-Date) - [datetime]$w.zeit).TotalMinutes -gt 120) { if (-not $script:RootNeustart) { Remove-Item -LiteralPath $WiederanlaufDatei -Force }; return }
-    foreach ($n in @($w.ark)) { if ($Verwaltet[$n]) { $Verwaltet[$n].soll = "an"; $Verwaltet[$n].wiederanlauf = $true } }; Save-Verwaltung
-    foreach ($id in @($w.spiele)) { $s = Get-SpielServer $id; if ($s) { Set-Wert $s "soll" "an"; (Get-SpielLauf $id).wiederanlauf = $true } }; Save-Spiele
-    Remove-Item -LiteralPath $WiederanlaufDatei -Force
-    Write-Log "Wiederanlauf nach Root-Neustart: ARK $(@($w.ark) -join ', ') / Spiele $(@($w.spiele) -join ', ')"
 }
 
 # ---------- Server-Umzug (Ordner auf ein anderes Laufwerk/in einen anderen Ordner verschieben) ----------
@@ -584,7 +517,8 @@ function Update-FsInstallPfad($alt, $neu) {
         if (-not (Test-Path $rk)) { continue }; $e = Get-ItemProperty $rk
         foreach ($pr in $e.PSObject.Properties) { if ($pr.Name -notlike "PS*" -and $pr.Value -is [string] -and $pr.Value.IndexOf($alt, [StringComparison]::OrdinalIgnoreCase) -ge 0) { Set-ItemProperty $rk -Name $pr.Name -Value ($pr.Value -replace [regex]::Escape($alt), $neu) } }
         Write-Log "Umzug FS25: Deinstallationseintrag angepasst" }
-}function Invoke-UmzugAufsicht {
+}
+function Invoke-UmzugAufsicht {
     foreach ($schl in @($UmzugJobs.Keys)) { $j = $UmzugJobs[$schl]
         if (-not $j.handle.IsCompleted) { if (((Get-Date) - $j.gemessen).TotalSeconds -ge 20 -and (Test-Path -LiteralPath $j.neu)) { $j.gemessen = Get-Date; try { $j.kopiert = Get-OrdnerGroesse $j.neu } catch {} }; continue }
         $erg = try { @($j.ps.EndInvoke($j.handle))[-1] } catch { @{ ok = $false; fehler = $_.Exception.Message } }; $j.ps.Dispose(); $UmzugJobs.Remove($schl)
@@ -604,79 +538,11 @@ function Update-FsInstallPfad($alt, $neu) {
         Write-Log "Umzug fertig: $($j.name) liegt jetzt in $($j.neu)$(if ($erg.altBleibt) { ", alter Ordner: $($erg.altBleibt)" })"
     }
 }
-# ---------- Discord-Benachrichtigungen (Webhook) ----------
-# Ereignisse werden aus den Log-Zeilen erkannt (Write-Log ruft Send-LogEreignis auf). Versand im Hintergrund.
-$DiscordEreignisse = [ordered]@{
-    absturz    = @{ name = "Absturz / Autostart"; farbe = 15158332; muster = '(Spiel-)?Absturz(/Autostart)?:|Abgestuerzt|Abgestürzt' }
-    haenger    = @{ name = "Hänger erkannt"; farbe = 15105570; muster = '(Spiel-)?Haenger:' }
-    update     = @{ name = "Update fertig"; farbe = 3066993; muster = '(Spiel-)?Update: .* fertig|MC-Installation .* fertig' }
-    fehler     = @{ name = "Fehler (Update, Backup, Installation)"; farbe = 15158332; muster = 'FEHLGESCHLAGEN|Backup .*: Fehler|Umzug .* FEHLGESCHLAGEN|Einrichtung .* fehlgeschlagen' }
-    start      = @{ name = "Server online"; farbe = 3066993; muster = 'ist bereit' }
-    stopp      = @{ name = "Server gestoppt"; farbe = 9807270; muster = 'sauber beendet|hart beendet|Eigenstopp: .* ist aus|Spiel-Stopp: .* ist aus' }
-    root       = @{ name = "Root-Neustart"; farbe = 10181046; muster = 'ROOT-NEUSTART|Wiederanlauf nach Root-Neustart|Root-Neustart abgebrochen' }
-    speicher   = @{ name = "Wenig Speicherplatz"; farbe = 15105570; muster = '^SPEICHERPLATZ:' }
-    sicherheit = @{ name = "Sicherheit (gesperrte Logins)"; farbe = 15158332; muster = 'Login gesperrt|Registrierung mit falschem Einladungscode' }
-    verwaltung = @{ name = "Verwaltung (Server angelegt, entfernt, umgezogen, Module)"; farbe = 3447003; muster = 'Server angelegt|Neuer Server .* angelegt|Server entfernt|Umzug fertig|Module geaendert' }
-}
-$DiscordStandard = @("absturz", "haenger", "update", "fehler", "root", "speicher", "sicherheit")
-$DiscordJobs = New-Object System.Collections.ArrayList
-function Get-DiscordKonfig {
-    $d = $K.Discord
-    @{ url = $(if ($d -and $d.url) { [string]$d.url } else { "" }); ereignisse = $(if ($d -and $null -ne $d.ereignisse) { @($d.ereignisse) } else { $DiscordStandard }); name = $(if ($d -and $d.name) { [string]$d.name } else { "Nightwish Servermanager" }) }
-}
-function Send-Discord($titel, $text, $farbe, [switch]$ohneLog) {
-    $dk = Get-DiscordKonfig; if (-not $dk.url) { return }
-    $body = ConvertTo-Json -Depth 5 -Compress @{ username = $dk.name; embeds = @(@{ title = $titel; description = ([string]$text).Substring(0, [math]::Min(1800, ([string]$text).Length)); color = $farbe; timestamp = (Get-Date).ToUniversalTime().ToString("o") }) }
-    $ps = [PowerShell]::Create()
-    [void]$ps.AddScript({ param($u, $b) [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { Invoke-RestMethod -Uri $u -Method Post -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 15 | Out-Null; "ok" } catch { "Fehler: $($_.Exception.Message)" } }).AddArgument($dk.url).AddArgument($body)
-    [void]$DiscordJobs.Add(@{ ps = $ps; handle = $ps.BeginInvoke() })
-}
-$script:DiscordBereit = $true
-function Send-LogEreignis($text) {
-    if ($text -like "Discord*") { return }
-    $dk = Get-DiscordKonfig; if (-not $dk.url) { return }
-    if ($text -match 'SaveWorld fehlgeschlagen') { return }   # kommt bei Backups oefter vor, das Backup laeuft trotzdem
-    foreach ($id in $DiscordEreignisse.Keys) { $e = $DiscordEreignisse[$id]
-        if ($text -match $e.muster) { if ($dk.ereignisse -contains $id) { Send-Discord $e.name ($text -replace '^SPEICHERPLATZ:\s*', '') $e.farbe }; return } }
-}
-function Invoke-DiscordAufsicht {
-    foreach ($j in @($DiscordJobs)) { if ($j.handle.IsCompleted) { $erg = try { ($j.ps.EndInvoke($j.handle) | Out-String).Trim() } catch { "Fehler" }; $j.ps.Dispose(); $DiscordJobs.Remove($j)
-        if ($erg -like "Fehler*") { Write-Log "Discord: Senden fehlgeschlagen ($erg)" } } }
-}
-# Speicherplatz-Waechter: unter Schwelle (config SpeicherWarnungGB, Standard 50 GB) einmal je Laufwerk und 6 Stunden melden
-$SpeicherGemeldet = @{}
-function Invoke-SpeicherWaechter {
-    if ($script:SpeicherNaechste -and (Get-Date) -lt $script:SpeicherNaechste) { return }; $script:SpeicherNaechste = (Get-Date).AddMinutes(10)
-    $grenze = [double](Get-KonfigWert "SpeicherWarnungGB" 50)
-    foreach ($d in @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue)) {
-        $frei = [math]::Round($d.FreeSpace / 1GB, 1)
-        if ($frei -lt $grenze) { if (-not $SpeicherGemeldet[$d.DeviceID] -or ((Get-Date) - $SpeicherGemeldet[$d.DeviceID]).TotalHours -ge 6) { $SpeicherGemeldet[$d.DeviceID] = Get-Date
-                Write-Log "SPEICHERPLATZ: Laufwerk $($d.DeviceID) $($d.VolumeName) hat nur noch $frei GB frei (Grenze $grenze GB)" } }
-        elseif ($SpeicherGemeldet[$d.DeviceID]) { $SpeicherGemeldet.Remove($d.DeviceID) }
-    }
-}
-function Invoke-DiscordApi($ctx, $darf, $ich) {
-    if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
-    if ($ctx.Request.HttpMethod -eq "GET") { $dk = Get-DiscordKonfig
-        Send-Json $ctx @{ gesetzt = [bool]$dk.url; urlKurz = $(if ($dk.url) { ($dk.url -replace '/[^/]{20,}$', '/••••••') } else { "" }); ereignisse = @($dk.ereignisse); name = $dk.name
-            alle = @($DiscordEreignisse.Keys | ForEach-Object { @{ id = $_; name = $DiscordEreignisse[$_].name } }); speicherGB = [double](Get-KonfigWert "SpeicherWarnungGB" 50) }; return }
-    $b = Read-Body $ctx
-    $d = if ($K.Discord) { $K.Discord } else { [pscustomobject]@{ url = ""; ereignisse = $DiscordStandard; name = "Nightwish Servermanager" } }
-    if ($null -ne $b.url) { $u = ([string]$b.url).Trim(); if ($u -and $u -notmatch '^https://(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)/api/webhooks/\d+/[\w\-]+$') { Send-Text $ctx 400 "Das ist keine Discord-Webhook-Adresse (https://discord.com/api/webhooks/…)"; return }; Set-Wert $d "url" $u }
-    if ($null -ne $b.ereignisse) { Set-Wert $d "ereignisse" @(@($b.ereignisse) | Where-Object { $DiscordEreignisse.Contains([string]$_) } | ForEach-Object { [string]$_ }) }
-    if ($b.name) { Set-Wert $d "name" ([string]$b.name).Trim() }
-    if ($K.PSObject.Properties["Discord"]) { $K.Discord = $d } else { $K | Add-Member -NotePropertyName Discord -NotePropertyValue $d }
-    if ($null -ne $b.speicherGB) { $g = [math]::Max(1, [double]$b.speicherGB); if ($K.PSObject.Properties["SpeicherWarnungGB"]) { $K.SpeicherWarnungGB = $g } else { $K | Add-Member -NotePropertyName SpeicherWarnungGB -NotePropertyValue $g } }
-    Save-Konfig
-    if ($b.test) { Send-Discord "Test" "Discord-Benachrichtigungen funktionieren. Ausgelöst von $ich." 3447003; Send-Json $ctx @{ meldung = "Gespeichert, Test-Nachricht wird gesendet" }; return }
-    Write-Log "Discord-Einstellungen geaendert von $ich"; Send-Json $ctx @{ meldung = "Gespeichert" }
-}
+
 # ---------- regelmaessig (aus Invoke-SpielAufsicht) ----------
 function Invoke-WerkzeugAufsicht {
     foreach ($s in @($SpielServer)) { $l = Get-SpielLauf $s.id
         if ($l.installJob) { try { Complete-McInstallation $s } catch { Write-Log "MC-Installation $($s.name): $($_.Exception.Message)" } }
     }
-    try { Invoke-RootNeustart } catch { Write-Log "Root-Neustart Fehler: $($_.Exception.Message)" }
     try { Invoke-UmzugAufsicht } catch { Write-Log "Umzug-Aufsicht Fehler: $($_.Exception.Message)" }
-    try { Invoke-DiscordAufsicht; Invoke-SpeicherWaechter } catch { Write-Log "Discord/Speicher Fehler: $($_.Exception.Message)" }
 }

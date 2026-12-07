@@ -28,9 +28,22 @@ by Lucania
 - File manager with text editor, uploads and ZIP extraction
 - Logs, start command view, version and update status
 - Move servers to another drive
-- Users with per-game permissions, optional invite-code registration
 - Turn whole game modules on or off
-- Restart the host with automatic restart of everything that was running
+
+## Free and Pro
+
+This repository is the **free version**. Every game is fully manageable with it, with no limit on servers.
+
+The **Pro version** is a separate download that comes with a license key and adds:
+
+| Pro feature | |
+| --- | --- |
+| Discord notifications | crashes, hangs, updates, backups, restarts and low disk space, sent to a Discord channel via webhook |
+| Host restart | planned restart of the Windows host; all servers are warned, saved and stopped, and everything that was running comes back up afterwards |
+| Mod search | search and install mods from Modrinth (Minecraft) and look up ARK mods by ID |
+| Multiple users | more accounts with per-game permissions, optional invite-code registration |
+
+Licenses are sold through our Discord server. Activate the key in the manager under *Users → Pro version*. The key is checked once a day and keeps working for 14 days without internet. Installing the Pro Setup.exe over the free version keeps all settings and data.
 
 ## Requirements
 
@@ -89,7 +102,7 @@ setup\               Inno Setup script and build script for the Setup.exe
 Monitor\             the application (PowerShell + HTML)
   monitor.ps1        web server, ARK management, users
   spiele.ps1         control of the other games
-  werkzeuge.ps1      files, mods, installers, moving servers, host restart
+  werkzeuge.ps1      files, mods, installers, moving servers
   index.html, login.html, i18n.js, bilder\, vorlagen\
   daten\             (created at runtime) users, sessions, server lists – never committed
 ```
@@ -100,4 +113,4 @@ Building the Setup.exe: install [Inno Setup 6](https://jrsoftware.org/isdl.php) 
 
 ## Deutsch (Kurzfassung)
 
-Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox). Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein.
+Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox). Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein.

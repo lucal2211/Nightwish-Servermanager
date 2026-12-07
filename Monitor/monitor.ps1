@@ -972,10 +972,11 @@ function Invoke-Oeffentlich($ctx, $pfad) {
     switch ($pfad) {
         "/login" { Send-Antwort $ctx 200 "text/html; charset=utf-8" ([IO.File]::ReadAllBytes((Join-Path $Basis "login.html"))); return $true }
         "/i18n.js" { Send-Antwort $ctx 200 "application/javascript; charset=utf-8" ([IO.File]::ReadAllBytes((Join-Path $Basis "i18n.js"))); return $true }
-        "/api/anmeldeinfo" { Send-Json $ctx @{ registrierung = $RegModus }; return $true }
+        "/api/anmeldeinfo" { Send-Json $ctx @{ registrierung = $(if (Test-Pro) { $RegModus } else { "aus" }) }; return $true }
         # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
         # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
-        "/api/info" { Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl") }; return $true }
+        "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and [string]$K.ProFreigabe -ne "eigentuemer") { try { $proBis = ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } catch {} }
+            Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl") }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()
             if (($sperrIp -and (Test-Gesperrt $Fehlversuche $sperrIp 5)) -or (Test-Gesperrt $FehlNamen $nameKey 10)) {
@@ -995,6 +996,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
             Write-Log "Login: $name von $ip"
             Send-Json $ctx @{ ok = $true }; return $true }
         "/api/registrieren" {
+            if (-not (Test-Pro)) { Send-Text $ctx 403 "Die Registrierung gibt es in der Pro-Version."; return $true }
             if ($RegModus -eq "aus") { Send-Text $ctx 403 "Die Registrierung ist zurzeit geschlossen. Frag einen Admin nach einem Konto."; return $true }
             if (Test-Gesperrt $Fehlversuche $(if ($sperrIp) { $sperrIp } else { "proxy-reg" }) 5) { Send-Text $ctx 429 "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen."; return $true }
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $pw = [string]$b.passwort
@@ -1033,10 +1035,12 @@ function Invoke-Anfrage($ctx) {
     # Root-Neustart, Benutzer sowie Server anlegen/umziehen/entfernen bleiben Admins vorbehalten.
     $hatSpiel = @($SpielRechte | Where-Object { $darf[$_] }).Count -gt 0
     foreach ($f in "spieler", "nachricht", "steuern", "servermanager") { $darf[$f] = [bool]($hatSpiel -or $darf.admin) }
+    # Pro-Funktionen: ohne gueltige Lizenz gesperrt (in der Free-Version fehlen sie ganz)
+    if ($pfad -match '^/api/(discord|rootneustart|modsuche|benutzer)$|^/api/spiel/modsuche$' -and -not (Test-Pro)) { Send-Text $ctx 402 "Diese Funktion gibt es in der Pro-Version."; return }
     if ($pfad -like "/api/spiel/*") { Invoke-SpielApi $ctx $pfad $ich $darf $q; return }
     if ($ctx.Request.Url.AbsolutePath -like "/fs25web*") { if (-not ($darf.fs25 -and $darf.servermanager)) { Send-Text $ctx 403 "Dafür brauchst du die Rechte FS25 und Verwalten"; return }; Invoke-FsProxy $ctx $ich; return }
     switch -Regex ($pfad) {
-        '^/api/ich$' { Send-Json $ctx @{ name = $ich; rechte = @($AlleRechte | Where-Object { $darf[$_] }); aus = @($SpielRechte | Where-Object { -not (Test-Modul $_) }); pfade = @{ server = $ServerBasis; ark = $ArkBasis }; sprache = $(if ($Benutzer[$ich].sprache) { $Benutzer[$ich].sprache } else { Get-KonfigWert "StandardSprache" "en" }) }; return }
+        '^/api/ich$' { Send-Json $ctx @{ name = $ich; rechte = @($AlleRechte | Where-Object { $darf[$_] }); aus = @($SpielRechte | Where-Object { -not (Test-Modul $_) }); pro = [bool](Test-Pro); edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); proLink = [string](Get-KonfigWert "ProLink" ""); pfade = @{ server = $ServerBasis; ark = $ArkBasis }; sprache = $(if ($Benutzer[$ich].sprache) { $Benutzer[$ich].sprache } else { Get-KonfigWert "StandardSprache" "en" }) }; return }
         '^/api/sprache$' { $b = Read-Body $ctx; $sp = [string]$b.sprache; if ($sp -notin "de", "en") { Send-Text $ctx 400 "de oder en"; return }
             $e = $Benutzer[$ich]; if ($e -is [hashtable] -or $e -is [Collections.Specialized.OrderedDictionary]) { $e["sprache"] = $sp } else { $e | Add-Member -NotePropertyName sprache -NotePropertyValue $sp -Force }; Save-Benutzer; Send-Json $ctx @{ ok = $true }; return }
         '^/api/module$' {
@@ -1055,48 +1059,6 @@ function Invoke-Anfrage($ctx) {
             if (([string]$b.neu).Length -lt 8) { Send-Text $ctx 400 "Das neue Passwort muss mindestens 8 Zeichen haben."; return }
             Set-Passwort $e ([string]$b.neu); $e.startPw = $null; Save-Benutzer; Write-Log "Passwort geaendert: $ich"
             Send-Json $ctx @{ meldung = "Passwort geaendert." }; return }
-        '^/api/benutzer$' {
-            if (-not $darf.admin) { Send-Text $ctx 403 "Keine Berechtigung"; return }
-            if ($ctx.Request.HttpMethod -eq "GET") {
-                Send-Json $ctx (@($Benutzer.Keys | Sort-Object | ForEach-Object { $e = $Benutzer[$_]
-                    [ordered]@{ name = $_; aktiv = $e.aktiv; rechte = @($e.rechte); erstellt = $e.erstellt; letzterLogin = $e.letzterLogin; startPw = $e.startPw } })); return }
-            $b = Read-Body $ctx; $name = [string]$b.name; $e = $Benutzer[$name]
-            if ([string]$b.aktion -eq "anlegen") {   # Admin legt ein Konto direkt an (freigeschaltet, Rechte wie angegeben)
-                $name = $name.Trim(); $pw = [string]$b.passwort
-                if ($name -notmatch '^[A-Za-z0-9_.\-]{3,24}$') { Send-Text $ctx 400 "Name: 3 bis 24 Zeichen, nur Buchstaben, Zahlen, _ . -"; return }
-                if (@($Benutzer.Keys | Where-Object { $_ -eq $name }).Count) { Send-Text $ctx 409 "Diesen Namen gibt es schon."; return }
-                if ($pw.Length -lt 8) { Send-Text $ctx 400 "Das Passwort muss mindestens 8 Zeichen haben."; return }
-                $n0 = [ordered]@{ hash = $null; salz = $null; altHash = $null; rechte = @($b.rechte | Where-Object { $AlleRechte -contains $_ }); aktiv = $true; erstellt = (Get-Date).ToString("s"); letzterLogin = $null }
-                Set-Passwort $n0 $pw; $n0.startPw = $pw; $Benutzer[$name] = $n0; Save-Benutzer
-                Write-Log "Benutzer $name angelegt von ${ich}: rechte=$($n0.rechte -join ',')"
-                Send-Json $ctx @{ ok = $true }; return
-            }
-            if (-not $e) { Send-Text $ctx 404 "Benutzer nicht gefunden"; return }
-            $admins = @($Benutzer.Keys | Where-Object { $Benutzer[$_].aktiv -and $Benutzer[$_].rechte -contains "admin" })
-            switch ([string]$b.aktion) {
-                "speichern" {
-                    $neu = @($b.rechte | Where-Object { $AlleRechte -contains $_ }); $aktiv = [bool]$b.aktiv
-                    if ($name -eq $ich -and (-not $aktiv -or $neu -notcontains "admin")) { Send-Text $ctx 400 "Du kannst dir selbst die Admin-Rechte nicht entziehen."; return }
-                    $e.rechte = $neu; $e.aktiv = $aktiv
-                    if (-not $aktiv) { foreach ($t in @($Sitzungen.Keys)) { if ($Sitzungen[$t].Name -eq $name) { $Sitzungen.Remove($t) } }; Save-Sitzungen }
-                    Write-Log "Benutzer $name geaendert von ${ich}: aktiv=$aktiv rechte=$($neu -join ',')" }
-                "passwort" {
-                    if (([string]$b.passwort).Length -lt 8) { Send-Text $ctx 400 "Das Passwort muss mindestens 8 Zeichen haben."; return }
-                    Set-Passwort $e ([string]$b.passwort); $e.startPw = [string]$b.passwort; Write-Log "Passwort von $name zurueckgesetzt von $ich" }
-                "loeschen" {
-                    if ($name -eq $ich) { Send-Text $ctx 400 "Du kannst dich nicht selbst loeschen."; return }
-                    $Benutzer.Remove($name); foreach ($t in @($Sitzungen.Keys)) { if ($Sitzungen[$t].Name -eq $name) { $Sitzungen.Remove($t) } }; Save-Sitzungen
-                    Write-Log "Benutzer $name geloescht von $ich" }
-                default { Send-Text $ctx 400 "Unbekannte Aktion"; return }
-            }
-            Save-Benutzer; Send-Json $ctx @{ ok = $true }; return }
-        '^/api/discord$' { Invoke-DiscordApi $ctx $darf $ich; return }
-        '^/api/rootneustart$' {
-            if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
-            if ($ctx.Request.HttpMethod -eq "GET") { Send-Json $ctx @{ geplant = (Get-RootNeustartStatus) }; return }
-            $b = Read-Body $ctx
-            try { $txt = if ([string]$b.aktion -eq "abbrechen") { Stop-RootNeustart $ich } else { Request-RootNeustart ([math]::Max(0, [math]::Min(30, [int]$b.minuten))) $ich }; Send-Json $ctx @{ meldung = $txt } } catch { Send-Text $ctx 400 $_.Exception.Message }
-            return }
         '^/api/umzug$' {
             if (-not ($darf.admin -and $darf.ark)) { Send-Text $ctx 403 "Nur für Admins"; return }
             $b = Read-Body $ctx; $name = [string]$b.server; $i = Get-ServerInfo $name; if (-not $i) { Send-Text $ctx 404 "Server nicht gefunden"; return }
@@ -1266,25 +1228,6 @@ function Invoke-Anfrage($ctx) {
             }
             Save-JsonDatei $datei @($liste.ToArray()); Write-Log "Mods $srv geaendert von ${ich}: $($b.aktion) $id"
             Send-Json $ctx @{ meldung = "Mods gespeichert. Gilt beim nächsten Start." }; return }
-        '^/api/modsuche$' {
-            if (-not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }
-            $id = [string]$q["id"]
-            if ($id -notmatch '^\d{3,9}$') {
-                $such = $id.Trim(); if ($such.Length -lt 2) { Send-Text $ctx 400 "Bitte mindestens 2 Zeichen oder eine Mod-ID eingeben"; return }
-                $treffer = @{}
-                foreach ($pp in @((Get-ServerListe))) {
-                    $mf = Join-Path (Get-ProfilOrdner $pp.Name $pp.ServerPath) "modInfos.json"; if (-not (Test-Path -LiteralPath $mf)) { continue }
-                    foreach ($m in @((Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json))) { if ($m -and ([string]$m.ModName -like "*$such*" -or [string]$m.AuthorName -like "*$such*") -and -not $treffer.ContainsKey([string]$m.ProjectId)) {
-                        $treffer[[string]$m.ProjectId] = [ordered]@{ id = [string]$m.ProjectId; name = [string]$m.ModName; autor = [string]$m.AuthorName; aktualisiert = [string]$m.LastUpdated } } }
-                }
-                Send-Json $ctx @{ liste = @($treffer.Values | Sort-Object { $_.name }) }; return
-            }
-            if (-not [string]$K.CurseForgeKey) { Send-Text $ctx 400 "Kein CurseForge-Schlüssel in config.json"; return }
-            try { $m = (Invoke-RestMethod "https://api.curseforge.com/v1/mods/$id" -Headers @{ "x-api-key" = [string]$K.CurseForgeKey; Accept = "application/json" } -TimeoutSec 15).data }
-            catch { Send-Text $ctx 404 "Mod $id nicht gefunden ($($_.Exception.Message))"; return }
-            if ([int]$m.gameId -ne 83374) { Send-Text $ctx 400 "Mod $id ist keine ARK: Survival Ascended Mod"; return }
-            Send-Json $ctx ([ordered]@{ id = [string]$m.id; name = $m.name; zusammenfassung = $m.summary; autor = (@($m.authors | ForEach-Object name) -join ", ")
-                aktualisiert = $m.dateModified; downloads = $m.downloadCount; bild = $m.logo.thumbnailUrl; seite = $m.links.websiteUrl }); return }
         '^/api/neuerserver$' {
             if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
             $liste = @(Get-ServerListe); $alleProfile = @($liste | ForEach-Object { $pf = Join-Path (Get-ProfilOrdner $_.Name $_.ServerPath) "serverProfil.json"; if (Test-Path -LiteralPath $pf) { Get-Content -LiteralPath $pf -Raw | ConvertFrom-Json } })
@@ -1570,7 +1513,6 @@ function Invoke-Anfrage($ctx) {
 # ---------- weitere Spiele (Minecraft, ...) ----------
 . (Join-Path $Basis "spiele.ps1")
 . (Join-Path $Basis "werkzeuge.ps1")
-try { Invoke-Wiederanlauf } catch { Write-Log "Wiederanlauf-Fehler: $($_.Exception.Message)" }
 
 # ---------- Hauptschleife ----------
 # Nach einem Neustart des Root-Servers sind VPN-/LAN-Adressen oft noch nicht da -> Start scheitert.

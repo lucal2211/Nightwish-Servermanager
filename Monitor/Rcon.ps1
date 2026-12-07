@@ -1,4 +1,4 @@
-# Minimaler Source-RCON-Client (wird von monitor.ps1 per Dot-Source geladen)
+﻿# Minimaler Source-RCON-Client (wird von monitor.ps1 per Dot-Source geladen)
 
 function Invoke-Rcon {
     param([string]$HostName = "127.0.0.1", [int]$Port, [string]$Password, [string]$Command, [int]$TimeoutMs = 3000)

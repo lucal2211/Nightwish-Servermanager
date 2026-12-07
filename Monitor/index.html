@@ -30,6 +30,7 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
   .nutzer { display:flex; gap:8px; align-items:center; margin-left:12px; } .nutzer span { color:var(--muted); font-size:13px; }
   .nutzer button.b { padding:4px 10px; font-size:12px; }
   .badge.rot { background:#3a1f1f; color:var(--red); }
+  .badge.gruen { background:#1f3a24; color:var(--green, #3fb950); }
   #benutzer tbody tr { cursor:default; } #benutzer td input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); }
   #benutzer td button { margin-right:4px; }
   .karte.offline { background:#2a1517; border-color:#6e2a2a; }
@@ -222,17 +223,18 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
     <div class="panel">
       <div class="sm-grp" style="margin-bottom:14px"><h4>Module</h4><div class="klein" style="margin-bottom:6px">Ausgeschaltete Spiele verschwinden aus Menü, Dashboard und Rechten, und der Servermanager überwacht ihre Server nicht mehr. Die Server selbst und ihre Dateien bleiben unverändert.</div>
         <div class="bn-chips" id="modulListe"></div><div style="margin-top:8px"><button class="b primaer" id="modulSpeichern">Module speichern</button></div></div>
-      <div class="sm-grp" style="margin-bottom:14px"><h4>Discord-Benachrichtigungen</h4><div class="klein" style="margin-bottom:6px">Der Servermanager schickt ausgewählte Ereignisse an einen Discord-Kanal. Webhook anlegen: in Discord Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren.</div>
+      <div class="sm-grp" style="margin-bottom:14px" id="proBox"><h4>Pro-Version</h4><div id="proInhalt" class="klein">wird geladen…</div></div>
+      <div class="sm-grp nur-pro" style="margin-bottom:14px"><h4>Discord-Benachrichtigungen</h4><div class="klein" style="margin-bottom:6px">Der Servermanager schickt ausgewählte Ereignisse an einen Discord-Kanal. Webhook anlegen: in Discord Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren.</div>
         <div class="sm-zeile" style="align-items:center"><span>Webhook-URL</span><input id="dcUrl" placeholder="https://discord.com/api/webhooks/…" style="width:62%"></div>
         <div class="sm-zeile" style="align-items:center"><span>Absendername</span><input id="dcName" style="width:62%"></div>
         <div class="sm-zeile" style="align-items:center"><span>Warnen ab weniger als … GB frei</span><input id="dcGB" style="width:80px"></div>
         <div class="bn-chips" id="dcEreignisse" style="margin:8px 0"></div>
         <div style="display:flex;gap:8px"><button class="b primaer" id="dcSpeichern">Speichern</button><button class="b" id="dcTest">Test-Nachricht senden</button><button class="b rot" id="dcAus">Webhook entfernen</button></div></div>
-      <div class="werkzeug"><button class="b primaer" id="bNeu">Neuer Benutzer</button></div>
-      <p class="klein" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken setzen und speichern, um sie freizuschalten.
+      <div class="werkzeug nur-pro"><button class="b primaer" id="bNeu">Neuer Benutzer</button></div>
+      <p class="klein nur-pro" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken setzen und speichern, um sie freizuschalten.
         Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Ein Spiel-Recht (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gibt vollen Zugriff auf dieses Spiel: Spieler, Nachrichten, Starten/Stoppen, Einstellungen, Backups, Mods und Dateien. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.<br>
         <b>Admin</b> = alles, dazu Benutzerverwaltung, Root-Server neu starten sowie Server anlegen, umziehen und entfernen</p>
-      <div id="bTabelle" class="bn-raster"></div>
+      <div id="bTabelle" class="bn-raster nur-pro"></div>
     </div>
   </section>
 </main>
@@ -285,7 +287,8 @@ async function ladeIch() {
   if (ich.sprache && window.nwSprache && ich.sprache !== nwSprache()) { nwSetzeSprache(ich.sprache); return; }
   $("#spracheWahl").value = window.nwSprache ? nwSprache() : "de";
   document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul))));
-  if (darf("admin")) { ladeBenutzer(); ladeDiscord(); }
+  document.querySelectorAll(".nur-pro").forEach(x => x.classList.toggle("versteckt", !ich.pro));
+  if (darf("admin")) { ladeModule(); ladePro(); if (ich.pro) { ladeBenutzer(); ladeDiscord(); } }
   $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin"));
 }
 $("#spracheWahl").onchange = async e => { const s = e.target.value; try { await post("api/sprache", { sprache: s }); } catch (err) {} nwSetzeSprache(s); };
@@ -299,13 +302,30 @@ $("#pwAendern").onclick = async () => {
 
 // ---------- Benutzerverwaltung (Admin) ----------
 const RECHTE = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "admin"];   // nur noch Spiele + Admin
+const NAMEN = { ark: "ARK", minecraft: "Minecraft", palworld: "Palworld", fs25: "FS25", "7d2d": "7 Days to Die", subnautica: "Subnautica", admin: "Admin" };
+async function ladeModule() {
+  try { const mo = await api("api/module"); $("#modulListe").innerHTML = mo.alle.map(m => `<label class="bn-chip ${mo.an.includes(m) ? "an" : ""}"><input type="checkbox" data-modul-an="${m}" ${mo.an.includes(m) ? "checked" : ""}>${NAMEN[m] || m}</label>`).join(""); } catch (e) {} }
+// ---------- Pro-Version: Lizenz (Pro-Ausgabe) bzw. Hinweis (kostenlose Ausgabe) ----------
+const PRO_TEXT = "Pro bringt Discord-Benachrichtigungen, den geplanten Root-Neustart, die Mod-Suche (Modrinth, CurseForge) und mehrere Benutzer mit eigenen Rechten. Alle Spiele lassen sich auch in der kostenlosen Version voll verwalten.";
+async function ladePro() { const el = $("#proInhalt");
+  const link = ich.proLink ? ` <a href="${esc(ich.proLink)}" target="_blank" rel="noopener">Lizenz holen</a>` : "";
+  if (ich.edition !== "pro") { el.innerHTML = `Du nutzt die kostenlose Version. ${PRO_TEXT}${link ? "<br>Die Pro-Version gibt es mit Lizenz:" + link : ""}`; return; }
+  let l = {}; try { l = await api("api/lizenz"); } catch (e) {}
+  if (l.eigentuemer && l.pro && !l.schluessel) { el.innerHTML = `<span class="badge gruen">Pro</span> freigeschaltet (Eigentümer-Freigabe in config.json).`; return; }
+  el.innerHTML = (l.pro ? `<span class="badge gruen">Pro</span> aktiv · Schlüssel <code>${esc(l.schluessel)}</code> · zuletzt geprüft ${zeit(l.geprueft)}`
+      : `${l.schluessel ? `<span class="badge rot">Lizenz ${esc(l.info || l.status || "ungültig")}</span> ` : ""}${PRO_TEXT}${link}`)
+    + `<div style="display:flex;gap:8px;margin-top:8px">${l.schluessel ? `<button class="b rot" id="proEntfernen">Lizenz entfernen</button>` : `<input id="proSchluessel" placeholder="Lizenzschlüssel" style="flex:1" autocomplete="off"><button class="b primaer" id="proAktivieren">Aktivieren</button>`}</div>`; }
+document.addEventListener("click", async e => {
+  if (e.target.id === "proAktivieren") { const s = $("#proSchluessel").value.trim(); if (!s) return; e.target.disabled = true;
+    try { meldung((await post("api/lizenz", { schluessel: s })).meldung); setTimeout(() => location.reload(), 1200); } catch (err) { meldung(err.message, true); e.target.disabled = false; } return; }
+  if (e.target.id === "proEntfernen") { if (!await frage("Lizenz von diesem Server entfernen? Pro-Funktionen sind danach aus, der Schlüssel kann auf einem anderen Server aktiviert werden.")) return;
+    try { meldung((await post("api/lizenz", { aktion: "entfernen" })).meldung); setTimeout(() => location.reload(), 1200); } catch (err) { meldung(err.message, true); } }
+});
 async function ladeBenutzer() {
   const liste = await api("api/benutzer");
   const offen = liste.filter(b => !b.aktiv).length;
   $("#offen").textContent = offen; $("#offen").classList.toggle("versteckt", !offen);
-  const NAMEN = { ark: "ARK", minecraft: "Minecraft", palworld: "Palworld", fs25: "FS25", "7d2d": "7 Days to Die", subnautica: "Subnautica", spieler: "Spieler", nachricht: "Nachricht", steuern: "Steuern", servermanager: "Verwalten", admin: "Admin" };
-  const SPIELR = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"].filter(modulAn), FUNKR = RECHTE.filter(r => !["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"].includes(r));
-  try { const mo = await api("api/module"); $("#modulListe").innerHTML = mo.alle.map(m => `<label class="bn-chip ${mo.an.includes(m) ? "an" : ""}"><input type="checkbox" data-modul-an="${m}" ${mo.an.includes(m) ? "checked" : ""}>${NAMEN[m] || m}</label>`).join(""); } catch (e) {}
+  const SPIELR = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"].filter(modulAn);
   const chip = (b, r) => `<label class="bn-chip ${b.rechte.includes(r) ? "an" : ""}"><input type="checkbox" data-f="${r}" ${b.rechte.includes(r) ? "checked" : ""}>${NAMEN[r] || r}</label>`;
   $("#bTabelle").innerHTML = liste.map(b => `<div class="bn-karte" data-b="${esc(b.name)}">
     <div class="bn-kopf"><b style="font-size:15px">${esc(b.name)}</b>${b.name === ich.name ? ` <span class="klein">(du)</span>` : ""}${!b.aktiv ? ` <span class="badge rot">wartet</span>` : ""}
@@ -407,7 +427,7 @@ document.querySelectorAll("nav button[data-seite]").forEach(b => b.onclick = () 
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("versteckt", s.id !== b.dataset.seite));
   if (b.dataset.seite === "verlauf") ladeVerlauf();
   if (b.dataset.seite === "spieler") ladeSpieler();
-  if (b.dataset.seite === "benutzer") ladeBenutzer();
+  if (b.dataset.seite === "benutzer" && ich.pro) ladeBenutzer();
   if (b.dataset.seite === "servereinst") ladeServerEinst();
   if (b.dataset.seite === "dashboard") ladeDashboard();
   if (b.dataset.seite.startsWith("spiel-")) ladeSpiel(b.dataset.seite.slice(6));
@@ -467,7 +487,7 @@ function zeigeServerEinst() {
       ${smZ("Letzter Absturz", z.letzterAbsturz ? zeit(z.letzterAbsturz) : "keiner")}
       ${smZ("Manager meldet", seWert(z.manager))}</div>
   </div>`;
-  $("#smInhalt").innerHTML = kopf + `<div class="panel"><div class="sm-sub">${SM_REITER.map(([k, l]) => `<button data-smr="${k}" class="${k === smReiter ? "aktiv" : ""}">${l}</button>`).join("")}</div><div id="smReiterInhalt">${smReiterInhalt(s)}</div></div>`;
+  $("#smInhalt").innerHTML = kopf + `<div class="panel"><div class="sm-sub">${SM_REITER.filter(([k]) => k !== "modsuche" || ich.pro).map(([k, l]) => `<button data-smr="${k}" class="${k === smReiter ? "aktiv" : ""}">${l}</button>`).join("")}</div><div id="smReiterInhalt">${smReiterInhalt(s)}</div></div>`;
   if (smReiter === "logs") ladeSmLog();
   if (smReiter === "backup") { ladeSmBackups("welt"); ladeSmBackups("profil"); }
   if (smReiter === "inibackup") ladeSmBackups("config");
@@ -1045,7 +1065,7 @@ function zeigeSpiel(spiel) {
     <div class="panel sm-box"><h4>Server Status</h4>${smZ("Status", zustand)}${s.version ? smZ("Version", esc(s.version)) : ""}${s.karte ? smZ("Karte", esc(s.karte)) : ""}${spiel === "fs25" ? smZ("Weboberfläche", s.webUrl ? `<span style="color:var(--green)">läuft</span>` : "aus") : ""}${smZ("Spieler", an ? `${s.spieler.length}${s.max ? " / " + s.max : ""}` : "–")}
       ${smZ("RAM", s.ramGB != null && an ? s.ramGB + " GB" : "–")}${smZ("Laufzeit", an && s.seit ? dauer(s.seit) : "–")}${smZ("PID", s.pid || "–")}${smZ("Letztes Backup", zeit(s.letztesBackup))}</div>
   </div>
-  <div class="panel"><div class="sm-sub">${GS_REITER[spiel].map(([k, t]) => `<button data-gsreiter="${k}" data-gsspiel="${spiel}" class="${k === gsReiter[spiel] ? "aktiv" : ""}">${t}</button>`).join("")}</div><div id="gsInhalt-${spiel}"></div></div>`;
+  <div class="panel"><div class="sm-sub">${GS_REITER[spiel].filter(([k]) => k !== "modsuche" || ich.pro).map(([k, t]) => `<button data-gsreiter="${k}" data-gsspiel="${spiel}" class="${k === gsReiter[spiel] ? "aktiv" : ""}">${t}</button>`).join("")}</div><div id="gsInhalt-${spiel}"></div></div>`;
   ladeGsReiter(spiel);
 }
 async function ladeGsReiter(spiel) {
@@ -1451,8 +1471,8 @@ document.addEventListener("change", async e => { const t = e.target; const sp = 
 
 // ---------- Root-Server neu starten (nur Admins) ----------
 let rootNeu = null;
-async function ladeRootNeustart() { if (!darf("admin")) return; try { rootNeu = (await api("api/rootneustart")).geplant; } catch (e) {} }
-function rootNeustartHtml() { if (!darf("admin")) return "";
+async function ladeRootNeustart() { if (!darf("admin") || !ich.pro) return; try { rootNeu = (await api("api/rootneustart")).geplant; } catch (e) {} }
+function rootNeustartHtml() { if (!darf("admin") || !ich.pro) return "";
   return `<h2 style="margin-top:16px">Root-Server</h2>${rootNeu ? `<div class="sm-hinweis" style="border-left-color:var(--red)">Neustart geplant um ${new Date(rootNeu.ab).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} (von ${esc(rootNeu.von)}).${rootNeu.laufenNoch.length ? `<br>Läuft noch: ${rootNeu.laufenNoch.map(esc).join(", ")}` : "<br>Alle Server sind aus."}</div><button class="b" id="rootAbbruch" style="width:100%">Neustart abbrechen</button>`
     : `<button class="b rot" id="rootNeuKnopf" style="width:100%">Root-Server neu starten</button>`}`; }
 document.addEventListener("click", async e => {
@@ -1638,7 +1658,7 @@ $("#nSenden").onclick = async () => {
 };
 
 ladeIch().catch(() => {}).finally(() => { ladeStatus(); setInterval(ladeStatus, 30000); if (!location.hash || location.hash === "#dashboard") ladeDashboard(); stelleOrtWiederHer(); });
-setInterval(() => { if (darf("admin") && $("#benutzer").classList.contains("versteckt")) ladeBenutzer().catch(() => {}); }, 60000);
+setInterval(() => { if (darf("admin") && ich.pro && $("#benutzer").classList.contains("versteckt")) ladeBenutzer().catch(() => {}); }, 60000);
 ladeSystem(); setInterval(ladeSystem, 10000);
 api("api/verlauf?stunden=24").then(v => { const s = new Map();
   Object.values(v).forEach(p => p.forEach(([t, c]) => { const k = Math.round(new Date(t) / 300000); s.set(k, (s.get(k) || 0) + c); }));

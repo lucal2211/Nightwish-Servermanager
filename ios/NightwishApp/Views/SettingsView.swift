@@ -1,42 +1,41 @@
 import SwiftUI
 
-/// "More" tab: Pro, administration, account, app settings.
+/// "More" tab: license, administration, account, app settings.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var store: Store
     @State private var confirmLogout = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Pro") {
-                    if store.isPro {
-                        Label(L("Pro is active", "Pro ist aktiv"), systemImage: "checkmark.seal.fill").foregroundStyle(Brand.gold)
-                    } else {
-                        NavigationLink {
-                            PaywallView().navigationTitle("Pro")
-                        } label: {
-                            HStack { Text(L("Unlock Pro", "Pro freischalten")); Spacer(); ProBadge() }
+                Section {
+                    if model.backend.pro {
+                        Label(L("Pro is enabled", "Pro ist freigeschaltet"), systemImage: "checkmark.seal.fill").foregroundStyle(Brand.gold)
+                        if let until = model.backend.proBis {
+                            LabeledContent(L("License checked until", "Lizenz geprüft bis"), value: until.formatted(date: .abbreviated, time: .omitted))
                         }
+                    } else {
+                        LabeledContent(L("Edition", "Edition"), value: model.backend.edition == "pro" ? "Pro" : "Free")
                     }
-                    Button(L("Restore purchases", "Käufe wiederherstellen")) { Task { await store.restore() } }
-                        .disabled(store.busy)
-                    #if DEBUG
-                    Toggle(L("Test Pro (developer)", "Pro testen (Entwickler)"), isOn: $store.debugPro)
-                    #endif
+                } header: {
+                    Text("Servermanager")
+                } footer: {
+                    if !model.backend.pro {
+                        Text(L("Root restart, users and mod search are enabled by the Servermanager's license.",
+                               "Root-Neustart, Benutzer und Mod-Suche werden über die Lizenz des Servermanagers freigeschaltet."))
+                    }
                 }
-
                 if model.permissions.isAdmin || (model.permissions.canControl && model.permissions.has("ark")) {
                     Section {
                         if model.permissions.canControl && model.permissions.has("ark") {
-                            adminLink(L("All ARK servers", "Alle ARK-Server"), "square.stack.3d.up") { AllServersView() }
+                            NavigationLink { AllServersView() } label: { Label(L("All ARK servers", "Alle ARK-Server"), systemImage: "square.stack.3d.up") }
                         }
                         if model.permissions.isAdmin {
                             adminLink(L("Users", "Benutzer"), "person.3") { UsersView() }
                             adminLink(L("Root restart", "Root-Neustart"), "power") { RootRestartView() }
                         }
                     } header: {
-                        HStack { Text(L("Administration", "Verwaltung")); if !store.isPro { Spacer(); ProBadge() } }
+                        Text(L("Administration", "Verwaltung"))
                     }
                 }
 
@@ -58,7 +57,6 @@ struct SettingsView: View {
             .confirmationDialog(L("Sign out and remove the stored password?", "Abmelden und gespeichertes Passwort entfernen?"), isPresented: $confirmLogout, titleVisibility: .visible) {
                 Button(L("Sign out", "Abmelden"), role: .destructive) { Task { await model.signOut() } }
             }
-            .alert(store.errorText ?? "", isPresented: Binding(get: { store.errorText != nil }, set: { if !$0 { store.errorText = nil } })) { Button("OK") {} }
         }
     }
 
@@ -66,7 +64,7 @@ struct SettingsView: View {
         NavigationLink {
             ProGate(feature: title) { destination() }
         } label: {
-            Label(title, systemImage: icon)
+            HStack { Label(title, systemImage: icon); if !model.backend.pro { Spacer(); ProBadge() } }
         }
     }
 }

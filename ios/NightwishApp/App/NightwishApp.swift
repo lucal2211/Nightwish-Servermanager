@@ -3,14 +3,12 @@ import SwiftUI
 @main
 struct NightwishApp: App {
     @StateObject private var model = AppModel()
-    @StateObject private var store = Store()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(model)
-                .environmentObject(store)
                 .preferredColorScheme(.dark)
                 .tint(Brand.gold)
         }

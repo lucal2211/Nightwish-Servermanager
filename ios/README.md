@@ -2,8 +2,9 @@
 
 A fully native SwiftUI app for the Nightwish Servermanager, for iPhone and iPad (no web view).
 
-- **Free:** every server of every enabled game with status, players, version/update state and uptime; start, stop (with player warning) and restart
-- **Pro (in-app purchase):** per server: players (kick, ban, ops, whitelist, chat message), live console with commands, backups (create, restore, delete), settings (ARK profile and INI files, game config files, schedule), mods, files, logs, save/backup/update/kill; overview with CPU/RAM/drives and player history; player list with sessions; all ARK servers at once; users; root restart
+- The app is free and sells nothing (no in-app purchase).
+- **Everything the user's rights allow:** every server of every enabled game with status, players, version/update state and uptime; start, stop (with player warning) and restart; per server: players (kick, ban, ops, whitelist, chat message), live console with commands, backups (create, restore, delete), settings (ARK profile and INI files, game config files, schedule), mods, files, logs, save/backup/update/kill; overview with CPU/RAM/drives and player history; player list with sessions; all ARK servers at once
+- **Pro, only when the connected Servermanager has a Pro license** (read from the public `api/info`, fields `pro`, `proBis`, `edition`): users (multiuser), root restart, Modrinth mod search. The app never links to the purchase page (App Store guideline 3.1.3).
 - **iPad:** sidebar layout, all orientations, Split View
 - Face ID lock, password in the keychain, signs in again by itself when the session expires
 - English and German (follows the device language)
@@ -17,9 +18,7 @@ ios/
   NightwishApp/            all sources; new files in here are picked up by Xcode automatically
     App/                   app entry, colours, DE/EN helper
     Core/                  API client, models, keychain, app state
-    Store/                 Pro unlock (StoreKit 2)
     Views/                 screens
-  StoreKit/Products.storekit   test products for running from Xcode (no Apple account needed)
   NightwishApp.xcodeproj
 ```
 
@@ -36,12 +35,9 @@ Every push that touches `ios/` is built on GitHub (Actions → "iOS build"), so 
 
 With a free Apple ID the app has to be re-installed from Xcode every 7 days. With a paid Apple Developer account it can be distributed via TestFlight and stays installed.
 
-## Testing the Pro purchase
+## Testing Pro
 
-When the app is started from Xcode, purchases use `StoreKit/Products.storekit` (scheme → Run → Options → StoreKit Configuration). Nothing is charged. In Xcode, *Debug → StoreKit → Manage Transactions* shows and deletes test purchases, so you can test the free version again.
-If the scheme does not find the file, pick `ios/StoreKit/Products.storekit` there by hand.
-
-Product IDs: `de.lucania.nightwish.pro.monthly`, `de.lucania.nightwish.pro.yearly` (subscription group "Pro"), `de.lucania.nightwish.pro.lifetime` (one-time). The prices in the test file are placeholders; real prices are set in App Store Connect.
+Pro follows the license of the Servermanager the app is connected to. Sign in to a Servermanager with a Pro license (or the owner's release), and *More → Servermanager* shows whether Pro is enabled.
 
 ## Planned
 

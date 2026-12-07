@@ -21,7 +21,7 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack {
-            ProGate(feature: L("the dashboard", "die Übersicht")) {
+            Group {
                 ScrollView {
                     VStack(spacing: 14) {
                         if let e = error { ErrorRow(text: e) }

@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Detail page of one server. Header and start/stop/restart are free; everything below is Pro.
+/// Detail page of one server. All of it is free; rights decide what is shown.
 struct ServerDetailView: View {
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var store: Store
     let serverID: String
 
     @State private var message: String?
@@ -46,8 +45,8 @@ struct ServerDetailView: View {
 
             if perm.canControl {
                 Section {
-                    if store.isPro { quickActions(s) } else { proRow(L("Save, backup, update, kill", "Speichern, Backup, Update, Kill")) }
-                } header: { header(L("Actions", "Aktionen")) }
+                    quickActions(s)
+                } header: { Text(L("Actions", "Aktionen")) }
             }
 
             Section {
@@ -58,7 +57,7 @@ struct ServerDetailView: View {
                 if caps.mods && perm.canManage { link("Mods", "puzzlepiece.extension") { ModsView(server: s) } }
                 if caps.files && perm.canManage { link(L("Files", "Dateien"), "folder") { FilesView(server: s) } }
                 if perm.canManage { link("Logs", "doc.text.magnifyingglass") { LogsView(server: s) } }
-            } header: { header(L("Manage", "Verwalten")) }
+            } header: { Text(L("Manage", "Verwalten")) }
         }
         .navigationTitle(s.name)
         .confirmationDialog(L("Update \(s.name)", "\(s.name) aktualisieren"), isPresented: $updateAsk, titleVisibility: .visible) {
@@ -103,20 +102,9 @@ struct ServerDetailView: View {
         }
     }
 
-    private func header(_ title: String) -> some View {
-        HStack {
-            Text(title)
-            if !store.isPro { Spacer(); ProBadge() }
-        }
-    }
-
-    private func proRow(_ title: String) -> some View {
-        NavigationLink { PaywallView(feature: title).navigationTitle("Pro") } label: { Label(title, systemImage: "lock.fill") }
-    }
-
     private func link<D: View>(_ title: String, _ icon: String, @ViewBuilder _ destination: @escaping () -> D) -> some View {
         NavigationLink {
-            ProGate(feature: title) { destination() }
+            destination()
         } label: {
             Label(title, systemImage: icon)
         }

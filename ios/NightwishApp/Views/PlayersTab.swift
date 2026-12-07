@@ -19,7 +19,7 @@ struct PlayersTab: View {
 
     var body: some View {
         NavigationStack {
-            ProGate(feature: L("the player overview", "die Spielerübersicht")) {
+            Group {
                 List {
                     if let e = error { ErrorRow(text: e) }
                     Toggle(L("Only online", "Nur online"), isOn: $onlyOnline)

@@ -31,6 +31,30 @@ struct Me: Decodable {
 struct BackendInfo: Decodable {
     let api: Int
     let funktionen: [String]
+    /// The connected Servermanager has a Pro license (checked by the backend, sold outside the app).
+    var pro: Bool = false
+    /// Last license check + 14 days; nil for the owner's release or without a license.
+    var proBis: Date? = nil
+    var edition: String = "free"
+
+    init(api: Int, funktionen: [String], pro: Bool = false, proBis: Date? = nil, edition: String = "free") {
+        self.api = api
+        self.funktionen = funktionen
+        self.pro = pro
+        self.proBis = proBis
+        self.edition = edition
+    }
+
+    private enum Keys: String, CodingKey { case api, funktionen, pro, proBis, edition }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        api = (try? c.decode(Int.self, forKey: .api)) ?? 0
+        funktionen = (try? c.decode([String].self, forKey: .funktionen)) ?? []
+        pro = (try? c.decode(Bool.self, forKey: .pro)) ?? false
+        proBis = parseDate(try? c.decode(String.self, forKey: .proBis))
+        edition = (try? c.decode(String.self, forKey: .edition)) ?? (pro ? "pro" : "free")
+    }
 
     static let legacy = BackendInfo(api: 0, funktionen: ["status", "steuerung", "spiele"])
     func supports(_ feature: String) -> Bool { funktionen.contains(feature) }
@@ -121,8 +145,16 @@ private let isoFormatter: DateFormatter = {
 
 func parseDate(_ v: Any?) -> Date? {
     guard let s = v as? String, !s.isEmpty else { return nil }
-    return isoFormatter.date(from: String(s.prefix(19)))
+    if let d = isoFormatter.date(from: String(s.prefix(19))) { return d }
+    return dayFormatter.date(from: String(s.prefix(10)))
 }
+
+private let dayFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd"
+    return f
+}()
 
 func str(_ v: Any?) -> String {
     if let s = v as? String { return s }

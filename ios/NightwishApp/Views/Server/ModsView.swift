@@ -45,7 +45,13 @@ struct ModsView: View {
                 }
             }
 
-            if server.game == "minecraft" {
+            if server.game == "minecraft" && !model.backend.pro {
+                Section {
+                    Label(L("Mod search is not enabled on the connected Servermanager.", "Die Mod-Suche ist mit dem verbundenen Servermanager nicht freigeschaltet."), systemImage: "lock.fill")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { HStack { Text(L("Find mods on Modrinth", "Mods auf Modrinth suchen")); Spacer(); ProBadge() } }
+            }
+            if server.game == "minecraft" && model.backend.pro {
                 Section(L("Find mods on Modrinth", "Mods auf Modrinth suchen")) {
                     HStack {
                         TextField(L("Search", "Suchen"), text: $search).onSubmit { runSearch() }

@@ -20,6 +20,9 @@ struct SettingsView: View {
                     }
                     Button(L("Restore purchases", "Käufe wiederherstellen")) { Task { await store.restore() } }
                         .disabled(store.busy)
+                    #if DEBUG
+                    Toggle(L("Test Pro (developer)", "Pro testen (Entwickler)"), isOn: $store.debugPro)
+                    #endif
                 }
                 Section(L("Server", "Server")) {
                     LabeledContent(L("Address", "Adresse"), value: model.serverURL)

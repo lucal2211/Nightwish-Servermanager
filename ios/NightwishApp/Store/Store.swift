@@ -11,7 +11,20 @@ final class Store: ObservableObject {
     static let productIDs = [monthly, yearly, lifetime]
 
     @Published private(set) var products: [Product] = []
-    @Published private(set) var isPro = false
+    /// True when a verified Pro purchase or active subscription exists.
+    @Published private(set) var ownsPro = false
+    /// Developer switch, only in Debug builds (started from Xcode); never part of an App Store build.
+    @Published var debugPro = UserDefaults.standard.bool(forKey: "debugPro") {
+        didSet { UserDefaults.standard.set(debugPro, forKey: "debugPro") }
+    }
+
+    var isPro: Bool {
+        #if DEBUG
+        return ownsPro || debugPro
+        #else
+        return ownsPro
+        #endif
+    }
     @Published private(set) var busy = false
     @Published private(set) var loaded = false
     @Published var errorText: String?
@@ -51,7 +64,7 @@ final class Store: ObservableObject {
                 pro = true
             }
         }
-        isPro = pro
+        ownsPro = pro
     }
 
     func purchase(_ product: Product) async {
@@ -81,7 +94,7 @@ final class Store: ObservableObject {
         defer { busy = false }
         do { try await AppStore.sync() } catch { errorText = error.localizedDescription }
         await refreshEntitlements()
-        if !isPro { errorText = L("No purchase found for this Apple ID.", "Für diese Apple-ID wurde kein Kauf gefunden.") }
+        if !ownsPro { errorText = L("No purchase found for this Apple ID.", "Für diese Apple-ID wurde kein Kauf gefunden.") }
     }
 }
 

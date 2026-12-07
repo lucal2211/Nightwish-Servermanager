@@ -974,7 +974,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         "/api/anmeldeinfo" { Send-Json $ctx @{ registrierung = $RegModus }; return $true }
         # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
         # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
-        "/api/info" { Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf") }; return $true }
+        "/api/info" { Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl") }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()
             if (($sperrIp -and (Test-Gesperrt $Fehlversuche $sperrIp 5)) -or (Test-Gesperrt $FehlNamen $nameKey 10)) {
@@ -1119,6 +1119,34 @@ function Invoke-Anfrage($ctx) {
             $aus = @{}; foreach ($k1 in $Dashboards.Keys) { $aus[$k1] = $Dashboards[$k1] }
             (ConvertTo-Json -InputObject $aus -Depth 6 -Compress) | Set-Content -LiteralPath $DashboardDatei -Encoding UTF8
             Send-Json $ctx @{ ok = $true }; return }
+        '^/api/arkspieler$' {
+            # ARK-Spieler eines Servers: lesen (Recht spieler), kicken/bannen/entbannen per RCON (zusaetzlich Recht steuern). Fuer die App.
+            if (-not ($darf.ark -and $darf.spieler)) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if ($ctx.Request.HttpMethod -ne "POST") {
+                $srv = [string]$q["server"]; if (-not $Status[$srv]) { Send-Text $ctx 404 "Server nicht gefunden"; return }
+                Send-Json $ctx @{ online = @($Status[$srv].spieler) }; return }
+            if (-not $darf.steuern) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            $b = Read-Body $ctx; $srv = [string]$b.server; $uid = [string]$b.userId
+            $s = Get-ServerDefinitionen | Where-Object { $_.Name -eq $srv } | Select-Object -First 1
+            if (-not $s) { Send-Text $ctx 404 "Server nicht gefunden"; return }
+            if ($uid -notmatch '^[A-Za-z0-9_\-]{3,64}$') { Send-Text $ctx 400 "Ungültige Spieler-ID"; return }
+            $cmd = switch ([string]$b.aktion) { "kick" { "KickPlayer $uid" } "ban" { "BanPlayer $uid" } "unban" { "UnbanPlayer $uid" } default { $null } }
+            if (-not $cmd) { Send-Text $ctx 400 "Unbekannte Aktion"; return }
+            try { $a = [string](Invoke-Rcon -Port $s.RconPort -Password $s.RconPw -Command $cmd -TimeoutMs 10000); Write-Log "ARK-Spieler $srv von ${ich}: $cmd"; Send-Json $ctx @{ meldung = $(if ($a.Trim()) { $a.Trim() } else { "erledigt" }) } }
+            catch { Send-Text $ctx 400 "Geht nur, wenn der Server läuft ($($_.Exception.Message))" }
+            return }
+        '^/api/arkbefehl$' {
+            # Beliebiger RCON-Befehl an einen ARK-Server (wie /api/spiel/befehl bei den anderen Spielen). Fuer die App.
+            if (-not ($darf.ark -and $darf.servermanager -and $darf.steuern)) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if ($ctx.Request.HttpMethod -ne "POST") { Send-Text $ctx 405 "POST erwartet"; return }
+            $b = Read-Body $ctx; $srv = [string]$b.server; $cmd = ([string]$b.befehl).Trim().TrimStart('/')
+            $s = Get-ServerDefinitionen | Where-Object { $_.Name -eq $srv } | Select-Object -First 1
+            if (-not $s) { Send-Text $ctx 404 "Server nicht gefunden"; return }
+            if (-not $cmd -or $cmd.Length -gt 500 -or $cmd -match '[\r\n]') { Send-Text $ctx 400 "Befehl fehlt oder ist ungültig"; return }
+            Write-Log "ARK-Befehl $srv von ${ich}: $cmd"
+            try { $a = [string](Invoke-Rcon -Port $s.RconPort -Password $s.RconPw -Command $cmd -TimeoutMs 15000); Send-Json $ctx @{ antwort = $a.Trim() } }
+            catch { Send-Text $ctx 400 "Befehl nicht gesendet: $($_.Exception.Message)" }
+            return }
         '^/api/(status|steuerung|serverdaten|alle|verwaltung|serverlog|gamelog|modsuche|mods|profil|backups|ini|neuerserver|verlauf|spieler|sessions|nachricht)$' { if (-not $darf.ark) { Send-Text $ctx 403 "Keine Berechtigung für ARK"; return } }
         '^/api/(spieler|sessions)$' { if (-not $darf.spieler) { Send-Text $ctx 403 "Keine Berechtigung"; return } }
         '^/api/nachricht$' { if (-not $darf.nachricht) { Send-Text $ctx 403 "Keine Berechtigung"; return } }

@@ -2,31 +2,34 @@ import SwiftUI
 
 /// Top-level sections. iPhone shows them as tabs, iPad as a sidebar.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case servers, manager, settings
+    case servers, dashboard, players, more
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .servers: return L("Servers", "Server")
-        case .manager: return "Manager"
-        case .settings: return L("Settings", "Einstellungen")
+        case .dashboard: return L("Overview", "Übersicht")
+        case .players: return L("Players", "Spieler")
+        case .more: return L("More", "Mehr")
         }
     }
 
     var icon: String {
         switch self {
         case .servers: return "server.rack"
-        case .manager: return "slider.horizontal.3"
-        case .settings: return "gearshape"
+        case .dashboard: return "chart.xyaxis.line"
+        case .players: return "person.2"
+        case .more: return "ellipsis.circle"
         }
     }
 
     @MainActor @ViewBuilder var content: some View {
         switch self {
         case .servers: ServersView()
-        case .manager: ManagerTab()
-        case .settings: SettingsView()
+        case .dashboard: DashboardView()
+        case .players: PlayersTab()
+        case .more: SettingsView()
         }
     }
 }
@@ -74,19 +77,6 @@ struct SidebarRoot: View {
             .navigationTitle("Nightwish")
         } detail: {
             (section ?? .servers).content
-        }
-    }
-}
-
-/// The full web manager, Pro only. Replaced by native pages step by step and removed in phase 5.
-struct ManagerTab: View {
-    var body: some View {
-        NavigationStack {
-            ProGate(feature: L("the full manager", "den vollen Manager")) {
-                ManagerWebView()
-            }
-            .navigationTitle("Manager")
-            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }

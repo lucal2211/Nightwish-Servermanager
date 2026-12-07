@@ -1,9 +1,9 @@
 # Nightwish Servermanager – iPhone & iPad app
 
-A native SwiftUI app for the Nightwish Servermanager, for iPhone and iPad. The app is being rebuilt step by step into a fully native manager; the web view goes away once every page is native.
+A fully native SwiftUI app for the Nightwish Servermanager, for iPhone and iPad (no web view).
 
 - **Free:** every server of every enabled game with status, players, version/update state and uptime; start, stop (with player warning) and restart
-- **Pro (in-app purchase):** server detail pages (players, console, backups, settings, mods, files), dashboard, user management, push notifications; until those pages are native, Pro also unlocks the full web manager inside the app
+- **Pro (in-app purchase):** per server: players (kick, ban, ops, whitelist, chat message), live console with commands, backups (create, restore, delete), settings (ARK profile and INI files, game config files, schedule), mods, files, logs, save/backup/update/kill; overview with CPU/RAM/drives and player history; player list with sessions; all ARK servers at once; users; root restart
 - **iPad:** sidebar layout, all orientations, Split View
 - Face ID lock, password in the keychain, signs in again by itself when the session expires
 - English and German (follows the device language)
@@ -45,5 +45,4 @@ Product IDs: `de.lucania.nightwish.pro.monthly`, `de.lucania.nightwish.pro.yearl
 
 ## Planned
 
-- Native pages for players, console, backups, settings, dashboard, mods, files, users
 - Push notifications (server crashed, update available, players online) – requires an Apple Developer account for APNs.

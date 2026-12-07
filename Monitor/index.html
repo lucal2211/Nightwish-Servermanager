@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<script src="/i18n.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightwish Servermanager</title>
+<link rel="icon" href="/favicon.ico?v=2">
+<style>
+  :root { --bg:#0f1318; --panel:#171d24; --panel2:#1e252e; --line:#2a333d; --text:#e6edf3; --muted:#8b98a5;
+          --green:#3fb950; --red:#f85149; --amber:#d29922; --accent:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:24px; padding:16px 24px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  .marke { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); }
+  .marke img { width:50px; height:50px; border-radius:50%; display:block; flex:none; box-shadow:0 0 0 2px rgba(232,182,64,.55), 0 0 14px rgba(232,182,64,.25); }
+  .marke span { font-size:18px; font-weight:500; letter-spacing:.02em; } .marke b { color:#e8b640; font-weight:800; letter-spacing:.06em; }
+  .kpi { display:flex; gap:28px; margin-left:auto; }
+  .kpi div { text-align:right; } .kpi b { display:block; font-size:20px; font-variant-numeric:tabular-nums; } .kpi span { color:var(--muted); font-size:12px; }
+  nav { display:flex; gap:4px; padding:0 24px; background:var(--panel); border-bottom:1px solid var(--line); }
+  nav button { background:none; border:0; color:var(--muted); padding:10px 14px; cursor:pointer; font:inherit; border-bottom:2px solid transparent; }
+  nav button.aktiv { color:var(--text); border-bottom-color:var(--accent); }
+  main { padding:20px 24px; max-width:none; margin:0 auto; }
+  .raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
+  .karte { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .nutzer { display:flex; gap:8px; align-items:center; margin-left:12px; } .nutzer span { color:var(--muted); font-size:13px; }
+  .nutzer button.b { padding:4px 10px; font-size:12px; }
+  .badge.rot { background:#3a1f1f; color:var(--red); }
+  #benutzer tbody tr { cursor:default; } #benutzer td input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); }
+  #benutzer td button { margin-right:4px; }
+  .karte.offline { background:#2a1517; border-color:#6e2a2a; }
+  .karte h3 { margin:0 0 2px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .punkt { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+  .an { background:var(--green); } .aus { background:var(--red); } .warn { background:var(--amber); }
+  .klein { color:var(--muted); font-size:12px; }
+  .zahlen { display:flex; gap:16px; margin:10px 0 8px; font-variant-numeric:tabular-nums; }
+  .zahlen div b { font-size:18px; display:block; } .zahlen div span { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  .balken { height:6px; background:var(--panel2); border-radius:3px; overflow:hidden; }
+  .balken i { display:block; height:100%; background:var(--accent); }
+  ul.spl { list-style:none; margin:10px 0 0; padding:0; max-height:150px; overflow:auto; }
+  ul.spl li { display:flex; justify-content:space-between; padding:3px 0; border-top:1px solid var(--line); font-size:13px; }
+  ul.spl li a { color:var(--text); text-decoration:none; } ul.spl li a:hover { color:var(--accent); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .werkzeug { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  select, input, button.b { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font:inherit; }
+  button.b { cursor:pointer; } button.b:hover { border-color:var(--accent); } button.b:disabled { opacity:.35; cursor:default; border-color:var(--line); }
+  button.b.primaer { background:var(--accent); color:#06121f; border-color:var(--accent); font-weight:600; }
+  svg text { fill:var(--muted); font-size:11px; }
+  .legende { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:12px; }
+  .legende label { cursor:pointer; display:flex; align-items:center; gap:5px; color:var(--muted); }
+  .legende label.an1 { color:var(--text); }
+  .legende i { width:10px; height:10px; border-radius:2px; display:inline-block; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.04em; cursor:pointer; user-select:none; }
+  tbody tr { cursor:pointer; } tbody tr:hover { background:var(--panel2); }
+  .badge { font-size:11px; padding:1px 7px; border-radius:10px; background:#1f3a24; color:var(--green); }
+  .fehler { color:var(--red); font-size:12px; margin-top:6px; }
+  .versteckt { display:none; }
+  #tooltip { position:fixed; pointer-events:none; background:#0b0f14; border:1px solid var(--line); border-radius:6px; padding:6px 9px; font-size:12px; display:none; z-index:20; white-space:nowrap; }
+  .bn-raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(460px, 1fr)); gap:12px; }
+.bn-karte { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+.bn-kopf { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.bn-zeile { display:grid; grid-template-columns:56px 1fr; gap:8px; align-items:start; }
+.bn-zeile > .klein { padding-top:5px; }
+.bn-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.bn-chip { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:14px; padding:3px 10px 3px 6px; font-size:13px; cursor:pointer; user-select:none; color:var(--muted); }
+.bn-chip.an { border-color:var(--accent); color:var(--text); }
+.bn-chip input { margin:0; }
+.bn-fuss { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:8px; }
+.bn-knoepfe { display:flex; gap:6px; }
+.modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:flex-start; justify-content:center; padding-top:8vh; z-index:30; }
+  .modal .panel { width:min(760px, 94vw); max-height:80vh; overflow:auto; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:18px; max-width:none; margin:0 auto; padding:20px 24px; }
+  .layout > main { padding:0; max-width:none; margin:0; }
+  aside.root { position:sticky; top:76px; align-self:start; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  aside.root h2 { font-size:13px; margin:0 0 10px; color:var(--muted); font-weight:500; text-transform:uppercase; letter-spacing:.05em; }
+  .wert { margin-bottom:12px; } .wert .kopf { display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; }
+  .wert .kopf b { font-variant-numeric:tabular-nums; }
+  .balken i.warn { background:var(--amber); } .balken i.krit { background:var(--red); }
+  .aktionen { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .aktionen button { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:5px; padding:4px 9px; font:inherit; font-size:12px; cursor:pointer; }
+  .aktionen button:hover { border-color:var(--accent); } .aktionen button.rot:hover { border-color:var(--red); color:var(--red); }
+  .aktionen button:disabled { opacity:.4; cursor:default; border-color:var(--line); color:var(--text); }
+  .mstatus { margin-left:auto; font-size:11px; font-weight:400; color:var(--muted); }
+  #meldung { position:fixed; right:20px; bottom:20px; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:10px 14px; max-width:380px; z-index:40; display:none; }
+  @media (max-width: 1000px) { .layout { grid-template-columns:1fr; } aside.root { position:static; order:-1; } }  footer { color:var(--muted); font-size:12px; text-align:center; padding:20px; }
+  /* Dashboard */
+  .dash-raster { display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); grid-auto-rows:20px; column-gap:14px; row-gap:6px; grid-auto-flow:dense; }
+.dash-k { overflow:auto; min-width:0; }
+.dash-griff { position:absolute; right:2px; bottom:2px; width:16px; height:16px; cursor:nwse-resize; border-right:3px solid var(--accent); border-bottom:3px solid var(--accent); border-radius:0 0 4px 0; opacity:.8; z-index:2; }
+.dash-groesse { font-size:11px; color:var(--muted); margin-right:auto; }
+@media (max-width: 900px) { .dash-raster { grid-template-columns:1fr; grid-auto-rows:auto; } .dash-k { grid-column:auto !important; grid-row:auto !important; } }
+  .dash-k { position:relative; } .dash-k h3 { margin:0 0 6px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .dash-m { grid-column:span 2; } .dash-l { grid-column:1 / -1; }
+  @media (max-width: 700px) { .dash-m { grid-column:auto; } }
+  .dash-werkzeug { display:flex; gap:6px; align-items:center; justify-content:flex-end; margin:-4px -4px 6px; }
+  .dash-werkzeug select, .dash-werkzeug button { padding:2px 7px; font-size:12px; }
+  .dash-k[draggable="true"] { outline:1px dashed var(--accent); }
+  /* Servermanager (Aufteilung wie im ASA Manager) */
+  .sm-leiste { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 14px; }
+  .sm-tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:12px; }
+  .sm-tabs button { background:var(--panel); border:1px solid var(--line); color:var(--muted); border-radius:6px 6px 0 0; padding:7px 12px; cursor:pointer; font:inherit; display:flex; gap:6px; align-items:center; }
+  .sm-tabs button.aktiv { color:var(--text); border-color:var(--accent); background:var(--panel2); }
+  .sm-kopf { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin-bottom:12px; }
+  .sm-kopf .panel { margin:0; }
+  .sm-box h4, .sm-grp h4 { margin:0 0 8px; font-size:13px; color:var(--amber); font-weight:600; }
+  .sm-zeile { display:flex; justify-content:space-between; gap:10px; padding:3px 0; font-size:13px; border-bottom:1px solid var(--line); }
+  .sm-zeile:last-child { border-bottom:0; } .sm-zeile span:first-child { color:var(--muted); }
+  .sm-zeile span:last-child { text-align:right; word-break:break-all; }
+  .sm-knoepfe { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  .sm-knoepfe button.b { padding:5px 10px; font-size:13px; }
+  .sm-knoepfe button.b.rot:hover { border-color:var(--red); color:var(--red); }
+  .sm-sub { display:flex; gap:2px; flex-wrap:wrap; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .sm-sub button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); padding:8px 12px; cursor:pointer; font:inherit; }
+  .sm-sub button.aktiv { color:var(--text); border-bottom-color:var(--amber); }
+  .sm-raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
+  .sm-grp { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .sm-chk { display:flex; gap:8px; align-items:center; font-size:13px; padding:2px 0; }
+  .sm-chk i { width:14px; height:14px; border-radius:3px; border:1px solid var(--line); display:inline-block; flex:none; }
+  .sm-chk i.ja { background:var(--accent); border-color:var(--accent); }
+  .sm-hinweis { font-size:12px; color:var(--muted); background:var(--panel2); border-left:3px solid var(--amber); padding:6px 10px; border-radius:4px; margin-bottom:10px; }
+  pre.sm-log { background:#0b0f14; border:1px solid var(--line); border-radius:6px; padding:10px; max-height:520px; overflow:auto; font-size:12px; white-space:pre-wrap; word-break:break-all; margin:0; }
+  code.sm-befehl { display:block; white-space:pre-wrap; word-break:break-all; background:#0b0f14; padding:8px; border-radius:6px; font-size:12px; }
+  @media (max-width: 1200px) { .sm-kopf { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="#uebersicht" class="marke" onclick="document.querySelector('[data-seite=uebersicht]').click(); return false;"><img src="/bilder/emblem.png?v=2" alt=""><span style="display:flex;flex-direction:column;line-height:1.15"><span><b>NIGHTWISH</b> Servermanager</span><small style="font-size:10px;color:var(--muted);opacity:.7;font-weight:400;letter-spacing:.03em">by Lucania</small></span></a>
+  <div class="kpi">
+    <div><b id="kSpieler">–</b><span>Spieler online</span></div>
+    <div><b id="kServer">–</b><span>Server online</span></div>
+    <div><b id="kSpitze">–</b><span>Spitze 24 h</span></div>
+    <div><b id="kZeit">–</b><span>Stand</span></div>
+  </div>
+  <div class="nutzer"><span id="ichName"></span><select id="spracheWahl" class="kein-i18n" title="Sprache / Language" style="padding:4px 6px"><option value="de">DE</option><option value="en">EN</option></select><button class="b" id="pwAendern">Passwort</button><button class="b" id="abmelden">Abmelden</button></div>
+</header>
+<nav>
+  <button data-seite="dashboard" class="aktiv">Dashboard</button>
+  <button data-seite="uebersicht" data-recht="ark">ARK</button>
+  <button data-seite="verlauf" data-recht="ark">ARK-Verlauf</button>
+  <button data-seite="spieler" data-recht="spieler" data-modul="ark">Spieler</button>
+  <button data-seite="nachricht" data-recht="nachricht" data-modul="ark">Nachricht senden</button>
+  <button data-seite="servereinst" data-recht="servermanager" data-modul="ark">ARK-Verwaltung</button>
+  <button data-seite="spiel-minecraft" data-recht="minecraft">Minecraft</button>
+  <button data-seite="spiel-palworld" data-recht="palworld">Palworld</button>
+  <button data-seite="spiel-fs25" data-recht="fs25">FS25</button>
+  <button data-seite="spiel-7d2d" data-recht="7d2d">7 Days to Die</button>
+  <button data-seite="spiel-subnautica" data-recht="subnautica">Subnautica</button>
+  <button data-seite="benutzer" data-recht="admin">Benutzer <span id="offen" class="badge rot versteckt"></span></button>
+</nav>
+<div class="layout">
+<main>
+  <section id="dashboard">
+    <div class="werkzeug"><b style="font-size:15px;margin-right:auto">Dashboard</b>
+      <button class="b versteckt" id="dashStandard">Standard wiederherstellen</button><button class="b versteckt" id="dashPlus">+ Kachel hinzufügen</button><button class="b" id="dashKnopf">Anpassen</button></div>
+    <div class="dash-raster" id="dashRaster"><div class="panel klein">wird geladen…</div></div>
+  </section>
+  <section id="uebersicht" class="versteckt"><div class="raster" id="karten"></div></section>
+  <section id="spiel-minecraft" class="versteckt"></section>
+  <section id="spiel-palworld" class="versteckt"></section>
+  <section id="spiel-fs25" class="versteckt"></section>
+  <section id="spiel-7d2d" class="versteckt"></section>
+  <section id="spiel-subnautica" class="versteckt"></section>
+
+  <section id="verlauf" class="versteckt">
+    <div class="panel">
+      <div class="werkzeug">
+        <select id="zeitraum">
+          <option value="6">6 Stunden</option><option value="24" selected>24 Stunden</option>
+          <option value="72">3 Tage</option><option value="168">7 Tage</option><option value="720">30 Tage</option>
+        </select>
+        <select id="ansicht"><option value="gesamt">Alle Server zusammen</option><option value="einzeln">Je Server</option></select>
+      </div>
+      <div id="diagramm"></div>
+      <div class="legende" id="legende"></div>
+    </div>
+  </section>
+
+  <section id="spieler" class="versteckt">
+    <div class="panel">
+      <div class="werkzeug"><input id="suche" placeholder="Spieler suchen…" style="min-width:260px"><span class="klein" id="spAnzahl"></span></div>
+      <table>
+        <thead><tr><th data-s="name">Name</th><th data-s="online">Status</th><th data-s="server">Zuletzt auf</th><th data-s="zuletzt">Zuletzt gesehen</th><th data-s="stunden">Spielzeit</th><th data-s="erst">Erstmals</th></tr></thead>
+        <tbody id="spTabelle"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="nachricht" class="versteckt">
+    <div class="panel" style="max-width:680px">
+      <p class="klein" style="margin-top:0">Schickt eine Chat-Nachricht (ServerChat) an die laufenden Server.</p>
+      <div class="werkzeug"><select id="nZiel"></select></div>
+      <div class="werkzeug"><input id="nText" maxlength="300" placeholder="Nachricht…" style="flex:1"><button class="b primaer" id="nSenden">Senden</button></div>
+      <div class="klein" id="nErgebnis"></div>
+    </div>
+  </section>
+
+  <section id="servereinst" class="versteckt">
+    <div class="panel sm-leiste">
+      <b style="margin-right:6px">Server Controls</b>
+      <button class="b" data-alle="start">Alle starten</button>
+      <button class="b" data-alle="stop">Alle stoppen</button>
+      <button class="b" data-alle="saveworld">Alle speichern</button>
+      <button class="b" data-alle="update">Alle updaten</button>
+      <button class="b" id="smNeuKnopf" style="margin-left:auto">Neuer Server</button>
+      <button class="b" id="smPlanKnopf">Update- und Neustart-Einstellungen</button>
+    </div>
+    <div class="sm-tabs" id="smTabs"></div>
+    <div id="smInhalt"><div class="panel klein">wird geladen…</div></div>
+  </section>
+
+  <section id="benutzer" class="versteckt">
+    <div class="panel">
+      <div class="sm-grp" style="margin-bottom:14px"><h4>Module</h4><div class="klein" style="margin-bottom:6px">Ausgeschaltete Spiele verschwinden aus Menü, Dashboard und Rechten, und der Servermanager überwacht ihre Server nicht mehr. Die Server selbst und ihre Dateien bleiben unverändert.</div>
+        <div class="bn-chips" id="modulListe"></div><div style="margin-top:8px"><button class="b primaer" id="modulSpeichern">Module speichern</button></div></div>
+      <div class="werkzeug"><button class="b primaer" id="bNeu">Neuer Benutzer</button></div>
+      <p class="klein" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken setzen und speichern, um sie freizuschalten.
+        Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Die Spiel-Rechte (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) schalten die jeweiligen Bereiche frei, die übrigen Rechte gelten innerhalb dieser Spiele. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.<br>
+        <b>Spieler</b> = Spielerliste mit IDs und Sitzungen · <b>Nachricht</b> = Chat an Server senden · <b>Steuern</b> = Starten, Stoppen, Speichern, Update, Wilddinos · <b>Servermanager</b> = Server-Einstellungen, Server vom Monitor verwalten lassen, CPU-Kerne · <b>Admin</b> = alles plus Benutzerverwaltung</p>
+      <div id="bTabelle" class="bn-raster"></div>
+    </div>
+  </section>
+</main>
+<aside class="root" id="root">
+  <h2>Root-Auslastung</h2>
+  <div class="klein">wird geladen…</div>
+</aside>
+</div><footer><img src="/bilder/logo_unten.png" alt="Nightwish" style="height:44px;max-width:90vw;border-radius:6px;opacity:.9;display:block;margin:0 auto 8px">Nightwish Servermanager · Spieler werden alle 15 Sekunden per RCON abgefragt · Verlauf wird 90 Tage aufbewahrt</footer>
+<div id="tooltip"></div><div id="meldung"></div>
+
+<script>
+const FARBEN = ["#58a6ff","#3fb950","#d29922","#f778ba","#a371f7","#56d4dd","#ff7b72","#e3b341","#7ee787","#79c0ff","#ffa657","#d2a8ff"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const zeit = iso => iso ? new Date(iso).toLocaleString("de-DE", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) : "–";
+function dauer(ab) { if (!ab) return "–"; let m = Math.max(0, Math.round((Date.now() - new Date(ab)) / 60000));
+  const t = Math.floor(m / 1440); m -= t * 1440; const h = Math.floor(m / 60); m -= h * 60;
+  return (t ? t + " T " : "") + (h ? h + " h " : "") + (t ? "" : m + " min"); }
+async function api(pfad, opt) {
+  if (opt && opt.method === "POST") opt.headers = { ...(opt.headers || {}), "X-ARK-Monitor": "1" };
+  const r = await fetch(pfad, opt);
+  if (r.status === 401) { location.href = "/login"; throw new Error("Abgemeldet"); }
+  if (!r.ok) throw new Error(await r.text()); return r.json(); }
+const post = (pfad, daten) => api(pfad, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(daten) });
+
+// ---------- Eigene Rückfrage-Fenster (statt await frage()/await eingabe() des Browsers) ----------
+function dialogFenster(text, mitEingabe, vorgabe = "", typ = "text") {
+  return new Promise(fertig => {
+    const m = document.createElement("div"); m.className = "modal"; m.style.zIndex = 60;
+    m.innerHTML = `<div class="panel" style="width:min(480px,94vw)"><div style="white-space:pre-line;margin-bottom:12px">${esc(text)}</div>
+      ${mitEingabe ? `<input id="dlgWert" type="${typ}" value="${esc(vorgabe)}" style="width:100%;margin-bottom:12px" autocomplete="off">` : ""}
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="b" data-dlg="nein">Abbrechen</button><button class="b primaer" data-dlg="ja">OK</button></div></div>`;
+    document.body.appendChild(m);
+    const ein = m.querySelector("#dlgWert"), ende = ja => { document.removeEventListener("keydown", taste, true); m.remove(); fertig(mitEingabe ? (ja ? ein.value : null) : ja); };
+    const taste = e => { if (e.key === "Escape") { e.preventDefault(); ende(false); } else if (e.key === "Enter") { e.preventDefault(); ende(true); } };
+    document.addEventListener("keydown", taste, true);
+    m.onclick = e => { const b = e.target.closest("[data-dlg]"); if (b) ende(b.dataset.dlg === "ja"); else if (e.target === m) ende(false); };
+    (ein || m.querySelector('[data-dlg="ja"]')).focus(); if (ein) ein.select();
+  });
+}
+const frage = text => dialogFenster(text, false);
+const eingabe = (text, vorgabe = "", typ = "text") => dialogFenster(text, true, vorgabe, typ);
+// ---------- Angemeldeter Benutzer / Rechte ----------
+let ich = { name:"", rechte:[] };
+const modulAn = m => !(ich.aus || []).includes(m);
+const darf = r => modulAn(r) && (ich.rechte.includes(r) || ich.rechte.includes("admin"));
+async function ladeIch() {
+  ich = await api("api/ich");
+  $("#ichName").textContent = ich.name;
+  if (ich.sprache && window.nwSprache && ich.sprache !== nwSprache()) { nwSetzeSprache(ich.sprache); return; }
+  $("#spracheWahl").value = window.nwSprache ? nwSprache() : "de";
+  document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul))));
+  if (darf("admin")) ladeBenutzer();
+}
+$("#spracheWahl").onchange = async e => { const s = e.target.value; try { await post("api/sprache", { sprache: s }); } catch (err) {} nwSetzeSprache(s); };
+$("#abmelden").onclick = async () => { try { await post("api/logout", {}); } catch (e) {} location.href = "/login"; };
+$("#pwAendern").onclick = async () => {
+  const alt = await eingabe("Aktuelles Passwort:", "", "password"); if (!alt) return;
+  const neu = await eingabe("Neues Passwort (mindestens 8 Zeichen):", "", "password"); if (!neu) return;
+  if ((await eingabe("Neues Passwort wiederholen:", "", "password")) !== neu) { meldung("Die Passwörter stimmen nicht überein.", true); return; }
+  try { meldung((await post("api/passwort", { alt, neu })).meldung); } catch (e) { meldung(e.message, true); }
+};
+
+// ---------- Benutzerverwaltung (Admin) ----------
+const RECHTE = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "spieler", "nachricht", "steuern", "servermanager", "admin"];
+async function ladeBenutzer() {
+  const liste = await api("api/benutzer");
+  const offen = liste.filter(b => !b.aktiv).length;
+  $("#offen").textContent = offen; $("#offen").classList.toggle("versteckt", !offen);
+  const NAMEN = { ark: "ARK", minecraft: "Minecraft", palworld: "Palworld", fs25: "FS25", "7d2d": "7 Days to Die", subnautica: "Subnautica", spieler: "Spieler", nachricht: "Nachricht", steuern: "Steuern", servermanager: "Verwalten", admin: "Admin" };
+  const SPIELR = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"].filter(modulAn), FUNKR = RECHTE.filter(r => !["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"].includes(r));
+  try { const mo = await api("api/module"); $("#modulListe").innerHTML = mo.alle.map(m => `<label class="bn-chip ${mo.an.includes(m) ? "an" : ""}"><input type="checkbox" data-modul-an="${m}" ${mo.an.includes(m) ? "checked" : ""}>${NAMEN[m] || m}</label>`).join(""); } catch (e) {}
+  const chip = (b, r) => `<label class="bn-chip ${b.rechte.includes(r) ? "an" : ""}"><input type="checkbox" data-f="${r}" ${b.rechte.includes(r) ? "checked" : ""}>${NAMEN[r] || r}</label>`;
+  $("#bTabelle").innerHTML = liste.map(b => `<div class="bn-karte" data-b="${esc(b.name)}">
+    <div class="bn-kopf"><b style="font-size:15px">${esc(b.name)}</b>${b.name === ich.name ? ` <span class="klein">(du)</span>` : ""}${!b.aktiv ? ` <span class="badge rot">wartet</span>` : ""}
+      <label class="bn-chip ${b.aktiv ? "an" : ""}" style="margin-left:auto"><input type="checkbox" data-f="aktiv" ${b.aktiv ? "checked" : ""}>freigeschaltet</label></div>
+    <div class="bn-zeile"><span class="klein">Spiele</span><div class="bn-chips">${SPIELR.map(r => chip(b, r)).join("")}</div></div>
+    <div class="bn-zeile"><span class="klein">Rechte</span><div class="bn-chips">${FUNKR.map(r => chip(b, r)).join("")}</div></div>
+    <div class="bn-fuss"><span class="klein">Erstellt ${zeit(b.erstellt)} · Letzter Login ${zeit(b.letzterLogin)}${b.startPw ? ` · Start-Passwort <code title="Wird ausgeblendet, sobald ${esc(b.name)} das Passwort selbst ändert">${esc(b.startPw)}</code>` : ""}</span>
+      <span class="bn-knoepfe"><button class="b primaer" data-ba="speichern">Speichern</button><button class="b" data-ba="passwort">Passwort</button>${b.name === ich.name ? "" : `<button class="b rot" data-ba="loeschen">Löschen</button>`}</span></div></div>`).join("");
+}
+document.addEventListener("change", e => { const c = e.target.closest(".bn-chip"); if (c) c.classList.toggle("an", e.target.checked); });
+document.addEventListener("click", async e => {
+  const k = e.target.closest("[data-ba]"); if (!k) return;
+  const zeile = k.closest("[data-b]"), name = zeile.dataset.b, aktion = k.dataset.ba;
+  const daten = { name, aktion };
+  if (aktion === "speichern") {
+    daten.aktiv = zeile.querySelector('[data-f="aktiv"]').checked;
+    daten.rechte = RECHTE.filter(r => zeile.querySelector(`[data-f="${r}"]`).checked);
+  } else if (aktion === "passwort") {
+    daten.passwort = await eingabe(`Neues Passwort für ${name} (mindestens 8 Zeichen):`); if (!daten.passwort) return;
+  } else if (!await frage(`Benutzer ${name} wirklich löschen?`)) return;
+  try { await post("api/benutzer", daten); meldung(`${name}: ${aktion === "loeschen" ? "gelöscht" : "gespeichert"}`); ladeBenutzer(); }
+  catch (err) { meldung(err.message, true); }
+});
+$("#modulSpeichern").onclick = async () => { const an = [...document.querySelectorAll("[data-modul-an]:checked")].map(c => c.dataset.modulAn);
+  if (!an.length && !(await frage("Wirklich alle Module ausschalten?"))) return;
+  try { meldung((await post("api/module", { an })).meldung); setTimeout(() => location.reload(), 600); } catch (err) { meldung(err.message, true); } };
+$("#bNeu").onclick = async () => {
+  const name = await eingabe("Benutzername (3 bis 24 Zeichen, Buchstaben, Zahlen, _ . -):"); if (!name) return;
+  const passwort = await eingabe(`Start-Passwort für ${name} (mindestens 8 Zeichen). Gib es der Person weiter, sie kann es danach selbst ändern:`); if (!passwort) return;
+  try { await post("api/benutzer", { aktion:"anlegen", name: name.trim(), passwort, rechte: [] }); meldung(`${name}: angelegt und freigeschaltet. Rechte kannst du jetzt in der Tabelle setzen.`); ladeBenutzer(); }
+  catch (err) { meldung(err.message, true); }
+};
+function meldung(text, fehler) { const m = $("#meldung"); m.textContent = text; m.style.borderColor = fehler ? "var(--red)" : "var(--line)";
+  m.style.display = "block"; clearTimeout(meldung.t); meldung.t = setTimeout(() => m.style.display = "none", 6000); }
+
+// ---------- Root-Auslastung ----------
+function balken(p) { return `<div class="balken"><i class="${p >= 90 ? "krit" : p >= 75 ? "warn" : ""}" style="width:${Math.min(100, p)}%"></i></div>`; }
+function linie(werte, farbe) { if (werte.length < 2) return ""; const B = 248, H = 36;
+  const d = werte.map((v, i) => (i ? "L" : "M") + (i / (werte.length - 1) * B).toFixed(1) + "," + (H - v / 100 * H).toFixed(1)).join("");
+  return `<svg width="100%" height="${H}" viewBox="0 0 ${B} ${H}" preserveAspectRatio="none" style="display:block;margin-top:4px"><path d="${d}" fill="none" stroke="${farbe}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`; }
+async function ladeSystem() {
+  let s; try { s = await api("api/system"); } catch (e) { return; }
+  const v = s.verlauf || [];
+  $("#root").innerHTML = `<h2>Root-Auslastung</h2>
+    <div class="wert"><div class="kopf"><span>CPU <span class="klein">(${s.kerne} Threads)</span></span><b>${s.cpu} %</b></div>${balken(s.cpu)}${linie(v.map(x => x[1]), "#58a6ff")}</div>
+    <div class="wert"><div class="kopf"><span>RAM</span><b>${s.ramBelegtGB} / ${s.ramGesamtGB} GB</b></div>${balken(s.ramProzent)}${linie(v.map(x => x[2]), "#a371f7")}
+      <div class="klein" style="margin-top:3px">davon ARK: ${s.arkRamGB} GB in ${s.arkProzesse} Servern</div></div>
+    <div class="wert"><div class="kopf"><span>Netzwerk</span><b>${s.netzMbit} Mbit/s</b></div></div>
+    <div class="wert"><div class="kopf"><span>Läuft seit</span><b>${dauer(s.laufzeitSeit)}</b></div></div>
+    <h2 style="margin-top:16px">Laufwerke</h2>
+    ${s.platten.map(p => { const bel = p.gesamtGB ? Math.round((p.gesamtGB - p.freiGB) / p.gesamtGB * 100) : 0;
+      return `<div class="wert"><div class="kopf"><span>${esc(p.lw)} <span class="klein">${esc(p.name || "")}</span></span><b>${p.freiGB} GB frei</b></div>${balken(bel)}<div class="klein" style="margin-top:3px">${bel} % von ${p.gesamtGB} GB belegt</div></div>`; }).join("")}
+    <div class="klein">Stand ${new Date(s.zeit).toLocaleTimeString("de-DE")} · Linien = letzte 30 min</div>${rootNeustartHtml()}`;
+  ladeRootNeustart();
+}
+
+// ---------- Server steuern (über den ASA Dedicated Manager) ----------
+const AKTIONEN = { start:"Starten", stop:"Stoppen", saveworld:"Speichern", update:"Update", destroy:"Wilddinos löschen" };
+async function steuern(server, aktion) {
+  const s = status.server.find(x => x.name === server);
+  let fragText = `${AKTIONEN[aktion]}: ${server}?`;
+  if ((aktion === "stop" || aktion === "update" || aktion === "destroy") && s && s.anzahl) fragText += `\n\nAchtung: ${s.anzahl} Spieler online!`;
+  if (aktion !== "start" && !(await frage(fragText))) return;
+  meldung(`${AKTIONEN[aktion]} ${server}…`);
+  try { const r = await api("api/steuerung", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ server, aktion }) });
+    meldung(`${server}: ${r.meldung}`); setTimeout(ladeStatus, 3000); }
+  catch (e) { meldung(`${server}: ${e.message}`, true); }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-aktion]"); if (b) steuern(b.dataset.server, b.dataset.aktion); });
+
+let farbeVon = {}, status = null, spielerDaten = [], sortierung = { s:"zuletzt", ab:true }, ausgeblendet = new Set();
+
+// ---------- Navigation ----------
+// Ort in der Adresse merken (#seite/server/unterreiter), damit Neuladen dort bleibt
+function merkeOrt() {
+  const seite = (document.querySelector("nav button.aktiv") || {}).dataset?.seite || "uebersicht";
+  const teile = seite === "servereinst" ? [seite, smServer, smReiter] : [seite];
+  history.replaceState(null, "", "#" + teile.map(encodeURIComponent).join("/"));
+}
+function stelleOrtWiederHer() {
+  const [seite, server, reiter] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (server) smServer = server; if (reiter) smReiter = reiter;
+  const b = document.querySelector(`nav button[data-seite="${seite}"]`);
+  if (b && !b.classList.contains("versteckt")) b.click();
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => setTimeout(merkeOrt, 0)));
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("aktiv", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("versteckt", s.id !== b.dataset.seite));
+  if (b.dataset.seite === "verlauf") ladeVerlauf();
+  if (b.dataset.seite === "spieler") ladeSpieler();
+  if (b.dataset.seite === "benutzer") ladeBenutzer();
+  if (b.dataset.seite === "servereinst") ladeServerEinst();
+  if (b.dataset.seite === "dashboard") ladeDashboard();
+  if (b.dataset.seite.startsWith("spiel-")) ladeSpiel(b.dataset.seite.slice(6));
+});
+
+// ---------- Servermanager (Aufteilung und Funktionen wie im ASA Manager) ----------
+let seDaten = [], smServer = "", smReiter = "cmd", smLogArt = "monitor";
+const seWert = v => v === true ? "ja" : v === false ? "nein" : (v === null || v === undefined || v === "") ? "–" : esc(v);
+const smZ = (l, w) => `<div class="sm-zeile"><span>${l}</span><span>${w}</span></div>`;
+const smChk = (l, v) => `<div class="sm-chk"><i class="${v ? "ja" : ""}"></i>${l}</div>`;
+const smGrp = (titel, inhalt) => `<div class="sm-grp"><h4>${titel}</h4>${inhalt}</div>`;
+const SM_REITER = [["cmd","Command Line"],["verwaltung","Server Management"],["backup","Backup"],["inibackup","ini Backup"],["gus","GameUserSettings.ini"],["game","Game.ini"],
+  ["map","Map Management"],["modsuche","Mods suchen"],["mods","Mod Management"],["logs","Logs"]];
+
+async function ladeServerEinst() {
+  try { seDaten = await api("api/serverdaten"); } catch (e) { $("#smInhalt").innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
+  if (!seDaten.some(s => s.name === smServer)) smServer = (seDaten[0] || {}).name || "";
+  $("#smTabs").innerHTML = seDaten.map(s => { const z = s.zustand || {};
+    return `<button data-sms="${esc(s.name)}" class="${s.name === smServer ? "aktiv" : ""}"><span class="punkt ${z.pid ? (z.online || !s.verwaltung && z.manager === "Running" ? "an" : "warn") : "aus"}"></span>${esc(s.name)}${s.verwaltung ? ' <span class="klein">(M)</span>' : ""}</button>`; }).join("");
+  zeigeServerEinst();
+}
+function zeigeServerEinst() {
+  const s = seDaten.find(x => x.name === smServer); if (!s) return;
+  const w = s.werte || {}, z = s.zustand || {}, v = s.verwaltung, laeuft = !!z.pid;
+  const wer = v ? "Monitor" : "ASA Manager";
+  const phase = !v ? "" : v.phase === "startet" ? "startet…" : v.phase === "stoppt" ? `stoppt in ${v.stoppIn} min` : v.phase === "beendet" ? "wird beendet…" : v.phase === "update" ? (v.updateLaeuft ? `SteamCMD läuft${v.fortschritt ? ": " + v.fortschritt : "…"}` : "wartet auf SteamCMD") : v.updateWartet ? "Update angefordert, Server wird gestoppt" : "";
+  const kopf = `<div class="sm-kopf">
+    <div class="panel sm-box"><h4>Installation</h4>
+      ${smZ("Server", `<b>${esc(s.sitzung || s.name)}</b>`)}${smZ("Pfad", esc(s.pfad))}${smZ("Map-Ordner", seWert(w.MapFolder))}${smZ("Map-Datei", seWert(w.MapFile))}
+      ${smZ("Custom Map", w.CutomMapActivated ? esc(w.CutomMapPath) : "nein")}
+      ${smZ("Server-exe", s.exe ? "vorhanden" : `<b style="color:var(--red)">fehlt!</b>`)}
+    ${darf("servermanager") ? `<div class="sm-knoepfe" style="margin-top:8px">${darf("steuern") ? `<button class="b" id="smUmzug" data-pfad="${esc(s.pfad)}" ${laeuft || s.umzug ? "disabled" : ""}>Server umziehen</button>` : ""}<button class="b rot" id="smEntfernen" ${laeuft || s.umzug ? "disabled title='Server zuerst stoppen'" : ""}>Server entfernen</button></div>` : ""}${umzugText(s.umzug)}</div>
+    <div class="panel sm-box"><h4>Server Controls</h4>
+      <label class="sm-chk" style="cursor:pointer"><input type="checkbox" id="seVerw" ${v ? "checked" : ""} ${darf("servermanager") ? "" : "disabled"}> <b>Vom Monitor verwaltet</b></label>
+      <div class="klein" style="margin-bottom:6px">Gesteuert von: <b>${wer}</b>${phase ? ` · <b style="color:var(--amber)">${phase}</b>` : ""}</div>
+      ${darf("steuern") ? `<div class="sm-knoepfe">
+        <button class="b" data-ve="start" ${laeuft || (v && (v.phase || v.updateWartet)) ? "disabled" : ""}>Starten</button>
+        ${v ? `<button class="b" data-ve="restart" ${laeuft ? "" : "disabled"}>Neustart</button>` : ""}
+        <button class="b" data-ve="stop" ${laeuft ? "" : "disabled"}>Stoppen</button>
+        <button class="b rot" data-ve="kill" ${laeuft ? "" : "disabled"}>Kill</button>
+        <button class="b" data-ve="saveworld" ${laeuft ? "" : "disabled"}>Welt speichern</button>
+        <button class="b" data-ve="destroy" ${laeuft ? "" : "disabled"}>Wilddinos löschen</button>
+        <button class="b" data-ve="update" ${v && (v.phase === "update" || v.updateWartet) ? "disabled" : ""}>Update</button>${v ? `<button class="b" data-ve="updatecheck">Auf Update prüfen</button><button class="b" data-ve="validate" ${v.phase === "update" || v.updateWartet ? "disabled" : ""} title="SteamCMD prüft alle Serverdateien und lädt fehlende oder kaputte neu (validate)">Dateien prüfen</button>` : ""}</div>` : ""}
+      ${smZ("Absturzerkennung", v ? (v.soll === "an" ? "an (Monitor startet neu)" : "aus (Server soll aus sein)") : (w.ZombieDetectionEnabled ? "an (Manager)" : "aus"))}
+      ${v ? `<label class="sm-chk" style="cursor:pointer;margin:4px 0"><input type="checkbox" id="smAutostart" ${w.AutoStartServer ? "checked" : ""} ${darf("servermanager") ? "" : "disabled"}> Autostart nach Neustart des Root-Servers</label>` : smZ("Autostart (Manager)", w.AutoStartServer ? "an" : "aus")}
+      ${v ? smZ("Hänger-Erkennung", (w.ZombieDetectionEnabled === false ? "aus (im Profil)" : `nach <input id="smHaenger" value="${v.haenger || 5}" style="width:48px;padding:2px 5px"> min ohne Antwort ${darf("servermanager") ? `<button class="b" id="smHaengerOk" style="padding:2px 8px">OK</button>` : ""}`) + (v.letzteAntwort ? `<div class="klein">letzte Antwort ${zeit(v.letzteAntwort)}</div>` : "")) : ""}
+      ${smZ("Spieler vor Stopp warnen", v ? "ja, frei wählbar" : `${seWert(w.ManualWarnPlayerTime)} min`)}
+      ${v && v.meldung ? `<div class="fehler">${esc(v.meldung)}</div>` : ""}
+      ${v ? "" : `<div class="klein" style="margin-top:6px">Zum Umstellen vorher im Manager bei diesem Server Auto-Update, Neustartplan und Autostart ausschalten.</div>`}</div>
+    <div class="panel sm-box"><h4>Server Status</h4>
+      ${smZ("Status", laeuft ? (z.online ? `<span style="color:var(--green)">läuft</span>` : `<span style="color:var(--amber)">startet / RCON antwortet nicht</span>`) : `<span style="color:var(--red)">aus</span>`)}
+      ${smZ("PID", z.pid || "–")}${smZ("Laufzeit", laeuft ? dauer(z.seit) : "–")}${smZ("RAM", z.ramGB != null ? z.ramGB + " GB" : "–")}
+      ${smZ("Spieler", z.spieler != null ? `${z.spieler} / ${seWert(w.MaxPlayers)}` : "–")}
+      ${smZ("Version", `${esc(s.arkVersion || String(w.ServerVersion || "?").replace("Server Version: ", ""))} · Build ${esc(s.build || "?")}`)}
+      ${v && v.steamBuild ? smZ("Steam", Number(v.steamBuild) > Number(s.build || 0) ? `<b style="color:var(--amber)">Update verfügbar (Build ${esc(v.steamBuild)})</b>` : `<span style="color:var(--green)">aktuell</span> <span class="klein">(geprüft ${zeit(v.steamGeprueft)})</span>`) : ""}
+      ${smZ("Backups", `${z.backupAnzahl} Stück, ${z.backupGB} GB · letztes ${zeit(z.letztesBackup)}`)}
+      ${smZ("Letzter Absturz", z.letzterAbsturz ? zeit(z.letzterAbsturz) : "keiner")}
+      ${smZ("Manager meldet", seWert(z.manager))}</div>
+  </div>`;
+  $("#smInhalt").innerHTML = kopf + `<div class="panel"><div class="sm-sub">${SM_REITER.map(([k, l]) => `<button data-smr="${k}" class="${k === smReiter ? "aktiv" : ""}">${l}</button>`).join("")}</div><div id="smReiterInhalt">${smReiterInhalt(s)}</div></div>`;
+  if (smReiter === "logs") ladeSmLog();
+  if (smReiter === "backup") { ladeSmBackups("welt"); ladeSmBackups("profil"); }
+  if (smReiter === "inibackup") ladeSmBackups("config");
+  if (smReiter === "gus" || smReiter === "game") ladeSmIni(smReiter);
+}
+let smW = {}, smEdit = false, smDirty = false;
+// offizielle ASA-Maps (wie die Auswahl im Manager) + alles, was in den SavedArks-Ordnern liegt
+const SM_MAPS = ["TheIsland_WP","ScorchedEarth_WP","TheCenter_WP","Aberration_WP","Extinction_WP","Astraeos_WP","Ragnarok_WP","Valguero_WP","LostColony_WP","Genesis_WP","BobsMissions"];
+const smMapDatei = (s, ordner) => { const l = (s.arkDateien || {})[ordner] || []; return l.length ? l : [(ordner.endsWith("_WP") ? ordner : ordner + "_WP") + ".ark"]; };
+function smMapAuswahl(s) {
+  const w = s.werte || {};
+  if (!smEdit) return smZ("Map-Ordner", seWert(w.MapFolder)) + smZ("Map-Datei", seWert(w.MapFile));
+  const ordner = [...new Set([...SM_MAPS, ...Object.keys(s.arkDateien || {}), w.MapFolder].filter(Boolean))];
+  const dateien = [...new Set([...smMapDatei(s, w.MapFolder || ""), w.MapFile].filter(Boolean))];
+  return `<div class="sm-zeile" style="align-items:center"><span>Map-Ordner</span><select data-feld="MapFolder" id="smMapOrdner" style="width:55%">${ordner.map(o => `<option ${o === w.MapFolder ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>
+    <div class="sm-zeile" style="align-items:center"><span>Map-Datei</span><select data-feld="MapFile" id="smMapDatei" style="width:55%">${dateien.map(d => `<option ${d === w.MapFile ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
+    <div class="klein" style="margin-top:4px">Die Map im Startbefehl ist die Map-Datei ohne .ark. Ordner mit Spielstand: ${esc(Object.keys(s.arkDateien || {}).join(", ") || "keine")}</div>`;
+}
+// Feld-Helfer: bei vom Monitor verwalteten Servern bearbeitbar, sonst nur Anzeige
+const smC = (k, l) => smEdit ? `<label class="sm-chk" style="cursor:pointer"><input type="checkbox" data-feld="${k}" ${smW[k] ? "checked" : ""}> ${l}</label>` : smChk(l, smW[k]);
+const smF = (k, l, einheit = "") => smEdit ? `<div class="sm-zeile" style="align-items:center"><span>${l}</span><input data-feld="${k}" value="${esc(smW[k] ?? "")}" style="width:55%;padding:4px 7px"></div>`
+  : smZ(l, smW[k] === "" || smW[k] == null ? "–" : seWert(smW[k]) + (einheit ? " " + einheit : ""));
+function smReiterInhalt(s) {
+  const w = s.werte || {}, v = s.verwaltung; smW = w; smEdit = !!v && darf("servermanager");
+  const kopf = smEdit ? `<div class="sm-hinweis" style="display:flex;align-items:center;gap:10px;border-left-color:var(--green)">Bearbeitbar, weil der Monitor diesen Server verwaltet. Änderungen gelten beim nächsten Start.
+      <button class="b primaer" id="smSpeichern" style="margin-left:auto">Änderungen speichern</button></div>`
+    : `<div class="sm-hinweis">Dieser Server wird noch vom ASA Manager verwaltet, deshalb hier nur Ansicht. Bearbeiten geht, sobald oben „Vom Monitor verwaltet“ an ist${darf("servermanager") ? "" : " (und du das Recht Servermanager hast)"}.</div>`;
+  switch (smReiter) {
+    case "cmd": return kopf + `
+      ${smGrp("Custom Command Line", smEdit ? `<input data-feld="CustomCommand" value="${esc(w.CustomCommand || "")}" style="width:100%" placeholder=" -Parameter=Wert">` : `<code class="sm-befehl">${esc((w.CustomCommand || "").trim() || "–")}</code>`)}
+      <div style="height:12px"></div>
+      ${smGrp("Startbefehl (vom Monitor gebaut)", `<div class="klein" style="margin-bottom:6px">${s.laufBefehl ? (s.gleich ? `<span style="color:var(--green)">✓ identisch mit dem laufenden Server</span>` : `<span style="color:var(--amber)">weicht vom laufenden Server ab (z. B. nach Änderungen, gilt beim nächsten Start)</span>`) : "Server läuft nicht, kein Vergleich möglich"}</div>
+        <code class="sm-befehl">${esc(s.befehl || "–")}</code>${s.laufBefehl && !s.gleich ? `<div class="klein" style="margin:6px 0 4px">Laufender Server:</div><code class="sm-befehl">${esc(s.laufBefehl)}</code>` : ""}`)}
+      <div style="height:12px"></div><div class="sm-raster">
+      ${smGrp("Dinosaur Settings", [["NoAI","No AI"],["NoDinos","No Dinos"],["NoDinosExceptForcedSpawn","No Dinos Except Forced Spawn"],["NoDinosExceptStreamingSpawn","No Dinos Except Streaming Spawn"],["NoDinosExceptManualSpawn","No Dinos Except Manual Spawn"],["NoDinosExceptWaterSpawn","No Dinos Except Water Spawn"],["RespawnDinos","Force Respawn Dinos"],["NoWildBabies","No Wild Babies"],["ForceAllowCaveFlyers","Force Allow Cave Flyers"],["disabledinonetrangescaling","Disable Dino Net Range Scaling"],["UnstasisDinoObstruction","Unstasis Dino Obstruction"]].map(([k, l]) => smC(k, l)).join(""))}
+      ${smGrp("Server Mechanics", [["DisableCustomCosmetics","Disable Custom Cosmetics"],["servergamelog","Server Game Log"],["servergamelogincludetribelogs","Game Log inkl. Tribe Logs"],["ServerRCONOutputTribeLogs","Server RCON Output Tribe Logs"],["AutoDestroyStructures","Auto Destroy Structures"],["disableCharacterTracker","Disable Character Tracker"],["UseServerNetSpeedCheck","Use Server Net Speed Check"],["StasisKeepControllers","Stasis Keep Controllers"],["exclusivejoin","Exclusive Join"],["ignoredupeditems","Ignore Duped Items"]].map(([k, l]) => smC(k, l)).join(""))}
+      ${smGrp("Colors & Advanced Features", [["PrideColors","Pride Colors"],["OlympicColors","Olympic Colors"],["HalloweenColors","Halloween Colors"],["DoCustomCosmeticValidation","Do Custom Cosmetic Validation"],["logPrintCosmeticCRC","Log Print Cosmetic CRC"],["nosound","No Sound"],["NoAntiSpeedHack","No Anti Speed Hack"],["NoHangDetection","No Hang Detection"],["DynamicConfig","Use Dynamic Config"],["ForceClampItemQuality","Force Clamp Item Quality"],["ForceWipeTinkerExploit","Force Wipe Tinker Exploit"],["ForceClearItemTraits","Force Clear Item Traits"]].map(([k, l]) => smC(k, l)).join(""))}
+      ${smGrp("Server Configuration", smF("ServerPlatform", "Server Platform") + smF("MaxPlayers", "Max Players") + smC("Culture", "Culture an") + smF("Culturelang", "Sprache") + smF("GBUsage", "GB-Verbrauch für Neustart", "GB") + smC("BattlEye", "BattlEye an") + smC("Disablenoundermeshchecking", "Disable Under Mesh Checking") + smC("Disablenoundermeshkilling", "Disable Under Mesh Killing") + smC("onethread", "One Thread") + smC("noperfthreads", "No Perf Threads") + smC("forceuseperfthreads", "Force Use Perf Threads"))}
+      ${smGrp("CPU Performance", smF("SelectedCpuPriority", "CPU Priority") + (v ? `<div style="margin-top:8px">CPU-Kerne (Monitor):</div>
+        <div style="display:flex;gap:6px;margin-top:4px"><input id="seKerne" value="${esc(v.kerne || "")}" placeholder="alle (z. B. 0-7,16-23)" style="flex:1" ${darf("servermanager") ? "" : "disabled"}>${darf("servermanager") ? `<button class="b" id="seKerneSpeichern">Übernehmen</button>` : ""}</div>
+        <div class="klein" style="margin-top:4px">Threads 0 bis ${v.threads - 1}. Leer = alle. Gilt sofort und bei jedem Start.</div>` : smZ("CPU Affinity (Manager)", w.EnableAffinity ? "an" : "aus") + `<div class="klein" style="margin-top:6px">CPU-Kerne stellt der Monitor ein, sobald er den Server verwaltet.</div>`))}
+      ${smGrp("Network Configuration", smF("ServerPort", "Server Port (UDP)") + smF("RCONPort", "RCON Port (TCP)") + smF("UDPSocketPort", "UDP Socket Port") + smC("OverrideIniPorts", "Ports aus Profil statt INI") + smC("MultiHome", "Multihome") + smF("MultiHomeIp", "Multihome-IP"))}
+      ${smGrp("Advanced Network Settings", smC("ServerIp", "Enable Custom Server IP") + smF("ServerIpstring", "Custom Server IP") + smC("AutoServerIp", "Auto update external IP") + smF("SelectedIPAddress", "Lokale IP für RCON") + `<div class="klein" style="margin-top:6px">Hinweis: -PublicIPForEpic steht unter Command Line im Custom Command.</div>`)}
+      ${smGrp("Cluster Configuration", smC("EnableCluster", "Cluster aktiv") + smF("ClutserId", "Cluster ID") + smC("EnableClusterCustomPath", "Eigener Cluster-Ordner") + smF("ClutserPath", "Cluster-Ordner"))}
+      </div>`;
+    case "verwaltung": return kopf + `<div class="sm-raster">
+      ${smGrp("Spieler online", (() => { const st = (status && status.server || []).find(x => x.name === s.name);
+        if (!st || !st.online) return `<div class="klein">Server nicht erreichbar oder nicht im Monitor erfasst.</div>`;
+        if (!st.spieler.length) return `<div class="klein">Niemand online.</div>`;
+        return `<table>${st.spieler.map(p => `<tr><td>${esc(p.name)}</td><td class="klein">${p.id ? esc(p.id) : ""}</td><td class="klein">seit ${dauer(p.seit)}</td></tr>`).join("")}</table>`; })())}
+      ${smGrp("Neustartplan", `<div class="klein" style="margin-bottom:6px">${v ? "Diesen Plan führt der Monitor aus: Er warnt die Spieler zu den Warnzeiten und stoppt zur Uhrzeit." : ""}</div>` + smC("ShutdownServer", "Server herunterfahren") + smF("ScheduleMode", "Modus") + smF("AdvancedShutdownTime", "Uhrzeit") + ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map(d => smC(d, { Monday:"Montag", Tuesday:"Dienstag", Wednesday:"Mittwoch", Thursday:"Donnerstag", Friday:"Freitag", Saturday:"Samstag", Sunday:"Sonntag" }[d])).join("") + smC("RestartAfterShutdown", "Danach neu starten") + smC("PerformUpdate", "Update beim Neustart") + smC("DestroyWildDinoAfterShutdown", "Wilddinos nach Stopp löschen") + smF("AdvancedRestartWarnTimes", "Spieler gewarnt bei (min)"))}
+      ${smGrp("Auto Update", `<div class="klein" style="margin-bottom:6px">${v ? "Updates macht der Servermanager über SteamCMD." : ""}</div>` + smC("AutoUpdate", "Auto Update an") + smF("SelectedUpdateInterval", "Prüfen alle", "min") + smF("WarnDelayMinutes", "Spieler warnen", "min vorher") + smC("AutoStartServer", "Autostart des Servers") + smF("ServerStartupTimeoutMinutes", "Startzeit max.", "min"))}
+      </div>`;
+    case "backup": return kopf + (v ? `<div class="werkzeug"><button class="b primaer" data-ve="backup">Welt-Backup jetzt</button><button class="b" data-ve="configbackup">Config-Backup jetzt</button>
+        <span class="klein">${v.backupLaeuft ? "<b style=\"color:var(--amber)\">Backup läuft…</b> · " : ""}Letztes Welt-Backup (Monitor): ${zeit(v.letztesWeltBackup)} · Letztes Config-Backup: ${zeit(v.letztesConfigBackup)}</span></div>` : "") + `<div class="sm-raster">
+      ${smGrp("World Backup Settings", smC("EnableBackup", "Backups an") + smF("BackupInterval", "Intervall") + smF("BackupFilesToKeep", "Weltstände behalten") + smF("BackupPath", "Ordner") + smC("PerformFullBackup", "Full Backup vor Stopp") + smC("showSaveMessage", "Speichermeldung im Spiel"))}
+      ${smGrp("Player Profile Backup", smC("EnableBackupPlayerProfile", "Spielerprofile sichern") + smF("BackupPlayerProfileFilesToKeep", "Profile behalten"))}
+      </div><div style="height:12px"></div><div class="sm-raster">${smBkGruppe("welt", "World Backup Management", "Vollständige Sicherungen von Map und Stämmen")}${smBkGruppe("profil", "Player Profile Management", "Profil-Sicherungen beim Betreten und Verlassen des Servers (Engramme, Level, Prägungen)")}</div><div class="sm-raster" style="margin-top:12px">
+      ${smGrp("Backup-Bestand", smZ("Anzahl", s.zustand.backupAnzahl) + smZ("Größe", s.zustand.backupGB + " GB") + smZ("Letztes Backup", zeit(s.zustand.letztesBackup)) + `<div class="klein" style="margin-top:6px">Backups als ZIP, gleiches Format wie beim Manager. Bei Servern, die der Monitor verwaltet, macht er sie selbst (nur solange der Server läuft). Zurückspielen unten unter „World Backup Management“.</div>`)}
+      </div>`;
+    case "inibackup": return kopf + (v ? `<div class="werkzeug"><button class="b primaer" data-ve="configbackup">Config-Backup jetzt</button><span class="klein">Letztes: ${zeit(v.letztesConfigBackup)}</span></div>` : "") + `<div class="sm-raster">${smGrp("Configuration Files Backup", smC("AutoStartConfigBackupTimer", "Automatisch sichern") + smF("ConfigBackupIntervalMinutes", "Intervall", "min") + smF("ConfigBackupsToKeep", "Behalten") + smF("ConfigBackupFolder", "Ordner (leer = Standard)"))}
+      </div><div style="height:12px"></div>${smBkGruppe("config", "Restore Configuration Backups", "Sicherungen von GameUserSettings.ini und Game.ini")}`;
+    case "gus": case "game": return darf("servermanager") ? `<div id="smIni"></div>` : `<div class="klein">Dafür brauchst du das Recht Servermanager.</div>`;
+    case "map": return kopf + smGrp("Map", smMapAuswahl(s) + smC("CutomMapActivated", "Custom Map") + smF("CutomMapPath", "Custom-Map-Pfad"));
+    case "modsuche": return `<div class="sm-hinweis">Suche per Name durchsucht alle Mods, die auf deinen Servern schon bekannt sind. Neue Mods findest du per Mod-ID (wie „Direct Mod ID“ im Manager). Die freie Namenssuche über ganz CurseForge sperrt CurseForge für unseren Schlüssel.</div>
+      <div class="werkzeug"><input id="smModId" placeholder="Name oder Mod-ID, z. B. 940975" style="width:280px"><button class="b primaer" id="smModSuchen">Suchen</button></div><div id="smModErgebnis"></div>`;
+    case "mods": { const aktiv = s.mods.filter(m => m.aktiv), e = smEdit, an = s.mods.length && s.mods.every(m => m.aktiv);
+      const knopf = (id, text, farbe, aus) => `<button class="b" id="${id}" style="width:100%;margin-bottom:6px;border-color:${farbe}" ${aus ? "disabled" : ""}>${text}</button>`;
+      return (e ? "" : kopf) + `<div style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start">
+        <div class="sm-grp"><h4>Schnellaktionen</h4>
+          ${knopf("smModRefresh", "Liste aktualisieren", "var(--green)")}
+          ${knopf("smModKopieren", "Mod-Liste kopieren", "var(--amber)")}
+          ${knopf("smModSync", "Mods übertragen", "#a371f7")}
+          ${knopf("smModDaten", "Mod-Daten aktualisieren", "var(--accent)", !e)}
+          <div class="klein" style="margin-top:4px">„Mod-Daten aktualisieren“ holt Name, Autor, Datum und Download-Link von CurseForge.</div></div>
+        <div><div class="klein" style="margin-bottom:6px">${aktiv.length} aktiv von ${s.mods.length}. Reihenfolge = Ladereihenfolge im Startbefehl.${e ? " Änderungen gelten beim nächsten Start." : ""}</div>
+          <div style="max-height:560px;overflow:auto"><table><thead><tr>${e ? "<th></th>" : ""}
+            <th>${e ? `<input type="checkbox" id="smModAlle" ${an ? "checked" : ""} title="alle an/aus"> ` : ""}Aktiv</th><th>Passiv</th><th>Dev</th><th>Name</th><th>Mod-ID</th><th>Autor</th><th>Aktualisiert</th><th>Download</th>${e ? "<th></th>" : ""}</tr></thead><tbody>${
+            s.mods.map((m, i) => `<tr${m.aktiv ? "" : ' style="opacity:.5"'}>
+              ${e ? `<td style="white-space:nowrap"><button class="b" data-mod="oben" data-modid="${esc(m.id)}" title="ganz nach oben" style="padding:1px 6px" ${i ? "" : "disabled"}>⤒</button><button class="b" data-mod="hoch" data-modid="${esc(m.id)}" title="nach oben" style="padding:1px 6px" ${i ? "" : "disabled"}>▲</button><button class="b" data-mod="runter" data-modid="${esc(m.id)}" title="nach unten" style="padding:1px 6px" ${i < s.mods.length - 1 ? "" : "disabled"}>▼</button></td>` : ""}
+              <td>${e ? `<input type="checkbox" data-modaktiv="${esc(m.id)}" ${m.aktiv ? "checked" : ""}>` : (m.aktiv ? "✓" : "–")}</td>
+              <td>${e ? `<input type="checkbox" data-modflag="passiv" data-modid="${esc(m.id)}" ${m.passiv ? "checked" : ""}>` : (m.passiv ? "✓" : "")}</td>
+              <td>${e ? `<input type="checkbox" data-modflag="dev" data-modid="${esc(m.id)}" ${m.dev ? "checked" : ""}>` : (m.dev ? "✓" : "")}</td>
+              <td><b>${esc(m.name)}</b></td><td style="color:var(--amber)">${esc(m.id)}</td><td style="color:#d2a8ff">${esc(m.autor || "")}</td>
+              <td style="white-space:nowrap">${zeit(m.stand)}</td>
+              <td class="klein" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" style="color:var(--accent)" title="${esc(m.url)}">${esc(m.url.replace(/^https:\/\/www\.curseforge\.com\/ark-survival-ascended\/mods\//, ""))}</a>` : ""}</td>
+              ${e ? `<td><button class="b rot" data-mod="entfernen" data-modid="${esc(m.id)}" title="Mod entfernen" style="padding:1px 7px">×</button></td>` : ""}</tr>`).join("")}</tbody></table></div>
+          ${e ? `<div class="sm-grp" style="margin-top:12px"><h4>Hinzufügen</h4>
+            <div class="werkzeug"><input id="smModNeu" placeholder="Mod-ID" style="width:160px"><button class="b primaer" id="smModHinzu">Per Mod-ID hinzufügen</button></div>
+            <div class="klein">Oder eine Mod-Liste einfügen, Format wie im Manager: ModName,ModID,URL;ModName,ModID,URL</div>
+            <textarea id="smModManuell" spellcheck="false" style="width:100%;height:70px;margin-top:6px;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:12px Consolas,monospace"></textarea>
+            <button class="b" id="smModManuellLos" style="margin-top:6px">Liste hinzufügen</button></div>` : ""}
+        </div></div>`; }
+    case "logs": return `<div class="werkzeug"><select id="smLogArt">
+        <option value="monitor" ${smLogArt === "monitor" ? "selected" : ""}>Manager Logs (Monitor)</option>
+        <option value="server" ${smLogArt === "server" ? "selected" : ""}>Server Logs</option>
+        <option value="absturz" ${smLogArt === "absturz" ? "selected" : ""}>Crash Logs</option>
+        <option value="steamcmd" ${smLogArt === "steamcmd" ? "selected" : ""}>SteamCMD (Update / Dateiprüfung)</option>
+        ${darf("spieler") ? `<option value="game" ${smLogArt === "game" ? "selected" : ""}>Game-Log (Chat, Beitritte, Stämme)</option>` : ""}</select>
+        <button class="b" id="smLogNeu">Aktualisieren</button></div><pre class="sm-log" id="smLog">wird geladen…</pre>`;
+  }
+  return "";
+}
+async function smModAktion(daten) {
+  try { meldung((await post("api/mods", { server: smServer, ...daten })).meldung); } catch (err) { meldung(err.message, true); }
+  ladeServerEinst();
+}
+document.addEventListener("input", e => { if (e.target.closest && e.target.closest("[data-feld]")) smDirty = true; });
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.id === "smSpeichern") {
+    const werte = {};
+    document.querySelectorAll("#smReiterInhalt [data-feld]").forEach(el => {
+      const k = el.dataset.feld, neu = el.type === "checkbox" ? el.checked : el.value, alt = smW[k];
+      if (typeof alt === "number") { if (Number(neu) !== alt) werte[k] = Number(neu); }
+      else if (typeof alt === "boolean") { if (neu !== alt) werte[k] = neu; }
+      else if (String(alt ?? "") !== String(neu)) werte[k] = neu;
+    });
+    if (!Object.keys(werte).length) { meldung("Keine Änderungen"); return; }
+    try { meldung((await post("api/profil", { server: smServer, werte })).meldung); smDirty = false; } catch (err) { meldung(err.message, true); }
+    ladeServerEinst(); return; }
+  if (t.id === "smModHinzu") { const id = $("#smModNeu").value.trim(); if (id) smModAktion({ aktion: "hinzufuegen", id }); return; }
+  const mb = t.closest("[data-mod]"); if (mb) {
+    if (mb.dataset.mod === "entfernen" && !await frage(`Mod ${mb.dataset.modid} von ${smServer} entfernen?`)) return;
+    smModAktion({ aktion: mb.dataset.mod, id: mb.dataset.modid }); return; }
+  const mh = t.closest("[data-modzu]"); if (mh) { smModAktion({ aktion: "hinzufuegen", id: mh.dataset.modzu }); return; }
+});
+document.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.modaktiv) smModAktion({ aktion: "aktiv", id: e.target.dataset.modaktiv, aktiv: e.target.checked }); });
+function smBkGruppe(art, titel, text) {
+  if (!darf("servermanager")) return "";
+  return smGrp(titel, `<div class="klein" style="margin-bottom:6px">${text}</div>
+    <div class="sm-knoepfe"><button class="b" data-bk="liste" data-art="${art}" style="border-color:var(--green)">Liste aktualisieren</button>
+      <button class="b" data-bk="wiederherstellen" data-art="${art}" style="border-color:var(--amber)">Ausgewähltes wiederherstellen</button>
+      <button class="b rot" data-bk="loeschen" data-art="${art}" style="border-color:var(--red)">Ausgewähltes löschen</button></div>
+    ${art === "profil" ? `<div class="werkzeug" style="margin:6px 0"><input id="smBkFilter" placeholder="Filtern nach Name oder ID" style="flex:1"><button class="b" data-bk="liste" data-art="profil">Filtern</button></div>` : ""}
+    <div id="smBk_${art}" class="klein">wird geladen…</div>`);
+}
+async function ladeSmBackups(art) {
+  const el = $("#smBk_" + art); if (!el) return;
+  try { const r = await api(`api/backups?server=${encodeURIComponent(smServer)}&art=${art}`);
+    el.innerHTML = `<div style="margin-bottom:4px">Ordner: ${esc(r.ordner)}</div>` + (r.liste.length ? `<div style="max-height:340px;overflow:auto"><table><thead><tr><th></th>${art === "profil" ? "<th>Zeit</th><th>Name</th><th>ID</th><th>Status</th>" : "<th>Dateiname</th><th>Erstellt</th><th>Größe</th>"}</tr></thead><tbody>${
+      (art === "profil" ? (() => { const f = ($("#smBkFilter")?.value || "").trim().toLowerCase();
+        const l = r.liste.filter(b => !f || (b.spieler || "").toLowerCase().includes(f) || (b.id || "").includes(f));
+        return l.map((b, i) => `<tr><td><input type="radio" name="smBkWahl_profil" value="${esc(b.name)}" ${i === 0 ? "checked" : ""}></td><td>${new Date(b.zeit).toLocaleString("de-DE")}</td><td>${esc(b.spieler || "?")}</td><td class="klein">${esc(b.id || "")}</td><td>${b.status === "connect" ? "betreten" : b.status === "disconnect" ? "verlassen" : "–"}</td></tr>`).join(""); })()
+       : r.liste.map((b, i) => `<tr><td><input type="radio" name="smBkWahl_${art}" value="${esc(b.name)}" ${i === 0 ? "checked" : ""}></td><td>${esc(b.name)}</td><td>${new Date(b.zeit).toLocaleString("de-DE")}</td><td>${b.mb} MB</td></tr>`).join(""))}</tbody></table></div>` : "Keine Backups vorhanden.");
+  } catch (e) { el.textContent = e.message; }
+}
+// ---------- INI-Editor (GameUserSettings.ini / Game.ini) ----------
+let smIni = null, smIniModus = "tabelle", smIniSuche = "";
+function iniZerlegen(text) {   // Zeilen behalten, damit Reihenfolge, Kommentare und doppelte Schlüssel erhalten bleiben
+  return text.replace(/\r\n/g, "\n").split("\n").map(z => {
+    const s = z.match(/^\s*\[(.+)\]\s*$/); if (s) return { typ: "abschnitt", name: s[1] };
+    const k = z.match(/^([^=;#\s][^=]*)=(.*)$/); if (k) return { typ: "wert", key: k[1], wert: k[2] };
+    return { typ: "roh", text: z };
+  });
+}
+function iniZusammen(zeilen) { return zeilen.map(z => z.typ === "abschnitt" ? `[${z.name}]` : z.typ === "wert" ? `${z.key}=${z.wert}` : z.text).join("\n"); }
+async function ladeSmIni(art) {
+  const el = $("#smIni"); if (!el) return; el.innerHTML = `<div class="klein">wird geladen…</div>`;
+  try { const r = await api(`api/ini?server=${encodeURIComponent(smServer)}&datei=${art}`); if (!smIni || smIni.art !== art) smIniSuche = ""; smIni = { art, r, zeilen: iniZerlegen(r.text) }; smDirty = false; zeigeSmIni(); }
+  catch (e) { el.textContent = e.message; }
+}
+function zeigeSmIni() {
+  const el = $("#smIni"); if (!el || !smIni) return; const { r, zeilen } = smIni, f = smIniSuche.toLowerCase();
+  const kopf = `<div class="sm-hinweis">${esc(r.pfad)}${r.schreibgeschuetzt ? " · schreibgeschützt (bleibt es nach dem Speichern)" : ""}<br>
+    ${r.laeuft ? `<b style="color:var(--amber)">Der Server läuft. Speichern geht erst nach dem Stoppen, weil ARK die Datei beim Beenden überschreibt.</b>` : "Änderungen gelten beim nächsten Start. Vor dem Speichern wird die alte Fassung in _ini_verlauf gesichert."}
+    ${!r.verwaltet ? `<br>Hinweis: Dieser Server läuft noch über den Manager. Der Manager überschreibt beim Start die Ports in der INI.` : ""}</div>
+    <div class="werkzeug"><button class="b ${smIniModus === "tabelle" ? "primaer" : ""}" data-inimodus="tabelle">Tabelle</button><button class="b ${smIniModus === "text" ? "primaer" : ""}" data-inimodus="text">Text</button>
+      ${smIniModus === "tabelle" ? `<input id="smIniSuche" placeholder="Einstellung suchen…" value="${esc(smIniSuche)}" style="flex:1;min-width:180px">` : `<span style="flex:1"></span>`}
+      <button class="b" id="smIniNeu">Neu laden</button><button class="b primaer" id="smIniSpeichern" ${r.laeuft ? "disabled" : ""}>Speichern</button></div>`;
+  if (smIniModus === "text") { el.innerHTML = kopf + `<textarea id="smIniText" spellcheck="false" style="width:100%;height:560px;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.45 Consolas,monospace">${esc(iniZusammen(zeilen))}</textarea>`; return; }
+  let html = "", abschnitt = "(ohne Abschnitt)", rows = [], gruppen = [];
+  const flush = () => { if (rows.length || !f) gruppen.push({ abschnitt, rows }); rows = []; };
+  zeilen.forEach((z, i) => {
+    if (z.typ === "abschnitt") { flush(); abschnitt = z.name; gruppen.idx = i; return; }
+    if (z.typ !== "wert") return;
+    if (f && !(z.key.toLowerCase().includes(f) || z.wert.toLowerCase().includes(f) || abschnitt.toLowerCase().includes(f))) return;
+    rows.push(`<tr><td style="width:38%;word-break:break-all">${esc(z.key)}</td><td><input data-ini="${i}" value="${esc(z.wert)}" style="width:100%;padding:3px 6px"></td><td style="width:30px"><button class="b" data-inidel="${i}" title="Eintrag löschen" style="padding:2px 7px">×</button></td></tr>`);
+  });
+  flush();
+  html = gruppen.filter(g => g.rows.length || !f).map(g => `<details ${f || gruppen.length < 4 ? "open" : ""} style="margin-bottom:8px"><summary style="cursor:pointer;color:var(--amber);font-weight:600">[${esc(g.abschnitt)}] <span class="klein">${g.rows.length} Einträge</span></summary>
+    <table style="margin-top:4px">${g.rows.join("")}</table>
+    <div style="margin:4px 0 0"><button class="b" data-iniplus="${esc(g.abschnitt)}" style="padding:3px 9px;font-size:12px">+ Eintrag</button></div></details>`).join("");
+  el.innerHTML = kopf + (html || `<div class="klein">Nichts gefunden.</div>`);
+}
+document.addEventListener("input", e => {
+  if (e.target.dataset && e.target.dataset.ini !== undefined && smIni) { smIni.zeilen[Number(e.target.dataset.ini)].wert = e.target.value; smDirty = true; }
+  if (e.target.id === "smIniText" && smIni) smDirty = true;
+  if (e.target.id === "smIniSuche") { smIniSuche = e.target.value; clearTimeout(zeigeSmIni.t); zeigeSmIni.t = setTimeout(() => { zeigeSmIni(); const s = $("#smIniSuche"); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 300); }
+});
+document.addEventListener("click", async e => {
+  const t = e.target; if (!smIni) return;
+  if (t.dataset.inimodus) { if (smIniModus === "text" && $("#smIniText")) smIni.zeilen = iniZerlegen($("#smIniText").value); smIniModus = t.dataset.inimodus; zeigeSmIni(); return; }
+  if (t.id === "smIniNeu") { if (smDirty && !await frage("Ungespeicherte Änderungen verwerfen?")) return; ladeSmIni(smIni.art); return; }
+  if (t.dataset.inidel !== undefined) { smIni.zeilen.splice(Number(t.dataset.inidel), 1); smDirty = true; zeigeSmIni(); return; }
+  if (t.dataset.iniplus !== undefined) {
+    const key = await eingabe(`Neuer Eintrag in [${t.dataset.iniplus}] – Name der Einstellung:`); if (!key || !key.trim()) return;
+    const wert = await eingabe(`Wert für ${key.trim()}:`, "") ?? "";
+    let pos = smIni.zeilen.findIndex(z => z.typ === "abschnitt" && z.name === t.dataset.iniplus);
+    if (pos < 0) { smIni.zeilen.push({ typ: "abschnitt", name: t.dataset.iniplus }); pos = smIni.zeilen.length - 1; }
+    let ende = pos + 1; while (ende < smIni.zeilen.length && smIni.zeilen[ende].typ !== "abschnitt") ende++;
+    while (ende > pos + 1 && smIni.zeilen[ende - 1].typ === "roh" && !smIni.zeilen[ende - 1].text.trim()) ende--;
+    smIni.zeilen.splice(ende, 0, { typ: "wert", key: key.trim(), wert }); smDirty = true; zeigeSmIni(); return; }
+  if (t.id === "smIniSpeichern") {
+    const text = smIniModus === "text" ? $("#smIniText").value : iniZusammen(smIni.zeilen);
+    if (!await frage(`${smIni.art === "gus" ? "GameUserSettings.ini" : "Game.ini"} von ${smServer} speichern?`)) return;
+    try { meldung((await post("api/ini", { server: smServer, datei: smIni.art, text })).meldung); smDirty = false; ladeSmIni(smIni.art); } catch (err) { meldung(err.message, true); }
+  }
+});
+
+// ---------- Mod Management: Schnellaktionen ----------
+function smModText(s) { return s.mods.map(m => `${m.name},${m.id},${m.url || ""}`).join(";"); }
+async function smKopieren(text) {
+  try { await navigator.clipboard.writeText(text); meldung("Mod-Liste in die Zwischenablage kopiert"); return; } catch (e) {}
+  const m = document.createElement("div"); m.className = "modal";   // Fallback, falls der Browser die Zwischenablage sperrt
+  m.innerHTML = `<div class="panel"><h3 style="margin-top:0">Mod-Liste</h3><div class="klein">Markiert, mit Strg+C kopieren.</div>
+    <textarea style="width:100%;height:200px;margin-top:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:12px Consolas,monospace">${esc(text)}</textarea>
+    <div style="text-align:right;margin-top:8px"><button class="b" id="smKopZu">Schließen</button></div></div>`;
+  document.body.appendChild(m); const ta = m.querySelector("textarea"); ta.focus(); ta.select();
+  m.onclick = e => { if (e.target === m || e.target.id === "smKopZu") m.remove(); };
+}
+function smSyncDialog(s) {
+  const ziele = seDaten.filter(x => x.name !== s.name);
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="panel"><h3 style="margin-top:0">Mod-Liste von ${esc(s.name)} übertragen</h3>
+    <div class="sm-hinweis">Die komplette Mod-Liste (${s.mods.length} Mods, Reihenfolge und Häkchen) ersetzt die Liste der gewählten Server. Geht nur bei Servern, die der Monitor verwaltet. Gilt beim nächsten Start.</div>
+    ${ziele.map(z => `<label class="sm-chk" style="${z.verwaltung ? "cursor:pointer" : "opacity:.45"}"><input type="checkbox" value="${esc(z.name)}" ${z.verwaltung ? "" : "disabled"}> ${esc(z.name)} ${z.verwaltung ? "" : '<span class="klein">(beim Manager)</span>'}</label>`).join("")}
+    <div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="b" id="smSyncAb">Abbrechen</button><button class="b primaer" id="smSyncLos">Übertragen</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick = async e => {
+    if (e.target === m || e.target.id === "smSyncAb") { m.remove(); return; }
+    if (e.target.id !== "smSyncLos") return;
+    const z = [...m.querySelectorAll("input:checked")].map(i => i.value); if (!z.length) { meldung("Bitte mindestens einen Server wählen", true); return; }
+    if (!await frage(`Mod-Liste von ${s.name} auf ${z.join(", ")} übertragen?`)) return;
+    try { meldung((await post("api/mods", { server: s.name, aktion: "sync", ziele: z })).meldung); m.remove(); ladeServerEinst(); } catch (err) { meldung(err.message, true); }
+  };
+}
+document.addEventListener("click", async e => {
+  const t = e.target, s = seDaten.find(x => x.name === smServer); if (!s) return;
+  if (t.id === "smModRefresh") { ladeServerEinst(); return; }
+  if (t.id === "smModKopieren") { smKopieren(smModText(s)); return; }
+  if (t.id === "smModSync") { smSyncDialog(s); return; }
+  if (t.id === "smModDaten") { meldung("Frage CurseForge…"); smModAktion({ aktion: "daten" }); return; }
+  if (t.id === "smModManuellLos") { const text = $("#smModManuell").value.trim(); if (text) smModAktion({ aktion: "manuell", text }); return; }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "smModAlle") { smModAktion({ aktion: "alleaktiv", wert: t.checked }); return; }
+  if (t.dataset && t.dataset.modflag) smModAktion({ aktion: t.dataset.modflag, id: t.dataset.modid, wert: t.checked });
+});
+
+async function ladeSmLog() {
+  try { const r = await api(smLogArt === "game" ? `api/gamelog?server=${encodeURIComponent(smServer)}` : `api/serverlog?server=${encodeURIComponent(smServer)}&art=${smLogArt}`);
+    const el = $("#smLog"); if (!el) return; el.textContent = r.zeilen.join("\n") || "(leer)"; el.scrollTop = el.scrollHeight; }
+  catch (e) { if ($("#smLog")) $("#smLog").textContent = e.message; }
+}
+async function zeigeNeuerServer() {
+  let v; try { v = await api("api/neuerserver"); } catch (e) { meldung(e.message, true); return; }
+  const m = document.createElement("div"); m.className = "modal";
+  const feld = (id, l, wert = "", extra = "") => `<div class="sm-zeile" style="align-items:center"><span>${l}</span><input id="${id}" value="${esc(wert)}" style="width:60%" ${extra}></div>`;
+  m.innerHTML = `<div class="panel"><h3 style="margin-top:0">Neuen Server anlegen</h3>
+    <div class="sm-hinweis">Der Monitor legt den Server an, übernimmt die Einstellungen eines bestehenden Servers als Vorlage und installiert ARK über SteamCMD (rund 12 GB). Der neue Server wird vom Monitor verwaltet. Die Spiel-Ports (UDP) müssen in der Windows-Firewall und gegebenenfalls am Router freigegeben sein.</div>
+    ${feld("nsName", "Name", "", "placeholder=\"z. B. Fjordur\"")}
+    <div class="sm-zeile" style="align-items:center"><span>Map</span><select id="nsMap" style="width:60%">${SM_MAPS.map(k => `<option>${esc(k)}</option>`).join("")}</select></div>
+    <div class="sm-zeile" style="align-items:center"><span>Einstellungen übernehmen von</span><select id="nsVorlage" style="width:60%">${v.vorlagen.map(k => `<option>${esc(k)}</option>`).join("")}</select></div>
+    <label class="sm-chk" style="margin:6px 0"><input type="checkbox" id="nsMods" checked> Mods der Vorlage übernehmen</label>
+    ${feld("nsPfad", "Ordner", v.basis + "\\")}
+    ${feld("nsPort", "Server Port (UDP)", v.port || "")}${feld("nsRcon", "RCON Port (TCP)", v.rcon || "")}
+    ${feld("nsMax", "Max. Spieler", "70")}${feld("nsSitzung", "Servername in der Liste", "")}
+    <div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="b" id="nsAbbruch">Abbrechen</button><button class="b primaer" id="nsLos">Anlegen und installieren</button></div></div>`;
+  document.body.appendChild(m);
+  $("#nsName").oninput = () => { const n = $("#nsName").value.trim(); $("#nsPfad").value = v.basis + "\\" + n; $("#nsSitzung").placeholder = "Nightwish " + n; };
+  if (v.vorlagen.includes("Aberration")) $("#nsVorlage").value = "Aberration";
+  m.onclick = async e => {
+    if (e.target === m || e.target.id === "nsAbbruch") { m.remove(); return; }
+    if (e.target.id !== "nsLos") return;
+    const d = { name: $("#nsName").value.trim(), map: $("#nsMap").value, vorlage: $("#nsVorlage").value, modsUebernehmen: $("#nsMods").checked, pfad: $("#nsPfad").value.trim(),
+      port: Number($("#nsPort").value), rcon: Number($("#nsRcon").value), maxSpieler: Number($("#nsMax").value), sitzung: $("#nsSitzung").value.trim() };
+    if (!await frage(`Server ${d.name} (${d.map}) in ${d.pfad} anlegen und ARK installieren?`)) return;
+    try { const r = await post("api/neuerserver", d); meldung(r.meldung); m.remove(); smServer = d.name; ladeServerEinst(); } catch (err) { meldung(err.message, true); }
+  };
+}
+function zeigePlan() {
+  const darfAendern = darf("servermanager");
+  const zeiten = []; for (let m = 0; m < 1440; m += 15) zeiten.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
+  const auswahl = (feld, werte, aktuell, aus) => `<select data-plan="${feld}" ${aus ? "disabled" : ""} style="padding:4px 6px">${werte.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(aktuell) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const haken = (feld, an, aus) => `<input type="checkbox" data-plan="${feld}" ${an ? "checked" : ""} ${aus ? "disabled" : ""} style="width:16px;height:16px;accent-color:var(--accent)">`;
+  const zeilen = seDaten.map(s => {
+    const w = s.werte || {}, aus = !(s.verwaltung && darfAendern);
+    const zeit = String(w.AdvancedShutdownTime || "03:00"); const zeitListe = zeiten.includes(zeit) ? zeiten : [...zeiten, zeit].sort();
+    return `<tr data-planserver="${esc(s.name)}"${aus ? ' style="opacity:.55"' : ""}><td>${esc(s.name)}${s.verwaltung ? "" : ' <span class="klein">(nicht verwaltet)</span>'}</td>
+      <td>${haken("ShutdownServer", w.ShutdownServer, aus)} ${auswahl("AdvancedShutdownTime", zeitListe.map(z => [z, z + " Uhr"]), zeit, aus)}</td>
+      <td style="text-align:center">${haken("RestartAfterShutdown", w.RestartAfterShutdown, aus)}</td>
+      <td style="text-align:center">${haken("PerformUpdate", w.PerformUpdate, aus)}</td>
+      <td style="text-align:center">${haken("DestroyWildDinoAfterShutdown", w.DestroyWildDinoAfterShutdown, aus)}</td>
+      <td>${haken("AutoUpdate", w.AutoUpdate, aus)} ${auswahl("SelectedUpdateInterval", [15, 30, 60, 120, 240].map(v => [v, `alle ${v} min`]), w.SelectedUpdateInterval || 60, aus)}</td>
+      <td>${auswahl("WarnDelayMinutes", [0, 5, 10, 15, 30].map(v => [v, v ? `${v} min` : "keine"]), w.WarnDelayMinutes || 10, aus)}</td></tr>`; }).join("");
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="panel" style="width:min(1100px,96vw)"><h3 style="margin-top:0">Update- und Neustart-Einstellungen</h3>
+    <div class="sm-hinweis" style="border-left-color:var(--green)">Diese Pläne führt der Servermanager aus. Häkchen bei „Neustart um“ = täglicher Neustart aktiv. Spieler werden vor dem Neustart zu den Warnzeiten aus dem Profil gewarnt (Standard 30, 15, 10, 5 … 1 min).</div>
+    <div style="overflow:auto"><table><thead><tr><th>Server</th><th>Neustart um</th><th>Neu starten</th><th>Update beim Neustart</th><th>Wilddinos löschen</th><th>Auto-Update</th><th>Warnung vor Update</th></tr></thead><tbody>${zeilen}</tbody></table></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="b" id="smPlanZu">Schließen</button>${darfAendern ? `<button class="b primaer" id="smPlanSpeichern">Speichern</button>` : ""}</div></div>`;
+  document.body.appendChild(m);
+  let geaendert = false; m.addEventListener("change", () => geaendert = true);
+  m.onclick = async e => {
+    if (e.target === m || e.target.id === "smPlanZu") { if (geaendert && !(await frage("Ungespeicherte Änderungen verwerfen?"))) return; m.remove(); return; }
+    if (e.target.id !== "smPlanSpeichern") return;
+    let n = 0; const fehler = [];
+    for (const zeile of m.querySelectorAll("tr[data-planserver]")) {
+      const s = seDaten.find(x => x.name === zeile.dataset.planserver); if (!s || !s.verwaltung) continue;
+      const w = s.werte || {}, werte = {};
+      zeile.querySelectorAll("[data-plan]").forEach(el => { const k = el.dataset.plan, neu = el.type === "checkbox" ? el.checked : el.value;
+        if (typeof w[k] === "boolean" ? neu !== w[k] : String(neu) !== String(w[k] ?? "")) werte[k] = neu; });
+      if (!Object.keys(werte).length) continue;
+      try { await post("api/profil", { server: s.name, werte }); n++; } catch (err) { fehler.push(`${s.name}: ${err.message}`); }
+    }
+    if (fehler.length) meldung(fehler.join(" · "), true); else meldung(n ? `Pläne von ${n} Server(n) gespeichert.` : "Keine Änderungen");
+    geaendert = false; m.remove(); await ladeServerEinst(); if (n) zeigePlan();
+  };
+}
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if ((t.closest("[data-sms]") || t.closest("[data-smr]")) && smDirty && !await frage("Ungespeicherte Änderungen verwerfen?")) return;
+  if (t.closest("[data-sms]") || t.closest("[data-smr]")) smDirty = false;
+  if (t.closest("[data-sms]") || t.closest("[data-smr]")) setTimeout(merkeOrt, 0);
+  const tab = t.closest("[data-sms]"); if (tab) { smServer = tab.dataset.sms; document.querySelectorAll("#smTabs button").forEach(b => b.classList.toggle("aktiv", b === tab)); zeigeServerEinst(); return; }
+  const r = t.closest("[data-smr]"); if (r) { smReiter = r.dataset.smr; zeigeServerEinst(); return; }
+  if (t.id === "smPlanKnopf") { zeigePlan(); return; }
+  if (t.id === "smNeuKnopf") { zeigeNeuerServer(); return; }
+  if (t.id === "smEntfernen") { if (!(await frage(`${smServer} aus dem Servermanager entfernen?\n\nDie Dateien bleiben liegen, nur der Eintrag verschwindet. Server aus dem ASA Manager tauchen danach im Monitor nicht mehr auf.`))) return;
+    try { meldung((await post("api/serverentfernen", { server: smServer })).meldung); smServer = null; } catch (err) { meldung(err.message, true); } ladeServerEinst(); return; }
+  if (t.id === "smLogNeu") { ladeSmLog(); return; }
+  const bk = t.closest("[data-bk]"); if (bk) {
+    const art = bk.dataset.art, aktion = bk.dataset.bk;
+    if (aktion === "liste") { ladeSmBackups(art); return; }
+    const wahl = document.querySelector(`input[name="smBkWahl_${art}"]:checked`); if (!wahl) { meldung("Bitte zuerst ein Backup auswählen", true); return; }
+    const fragText = aktion === "loeschen" ? `Backup ${wahl.value} von ${smServer} wirklich löschen? Das lässt sich nicht rückgängig machen.`
+      : art === "profil" ? `Profil-Backup ${wahl.value} auf ${smServer} zurückspielen?\n\nDer Server muss gestoppt sein. Das aktuelle Profil wird vorher gesichert.`
+      : art === "welt" ? `Welt-Backup ${wahl.value} auf ${smServer} zurückspielen?\n\nDer Server muss gestoppt sein. Der aktuelle Spielstand wird vorher in einen Ordner „_vor_Wiederherstellung“ gesichert.`
+      : `Config-Backup ${wahl.value} auf ${smServer} zurückspielen?\n\nGameUserSettings.ini und Game.ini werden ersetzt, die aktuellen vorher gesichert. Wirkt beim nächsten Start.`;
+    if (!(await frage(fragText))) return;
+    try { meldung((await post("api/backups", { server: smServer, art, aktion, datei: wahl.value })).meldung); } catch (err) { meldung(err.message, true); }
+    ladeSmBackups(art); return; }
+  if (t.id === "smHaengerOk") { try { meldung((await post("api/verwaltung", { server: smServer, haenger: Number($("#smHaenger").value) })).meldung); } catch (err) { meldung(err.message, true); } ladeServerEinst(); return; }
+  if (t.id === "seKerneSpeichern") {
+    try { meldung((await post("api/verwaltung", { server: smServer, kerne: $("#seKerne").value.trim() })).meldung); } catch (err) { meldung(err.message, true); }
+    ladeServerEinst(); return; }
+  if (t.id === "smModSuchen") {
+    const id = $("#smModId").value.trim(), ziel = $("#smModErgebnis"); ziel.innerHTML = `<div class="klein">sucht…</div>`;
+    try { const m = await api(`api/modsuche?id=${encodeURIComponent(id)}`);
+      const sv = seDaten.find(x => x.name === smServer), kannHinzu = sv && sv.verwaltung && darf("servermanager");
+      if (m.liste) { ziel.innerHTML = m.liste.length ? `<table><thead><tr><th>ID</th><th>Name</th><th>Autor</th><th>Stand</th><th>Aktiv auf</th><th></th></tr></thead><tbody>${m.liste.map(x => {
+          const auf = seDaten.filter(s => s.mods.some(y => y.id === x.id && y.aktiv)).map(s => s.name);
+          return `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.autor)}</td><td>${zeit(x.aktualisiert)}</td><td class="klein">${auf.length ? esc(auf.join(", ")) : "–"}</td>
+            <td>${kannHinzu && !(sv.mods.some(y => y.id === x.id && y.aktiv)) ? `<button class="b" data-modzu="${esc(x.id)}">Zu ${esc(smServer)}</button>` : ""}</td></tr>`; }).join("")}</tbody></table>`
+          : `<div class="klein">Kein bekannter Mod mit „${esc(id)}“. Neue Mods bitte per Mod-ID suchen.</div>`; return; }
+      const auf = seDaten.filter(s => s.mods.some(x => x.id === m.id && x.aktiv)).map(s => s.name);
+      ziel.innerHTML = `<div class="sm-grp" style="display:flex;gap:12px">${m.bild ? `<img src="${esc(m.bild)}" alt="" style="width:64px;height:64px;border-radius:6px;object-fit:cover">` : ""}
+        <div><b>${esc(m.name)}</b> <span class="klein">ID ${esc(m.id)} · von ${esc(m.autor)}</span><div style="margin:4px 0">${esc(m.zusammenfassung || "")}</div>
+        <div class="klein">Zuletzt aktualisiert ${zeit(m.aktualisiert)} · ${Number(m.downloads || 0).toLocaleString("de-DE")} Downloads${m.seite ? ` · <a href="${esc(m.seite)}" target="_blank" rel="noopener" style="color:var(--accent)">CurseForge</a>` : ""}</div>
+        <div class="klein" style="margin-top:4px">Aktiv auf: ${auf.length ? esc(auf.join(", ")) : "keinem Server"}</div>${kannHinzu && !sv.mods.some(y => y.id === m.id && y.aktiv) ? `<button class="b primaer" data-modzu="${esc(m.id)}" style="margin-top:8px">Zu ${esc(smServer)} hinzufügen</button>` : ""}</div></div>`; }
+    catch (err) { ziel.innerHTML = `<div class="fehler">${esc(err.message)}</div>`; }
+    return; }
+  const b = t.closest("[data-ve]");
+  if (b) {
+    const server = smServer, aktion = b.dataset.ve, daten = { server, aktion };
+    const s = seDaten.find(x => x.name === server), sp = s && s.zustand ? s.zustand.spieler : 0;
+    if (aktion === "updatecheck") { try { meldung((await post("api/steuerung", daten)).meldung); } catch (err) { meldung(err.message, true); } setTimeout(ladeServerEinst, 8000); return; }
+    if (aktion === "stop" || aktion === "restart" || ((aktion === "update" || aktion === "validate") && s && s.verwaltung && s.zustand && s.zustand.pid)) {
+      const m = await eingabe(`${server} ${aktion === "stop" ? "stoppen" : aktion === "update" ? "updaten (Stopp, SteamCMD-Update, Neustart)" : aktion === "validate" ? "prüfen (Stopp, SteamCMD-Dateiprüfung, Neustart)" : "neu starten"}. Wie viele Minuten Vorwarnung für die Spieler? (0 bis 30)${sp ? `\n\nAchtung: ${sp} Spieler online!` : ""}`, "5");
+      if (m === null) return; daten.minuten = Number(m) || 0; }
+    else if (aktion !== "start" && !await frage(`${{ ...AKTIONEN, kill:"Kill (ohne Speichern)", validate:"Dateien prüfen (SteamCMD validate)", backup:"Welt-Backup jetzt", configbackup:"Config-Backup jetzt" }[aktion] || aktion}: ${server}?${sp && (aktion === "kill" || aktion === "update") ? `\n\nAchtung: ${sp} Spieler online!` : ""}`)) return;
+    try { meldung((await post("api/steuerung", daten)).meldung); } catch (err) { meldung(err.message, true); }
+    setTimeout(ladeServerEinst, 1500); return; }
+  const a = t.closest("[data-alle]");
+  if (a) {
+    const was = { start:"Alle Server starten", stop:"Alle Server stoppen", saveworld:"Alle Welten speichern", update:"Alle Server updaten" }[a.dataset.alle];
+    if (!await frage(`${was}?`)) return;
+    meldung(`${was}…`);
+    try { const r = await post("api/alle", { aktion: a.dataset.alle }); meldung(r.ergebnis.join(" · ")); } catch (err) { meldung(err.message, true); }
+    setTimeout(ladeServerEinst, 3000); }
+});
+document.addEventListener("change", async e => {
+  if (e.target.id === "smMapOrdner") { const s = seDaten.find(x => x.name === smServer); smDirty = true;
+    $("#smMapDatei").innerHTML = smMapDatei(s, e.target.value).map(d => `<option>${esc(d)}</option>`).join(""); return; }
+  if (e.target.id === "smAutostart") { try { await post("api/profil", { server: smServer, werte: { AutoStartServer: e.target.checked } }); meldung(`${smServer}: Autostart ${e.target.checked ? "an" : "aus"}`); } catch (err) { meldung(err.message, true); } ladeServerEinst(); return; }
+  if (e.target.id === "smLogArt") { smLogArt = e.target.value; ladeSmLog(); return; }
+  if (e.target.id !== "seVerw") return;
+  const server = smServer, an = e.target.checked;
+  if (an && !await frage(`${server} ab jetzt vom Monitor verwalten?\n\nDer Monitor übernimmt jetzt den aktuellen Stand der Einstellungen aus dem Manager.\n\nDanach im Manager bei ${server} ausschalten:\n• Auto Update\n• Neustartplan (Shutdown Server)\n• Autostart\n• Backup-Task und Config-Backup-Timer\n• Crash/Zombie-Erkennung\n\nAm saubersten: Server im Manager stoppen und danach hier im Monitor starten.`)) { e.target.checked = false; return; }
+  try { await post("api/verwaltung", { server, an }); meldung(`${server}: ${an ? "wird jetzt vom Monitor verwaltet" : "wieder beim Manager"}`); }
+  catch (err) { meldung(err.message, true); }
+  ladeServerEinst();
+});
+setInterval(() => { if (smReiter === "logs" && ["steamcmd", "game"].includes(smLogArt) && !$("#servereinst").classList.contains("versteckt")) ladeSmLog(); }, 3000);
+setInterval(() => { if (!$("#servereinst").classList.contains("versteckt") && !["seKerne", "smModId", "smModNeu", "smHaenger", "smBkFilter", "smModManuell"].includes(document.activeElement?.id) && !document.querySelector(".modal") && !["logs", "modsuche", "backup", "inibackup", "gus", "game"].includes(smReiter) && !smDirty) ladeServerEinst(); }, 10000);
+
+// ---------- Dashboard (frei anpassbar, Layout pro Benutzer) ----------
+const SPIELE = [
+  { id: "ark", name: "ARK: Survival Ascended", seite: "uebersicht" },
+  { id: "minecraft", name: "Minecraft", seite: "spiel-minecraft", ort: "" },
+  { id: "palworld", name: "Palworld", seite: "spiel-palworld", ort: "" },
+  { id: "fs25", name: "Farming Simulator 25", seite: "spiel-fs25", ort: "" },
+  { id: "7d2d", name: "7 Days to Die", seite: "spiel-7d2d", ort: "" },
+  { id: "subnautica", name: "Subnautica (Nitrox)", seite: "spiel-subnautica", ort: "Nitrox 1.8.0.1" }
+];
+let dashLayout = null, dashBearbeiten = false, dashSystem = null;
+function dashVerfuegbar() {   // alle Kacheln, die dieser Benutzer haben kann
+  const l = [{ typ: "spiele", titel: "Alle Spiele", text: "Status aller Spiele-Bereiche" }, { typ: "root", titel: "Root-Auslastung", text: "CPU und RAM des Servers" },
+    { typ: "laufwerke", titel: "Laufwerke", text: "Freier Platz auf allen Laufwerken" }];
+  if (darf("ark")) {
+    l.push({ typ: "ark-gesamt", titel: "ARK gesamt", text: "Spieler und Server online" });
+    if (darf("spieler")) l.push({ typ: "ark-spieler", titel: "ARK Spieler online", text: "Wer gerade auf welchem Server ist" });
+    (status && status.server || []).forEach(s => l.push({ typ: "ark-server", server: s.name, titel: `ARK ${s.name}`, text: "Status, Spieler, CPU, RAM, Knöpfe" }));
+  }
+  for (const g of SPIELE) { if (g.id === "ark" || !darf(g.id)) continue; (gsDaten[g.id] || []).forEach(s => l.push({ typ: "spiel-server", server: s.id, spiel: g.id, titel: `${g.name}: ${s.name}`, text: "Status, Spieler, RAM, Laufzeit, Knöpfe" })); }
+  return l;
+}
+const dashSchluessel = k => k.typ + (k.server ? ":" + k.server : "");
+// Größe: w = Spalten (1–12), h = Zeilen à 20 px; alte Angaben klein/mittel/groß werden umgerechnet
+const DASH_H = { spiele: 11, root: 7, laufwerke: 10, "ark-gesamt": 5, "ark-spieler": 10, "ark-server": 9, "spiel-server": 9 };
+function dashMass(k) { if (!k.w) { k.w = { s: 3, m: 6, l: 12 }[k.groesse || "s"] || 3; } if (!k.h) k.h = DASH_H[k.typ] || 10; return k; }
+function dashStandard() {
+  const l = [{ typ: "spiele", w: 6 }, { typ: "root", w: 3 }, { typ: "laufwerke", w: 3 }];
+  if (darf("ark")) { l.splice(1, 0, { typ: "ark-gesamt", w: 3 }); if (darf("spieler")) l.push({ typ: "ark-spieler", w: 6 });
+    (status && status.server || []).forEach(s => l.push({ typ: "ark-server", server: s.name, w: 3 })); }
+  return l.map(dashMass);
+}
+async function ladeDashboard() {
+  if (!dashLayout) { try { const r = await api("api/dashboard"); dashLayout = r.layout && r.layout.kacheln ? r.layout.kacheln : null; } catch (e) {} }
+  try { dashSystem = await api("api/system"); } catch (e) {}
+  if (darf("ark") && !status) { try { status = await api("api/status"); } catch (e) {} }
+  for (const g of SPIELE) { if (g.id !== "ark" && darf(g.id)) { try { gsDaten[g.id] = await api(`api/spiel/liste?spiel=${g.id}`); } catch (e) {} } }
+  if (!dashLayout) dashLayout = dashStandard();
+  zeigeDashboard();
+}
+function dashKachelInhalt(k) {
+  const sv = status && status.server || [];
+  switch (k.typ) {
+    case "spiele": return `<h3>Spiele</h3><table>${SPIELE.filter(g => darf(g.id)).map(g => {
+        let st = "noch nicht eingerichtet", farbe = "var(--muted)";
+        if (g.id === "ark") { const on = sv.filter(s => s.online).length; st = `${on} / ${sv.length} Server online · ${sv.reduce((a, s) => a + s.anzahl, 0)} Spieler`; farbe = on ? "var(--green)" : "var(--red)"; }
+        else if (gsDaten[g.id] && gsDaten[g.id].length) { const l = gsDaten[g.id], on = l.filter(s => s.online).length; st = `${on} / ${l.length} Server online · ${l.reduce((a, s) => a + s.spieler.length, 0)} Spieler`; farbe = on ? "var(--green)" : "var(--red)"; }
+        return `<tr data-dashgeh="${g.seite}" style="cursor:pointer"><td><span class="punkt" style="background:${farbe}"></span> <b>${esc(g.name)}</b></td><td class="klein">${esc(st)}</td></tr>`; }).join("")}</table>`;
+    case "root": { const s = dashSystem; if (!s) return "<h3>Root-Auslastung</h3><div class='klein'>lädt…</div>";
+      return `<h3>Root-Auslastung</h3><div class="wert"><div class="kopf"><span>CPU</span><b>${s.cpu} %</b></div>${balken(s.cpu)}</div>
+        <div class="wert"><div class="kopf"><span>RAM</span><b>${s.ramBelegtGB} / ${s.ramGesamtGB} GB</b></div>${balken(s.ramProzent)}</div>
+        <div class="klein">Netzwerk ${s.netzMbit} Mbit/s · läuft seit ${dauer(s.laufzeitSeit)}</div>`; }
+    case "laufwerke": { const s = dashSystem; if (!s) return "<h3>Laufwerke</h3>";
+      return `<h3>Laufwerke</h3>${s.platten.map(p => { const bel = p.gesamtGB ? Math.round((p.gesamtGB - p.freiGB) / p.gesamtGB * 100) : 0;
+        return `<div class="wert"><div class="kopf"><span>${esc(p.lw)} <span class="klein">${esc(p.name || "")}</span></span><b>${p.freiGB} GB frei</b></div>${balken(bel)}</div>`; }).join("")}`; }
+    case "ark-gesamt": { const on = sv.filter(s => s.online).length, sp = sv.reduce((a, s) => a + s.anzahl, 0);
+      return `<h3>ARK gesamt</h3><div class="zahlen"><div><b>${sp}</b><span>Spieler online</span></div><div><b>${on} / ${sv.length}</b><span>Server online</span></div><div><b>${esc($("#kSpitze").textContent)}</b><span>Spitze 24 h</span></div></div>`; }
+    case "ark-spieler": { const liste = sv.flatMap(s => s.spieler.map(p => ({ ...p, server: s.name })));
+      return `<h3>ARK Spieler online <span class="klein">(${liste.length})</span></h3>${liste.length ? `<ul class="spl" style="max-height:260px">${liste.map(p => `<li><span>${esc(p.name)}</span><span class="klein">${esc(p.server)} · seit ${dauer(p.seit)}</span></li>`).join("")}</ul>` : `<div class="klein">Niemand online.</div>`}`; }
+    case "spiel-server": { const s = (gsDaten[k.spiel] || []).find(x => x.id === k.server), g = SPIELE.find(x => x.id === k.spiel) || {}; if (!s) return `<h3>${esc(k.server)}</h3><div class="klein">Server nicht gefunden.</div>`;
+      const klasse = !s.online ? "aus" : (s.rcon ? "an" : "warn");
+      return `<h3 data-dashgeh="${g.seite}" style="cursor:pointer"><span class="punkt ${klasse}"></span>${esc(s.name)}${s.version ? `<span class="klein" style="margin-left:auto;font-weight:400;white-space:nowrap">${esc(s.version)}</span>` : ""}</h3><div class="klein">${esc(g.name || k.spiel)}${s.karte ? " · " + esc(s.karte) : ""}</div>
+        <div class="zahlen"><div><b>${s.online ? s.spieler.length : 0}${s.max ? " / " + s.max : ""}</b><span>Spieler</span></div><div><b>${s.online && s.ramGB != null ? s.ramGB + " GB" : "–"}</b><span>RAM</span></div><div><b>${s.online && s.seit ? dauer(s.seit) : "–"}</b><span>Laufzeit</span></div></div>
+        ${s.phase ? `<div class="klein" style="color:var(--amber)">${esc(s.phase)}…</div>` : ""}
+        ${darf("steuern") ? `<div class="aktionen">${s.online ? `<button data-dashgs="stop" data-dashgsid="${esc(s.id)}" class="rot" ${s.phase ? "disabled" : ""}>Stoppen</button>` : `<button data-dashgs="start" data-dashgsid="${esc(s.id)}" ${s.phase ? "disabled" : ""}>Starten</button>`}</div>` : ""}`; }
+    case "ark-server": { const s = sv.find(x => x.name === k.server); if (!s) return `<h3>${esc(k.server)}</h3><div class="klein">Server nicht gefunden.</div>`;
+      const klasse = !s.online ? "aus" : (s.rcon ? "an" : "warn");
+      const upd = s.updateStatus === "update" ? `<span style="color:var(--amber)" title="Installiert: Build ${esc(s.build)}, bei Steam: Build ${esc(s.steamBuild)}">Update verfügbar</span>` : s.updateStatus === "neustart" ? `<span style="color:var(--amber)" title="Update ist installiert, der Server läuft aber noch mit der alten Version">Neustart nötig</span>` : s.updateStatus === "aktuell" ? `<span style="color:var(--green)" title="Build ${esc(s.build)}">aktuell</span>` : "";
+      return `<h3><span class="punkt ${klasse}"></span>${esc(s.name)}<span class="klein" style="margin-left:auto;font-weight:400;white-space:nowrap">${s.online && s.version ? "v" + esc(s.version) : ""}${s.online && s.version && upd ? " · " : ""}${upd}</span></h3><div class="klein">${esc(s.map)} · Port ${esc(s.port)}</div>
+        <div class="zahlen"><div><b>${s.anzahl}${s.max ? " / " + s.max : ""}</b><span>Spieler</span></div><div><b>${s.cpu ?? "–"}${s.cpu != null ? " %" : ""}</b><span>CPU</span></div><div><b>${s.ramGB ?? "–"}${s.ramGB != null ? " GB" : ""}</b><span>RAM</span></div><div><b>${s.online ? dauer(s.seit) : "–"}</b><span>Laufzeit</span></div></div>
+        ${darf("steuern") ? `<div class="aktionen">${s.online ? `<button data-server="${esc(s.name)}" data-aktion="stop" class="rot">Stoppen</button><button data-server="${esc(s.name)}" data-aktion="saveworld">Speichern</button>` : `<button data-server="${esc(s.name)}" data-aktion="start">Starten</button>`}</div>` : ""}`; }
+  }
+  return `<div class="klein">Unbekannte Kachel</div>`;
+}
+function zeigeDashboard() {
+  const el = $("#dashRaster"); if (!el || !dashLayout) return;
+  const erlaubt = new Set(dashVerfuegbar().map(dashSchluessel));
+  dashLayout.forEach(dashMass);
+  const aus = k => (k.typ === "ark-server" && !(status && (status.server || []).find(x => x.name === k.server && x.online))) || (k.typ === "spiel-server" && !((gsDaten[k.spiel] || []).find(x => x.id === k.server && x.online)));
+  el.innerHTML = dashLayout.map((k, i) => !erlaubt.has(dashSchluessel(k)) ? "" : `<div class="karte dash-k${aus(k) ? " offline" : ""}" data-dashi="${i}" style="grid-column:span ${k.w};grid-row:span ${k.h}" ${dashBearbeiten ? 'draggable="true"' : ""}>
+    ${dashBearbeiten ? `<div class="dash-werkzeug"><span title="Ziehen zum Verschieben" style="cursor:grab">⠿</span><span class="dash-groesse">${k.w} × ${k.h}</span><button class="b" data-dashweg="${i}" title="Kachel entfernen">×</button></div><div class="dash-griff" data-dashgriff="${i}" title="Ziehen, um die Größe zu ändern"></div>` : ""}
+    ${dashKachelInhalt(k)}</div>`).join("") || `<div class="panel klein">Keine Kacheln. Über „Anpassen“ kannst du welche hinzufügen.</div>`;
+  $("#dashKnopf").textContent = dashBearbeiten ? "Fertig" : "Anpassen";
+  $("#dashPlus").classList.toggle("versteckt", !dashBearbeiten); $("#dashStandard").classList.toggle("versteckt", !dashBearbeiten);
+}
+async function speichereDashboard() { try { await post("api/dashboard", { kacheln: dashLayout }); } catch (e) { meldung(e.message, true); } }
+function dashHinzufuegenDialog() {
+  const vorhanden = new Set(dashLayout.map(dashSchluessel)), frei = dashVerfuegbar().filter(k => !vorhanden.has(dashSchluessel(k)));
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="panel" style="width:min(560px,94vw)"><h3 style="margin-top:0">Kachel hinzufügen</h3>${frei.length ? frei.map((k, i) => `<div class="sm-zeile" style="align-items:center"><span><b style="color:var(--text)">${esc(k.titel)}</b><br><span class="klein">${esc(k.text)}</span></span><button class="b" data-dashneu="${i}">Hinzufügen</button></div>`).join("") : `<div class="klein">Alle Kacheln sind schon auf deinem Dashboard.</div>`}
+    <div style="text-align:right;margin-top:12px"><button class="b" id="dashNeuZu">Schließen</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m || e.target.id === "dashNeuZu") { m.remove(); return; }
+    const b = e.target.closest("[data-dashneu]"); if (!b) return; const k = frei[Number(b.dataset.dashneu)];
+    dashLayout.push(dashMass({ typ: k.typ, ...(k.server ? { server: k.server } : {}), ...(k.spiel ? { spiel: k.spiel } : {}), w: k.typ === "spiele" || k.typ === "ark-spieler" ? 6 : 3 }));
+    b.disabled = true; b.textContent = "hinzugefügt"; zeigeDashboard(); speichereDashboard(); };
+}
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.id === "dashKnopf") { dashBearbeiten = !dashBearbeiten; zeigeDashboard(); if (!dashBearbeiten) speichereDashboard(); return; }
+  if (t.id === "dashPlus") { dashHinzufuegenDialog(); return; }
+  if (t.id === "dashStandard") { if (!(await frage("Dashboard auf die Standard-Kacheln zurücksetzen?"))) return; dashLayout = dashStandard(); zeigeDashboard(); speichereDashboard(); return; }
+  const weg = t.closest("[data-dashweg]"); if (weg) { dashLayout.splice(Number(weg.dataset.dashweg), 1); zeigeDashboard(); speichereDashboard(); return; }
+  const geh = t.closest("[data-dashgeh]"); if (geh && !dashBearbeiten) { const b = document.querySelector(`nav button[data-seite="${geh.dataset.dashgeh}"]`); if (b && !b.classList.contains("versteckt")) b.click(); }
+});
+document.addEventListener("change", e => { const g = e.target.dataset && e.target.dataset.dashgroesse; if (g !== undefined) { dashLayout[Number(g)].groesse = e.target.value; zeigeDashboard(); speichereDashboard(); } });
+let dashZieh = null;
+document.addEventListener("dragstart", e => { const k = e.target.closest && e.target.closest("[data-dashi]"); if (k && dashBearbeiten) { dashZieh = Number(k.dataset.dashi); e.dataTransfer.effectAllowed = "move"; k.style.opacity = ".4"; } });
+document.addEventListener("dragover", e => { if (dashZieh !== null && e.target.closest && e.target.closest("[data-dashi]")) e.preventDefault(); });
+document.addEventListener("drop", e => { const k = e.target.closest && e.target.closest("[data-dashi]"); if (dashZieh === null || !k) return; e.preventDefault();
+  const ziel = Number(k.dataset.dashi); const [x] = dashLayout.splice(dashZieh, 1); dashLayout.splice(ziel, 0, x); dashZieh = null; zeigeDashboard(); speichereDashboard(); });
+document.addEventListener("dragend", () => { if (dashZieh !== null) { dashZieh = null; zeigeDashboard(); } });
+setInterval(() => { if (!$("#dashboard").classList.contains("versteckt") && !dashBearbeiten && !dashGroessen) ladeDashboard(); }, 15000);
+// Größe ändern: Griff unten rechts ziehen, rastet auf Spalten (12) und Zeilen (20 px) ein
+let dashGroessen = null;
+document.addEventListener("mousedown", e => { const g = e.target.closest && e.target.closest("[data-dashgriff]"); if (!g || !dashBearbeiten) return; e.preventDefault(); e.stopPropagation();
+  const i = Number(g.dataset.dashgriff), k = dashLayout[i], el = g.closest(".dash-k"), r = $("#dashRaster"), st = getComputedStyle(r);
+  const gap = parseFloat(st.columnGap) || 14, spalte = (r.clientWidth - gap * 11) / 12, zeile = 20 + (parseFloat(st.rowGap) || 6);
+  dashGroessen = { i, k, el, x: e.clientX, y: e.clientY, w: k.w, h: k.h, spalte: spalte + gap, zeile }; el.draggable = false; });
+document.addEventListener("mousemove", e => { const d = dashGroessen; if (!d) return;
+  const w = Math.max(1, Math.min(12, Math.round(d.w + (e.clientX - d.x) / d.spalte))), h = Math.max(3, Math.min(60, Math.round(d.h + (e.clientY - d.y) / d.zeile)));
+  if (w !== d.k.w || h !== d.k.h) { d.k.w = w; d.k.h = h; d.el.style.gridColumn = `span ${w}`; d.el.style.gridRow = `span ${h}`; const t = d.el.querySelector(".dash-groesse"); if (t) t.textContent = `${w} × ${h}`; } });
+document.addEventListener("mouseup", () => { if (!dashGroessen) return; dashGroessen = null; zeigeDashboard(); speichereDashboard(); });
+document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-dashgs]"); if (!b) return; const id = b.dataset.dashgsid, ak = b.dataset.dashgs;
+  const sp = Object.keys(gsDaten).find(k => (gsDaten[k] || []).some(x => x.id === id)); const s = sp && gsDaten[sp].find(x => x.id === id); if (!s) return;
+  const d = { id, aktion: ak }; if (ak === "stop") { const m = await eingabe(`${s.name} stoppen. Wie viele Minuten Vorwarnung? (0 bis 30)${s.spieler.length ? `\n\nAchtung: ${s.spieler.length} Spieler online!` : ""}`, s.spieler.length ? "5" : "0"); if (m === null) return; d.minuten = Number(m) || 0; }
+  try { meldung((await post("api/spiel/steuerung", d)).meldung); } catch (err) { meldung(err.message, true); } setTimeout(ladeDashboard, 2000); });
+
+// ---------- Platzhalter für die anderen Spiele (werden nacheinander gebaut) ----------
+function zeigeSpielPlatzhalter(id) {
+  const g = SPIELE.find(x => x.id === id), el = $("#spiel-" + id); if (!g || !el) return;
+  el.innerHTML = `<div class="panel"><h3 style="margin-top:0">${esc(g.name)}</h3><div class="sm-hinweis">Dieser Bereich wird gerade gebaut. Hier erscheinen Server, Steuerung, Konsole, Einstellungen, Backups und Spieler, aufgebaut wie bei ARK.</div><div class="klein">Ort: ${esc(g.ort || "–")}</div></div>`;
+}
+
+// ---------- Spiel-Manager (Minecraft zuerst; Aufbau wie Crafty Controller) ----------
+let gsDaten = {}, gsAktiv = {}, gsReiter = {}, gsTimer = null;
+const GS_REITER = {
+  minecraft: [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"],["mods","Mods"],["modsuche","Mod-Suche"],["dateien","Dateien"],["logs","Logs"]],
+  palworld: [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"],["mods","Mods"],["dateien","Dateien"],["logs","Logs"]],
+  "7d2d": [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"],["mods","Mods"],["dateien","Dateien"],["logs","Logs"]],
+  subnautica: [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"],["dateien","Dateien"],["logs","Logs"]],
+  fs25: [["konsole","Log"],["spieler","Spieler"],["einstellungen","Einstellungen & Weboberfläche"],["zeitplan","Server Management"],["backups","Backups"],["mods","Mods"],["dateien","Dateien"],["logs","Logs"]] };
+async function ladeSpiel(spiel) {
+  const el = $("#spiel-" + spiel); if (!el) return;
+  if (!GS_REITER[spiel]) { zeigeSpielPlatzhalter(spiel); return; }
+  try { gsDaten[spiel] = await api(`api/spiel/liste?spiel=${spiel}`); } catch (e) { el.innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
+  const l = gsDaten[spiel]; if (!l.length) { const g = SPIELE.find(x => x.id === spiel); el.innerHTML = `<div class="panel"><h3 style="margin-top:0">${esc(g.name)}</h3><div class="sm-hinweis">Hier ist noch kein Server eingetragen.</div>${darf("servermanager") ? `<button class="b primaer" data-gsneu="1">Neuer Server</button>` : ""}</div>`; return; }
+  if (!l.some(s => s.id === gsAktiv[spiel])) gsAktiv[spiel] = l[0].id; if (!gsReiter[spiel]) gsReiter[spiel] = "konsole";
+  zeigeSpiel(spiel);
+}
+function gsServer(spiel) { return (gsDaten[spiel] || []).find(s => s.id === gsAktiv[spiel]); }
+function zeigeSpiel(spiel) {
+  const el = $("#spiel-" + spiel), s = gsServer(spiel); if (!el || !s) return;
+  const g = SPIELE.find(x => x.id === spiel), an = s.online;
+  const phase = s.phase === "startet" ? "startet…" : s.phase === "stoppt" ? "stoppt (Spieler werden gewarnt)…" : s.phase === "beendet" ? "wird beendet…" : "";
+  const zustand = !an ? `<span style="color:var(--red)">aus</span>` : s.rcon ? `<span style="color:var(--green)">läuft</span>` : `<span style="color:var(--amber)">startet / RCON antwortet nicht</span>`;
+  el.innerHTML = `<div class="sm-tabs">${gsDaten[spiel].map(x => `<button data-gsserver="${esc(x.id)}" data-gsspiel="${spiel}" class="${x.id === s.id ? "aktiv" : ""}"><span class="punkt ${x.online ? (x.rcon ? "an" : "warn") : "aus"}"></span>${esc(x.name)}</button>`).join("")}${darf("servermanager") ? `<button data-gsneu="1" style="margin-left:auto">+ Neuer Server</button>` : ""}</div>
+  <div class="sm-kopf">
+    <div class="panel sm-box"><h4>Installation · ${esc(g.name)}</h4>${smZ("Server", `<b>${esc(s.name)}</b>`)}${smZ("Ordner", esc(s.pfad))}${s.datenPfad ? smZ("Datenordner", esc(s.datenPfad)) : ""}${spiel === "minecraft" ? smZ("Loader", esc(((s.loader || "?") + " " + (s.mcVersion || "")).trim())) + smZ("Java", esc(s.java || "–")) : ""}${s.port ? smZ("Port", esc(s.port)) : ""}${smZ("Backup-Ordner", esc(s.backupOrdner))}
+      ${s.installStatus ? `<div class="klein" style="color:var(--amber);margin-top:6px">${esc(s.installStatus)}</div>` : ""}${s.neuEinrichten ? `<div class="klein" style="color:var(--amber);margin-top:6px">Wird nach der SteamCMD-Installation eingerichtet…</div>` : ""}
+      ${darf("servermanager") ? `<div class="sm-knoepfe" style="margin-top:8px">${spiel === "minecraft" && darf("steuern") ? `<button class="b" data-gsinst="1" ${an || s.installStatus ? "disabled" : ""}>Neu installieren / Loader wechseln</button>` : ""}${spiel !== "subnautica" && darf("steuern") ? `<button class="b" data-gsumzug="1" ${an || s.umzug || s.installStatus ? "disabled" : ""}>Server umziehen</button>` : ""}<button class="b rot" data-gsentf="1" ${an || s.umzug ? "disabled title='Server zuerst stoppen'" : ""}>Server entfernen</button></div>` : ""}${umzugText(s.umzug)}</div>
+    <div class="panel sm-box"><h4>Server Controls</h4>
+      ${phase ? `<div class="klein" style="color:var(--amber);margin-bottom:6px">${phase}</div>` : ""}
+      ${darf("steuern") ? `<div class="sm-knoepfe">
+        <button class="b" data-gs="start" ${an || s.phase ? "disabled" : ""}>Starten</button>
+        <button class="b" data-gs="restart" ${an && !s.phase ? "" : "disabled"}>Neustart</button>
+        <button class="b" data-gs="stop" ${an && !s.phase ? "" : "disabled"}>Stoppen</button>
+        <button class="b rot" data-gs="kill" ${an ? "" : "disabled"}>Kill</button>
+        <button class="b" data-gs="save" ${an && s.rcon ? "" : "disabled"}>Welt speichern</button>
+        <button class="b" data-gs="backup" ${s.backupLaeuft ? "disabled" : ""}>${s.backupLaeuft ? "Backup läuft…" : "Backup jetzt"}</button>
+        <button class="b" data-gs="nachricht" ${an && s.rcon ? "" : "disabled"}>Nachricht an alle</button>
+        ${spiel === "fs25" ? `<button class="b" data-gs="webstart" ${s.webUrl ? "disabled" : ""}>Weboberfläche starten</button><button class="b" data-gs="webstop" ${s.webUrl && !an ? "" : "disabled"} title="${an ? "Erst das Spiel stoppen" : ""}">Weboberfläche stoppen</button>${s.webUrl ? `<a class="b" href="/fs25web/" target="_blank" rel="noopener" style="text-decoration:none">Weboberfläche öffnen</a>` : ""}` : ""}
+        ${["palworld", "7d2d"].includes(spiel) ? `<button class="b" data-gs="update" ${an || s.updateLaeuft ? "disabled" : ""} title="${an ? "Server zuerst stoppen" : "SteamCMD-Update"}">${s.updateLaeuft ? "Update läuft…" : "Update"}</button>` : ""}</div>` : ""}
+      ${s.updateLaeuft ? `<div class="klein" style="color:var(--amber)">SteamCMD: ${esc(s.updateFortschritt || "läuft…")}</div>` : ""}
+      ${smZ("Absturzerkennung", s.soll === "an" ? "an (startet neu)" : "aus (Server soll aus sein)")}
+      ${smZ("Autostart nach Root-Neustart", s.autostart ? "an" : "aus")}
+      ${smZ("Täglicher Neustart", s.neustartAn ? esc(s.neustartZeit) + " Uhr" : "aus")}
+      ${s.meldung ? `<div class="fehler">${esc(s.meldung)}</div>` : ""}</div>
+    <div class="panel sm-box"><h4>Server Status</h4>${smZ("Status", zustand)}${s.version ? smZ("Version", esc(s.version)) : ""}${s.karte ? smZ("Karte", esc(s.karte)) : ""}${spiel === "fs25" ? smZ("Weboberfläche", s.webUrl ? `<span style="color:var(--green)">läuft</span>` : "aus") : ""}${smZ("Spieler", an ? `${s.spieler.length}${s.max ? " / " + s.max : ""}` : "–")}
+      ${smZ("RAM", s.ramGB != null && an ? s.ramGB + " GB" : "–")}${smZ("Laufzeit", an && s.seit ? dauer(s.seit) : "–")}${smZ("PID", s.pid || "–")}${smZ("Letztes Backup", zeit(s.letztesBackup))}</div>
+  </div>
+  <div class="panel"><div class="sm-sub">${GS_REITER[spiel].map(([k, t]) => `<button data-gsreiter="${k}" data-gsspiel="${spiel}" class="${k === gsReiter[spiel] ? "aktiv" : ""}">${t}</button>`).join("")}</div><div id="gsInhalt-${spiel}"></div></div>`;
+  ladeGsReiter(spiel);
+}
+async function ladeGsReiter(spiel) {
+  const el = $("#gsInhalt-" + spiel), s = gsServer(spiel); if (!el || !s) return; const r = gsReiter[spiel];
+  try {
+    if (GS_NEU[r]) { await GS_NEU[r](spiel, el, s); return; }
+    if (r === "konsole") {
+      el.innerHTML = darf("servermanager") ? `<pre class="sm-log" id="gsLog-${spiel}" style="max-height:480px">wird geladen…</pre>
+        ${darf("steuern") && spiel !== "fs25" ? `<div class="werkzeug" style="margin-top:8px"><input id="gsBefehl-${spiel}" placeholder="${!s.online ? "Server ist aus" : spiel === "subnautica" ? "Nitrox-Befehl, z. B. list, say Hallo, save, help" : spiel === "7d2d" ? "Telnet-Befehl, z. B. lp, say \"Hallo\", gettime, help" : spiel === "palworld" ? "RCON-Befehl, z. B. ShowPlayers, Save, Info" : "Befehl ohne /, z. B. say Hallo, time set day, list"}" style="flex:1" ${s.online ? "" : "disabled"}><button class="b primaer" data-gsbefehl="${spiel}" ${s.online ? "" : "disabled"}>Senden</button></div><div class="klein" id="gsAntwort-${spiel}"></div>` : ""}` : `<div class="klein">Die Konsole braucht das Recht „Verwalten“.</div>`;
+      if (darf("servermanager")) ladeGsKonsole(spiel, true);
+    } else if (r === "spieler") {
+      if (!darf("spieler")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Spieler“.</div>`; return; }
+      const p = await api(`api/spiel/spieler?id=${encodeURIComponent(s.id)}`), st = darf("steuern") && s.online;
+      if (spiel === "fs25" || spiel === "subnautica") { el.innerHTML = smGrp(`Online (${p.online.length})`, p.online.length ? p.online.map(n => `<div class="sm-zeile"><span>${esc(n)}</span></div>`).join("") : `<div class="klein">${s.online ? "Niemand online." : "Server läuft nicht."}</div>`) + `<div class="klein" style="margin-top:8px">${spiel === "subnautica" ? "Kick und Ban gehen über die Konsole, z. B. kick Name. Die Liste wird jede Minute aktualisiert." : "Kick, Ban und Admin-Rechte gehen im Spiel selbst über das Admin-Passwort."}</div>`; return; }
+      if (spiel === "palworld" || spiel === "7d2d") {
+        const kn = (a, u, t, rot) => st ? `<button class="b${rot ? " rot" : ""}" data-gspal="${a}" data-uid="${esc(u)}" style="padding:2px 8px;font-size:12px">${t}</button>` : "";
+        el.innerHTML = `<div class="sm-raster">${smGrp(`Online (${p.online.length})`, p.online.length ? `<table><thead><tr><th>Name</th><th>Level</th><th>Ping</th><th></th></tr></thead>${p.online.map(x => `<tr><td>${esc(x.name)}<div class="klein">${esc(x.userId)}</div></td><td>${esc(x.level ?? "")}</td><td>${esc(x.ping ?? "")} ms</td><td style="text-align:right;white-space:nowrap">${kn("kick", x.userId, "Kick")} ${kn("ban", x.userId, "Ban", 1)}</td></tr>`).join("")}</table>` : `<div class="klein">${s.online ? "Niemand online." : "Server ist aus."}</div>`)}
+          ${smGrp("Gebannt", p.bans.length ? p.bans.map(u => `<div class="sm-zeile"><span>${esc(u)}</span><span>${kn("unban", u, "Entbannen")}</span></div>`).join("") : `<div class="klein">niemand</div>`)}</div>`;
+        return;
+      }
+      const knopf = (a, n, t, rot) => st ? `<button class="b${rot ? " rot" : ""}" data-gsspieler="${a}" data-name="${esc(n)}" style="padding:2px 8px;font-size:12px">${t}</button>` : "";
+      el.innerHTML = `${s.online ? "" : `<div class="sm-hinweis">Der Server ist aus. Änderungen an Whitelist, OPs und Bans gehen nur bei laufendem Server.</div>`}<div class="sm-raster">
+        ${smGrp(`Online (${p.online.length})`, p.online.length ? `<table>${p.online.map(n => `<tr><td>${esc(n)}</td><td style="text-align:right;white-space:nowrap">${knopf("kick", n, "Kick")} ${knopf("ban", n, "Ban", 1)} ${p.ops.includes(n) ? knopf("deop", n, "OP weg") : knopf("op", n, "OP")}</td></tr>`).join("")}</table>` : `<div class="klein">Niemand online.</div>`)}
+        ${smGrp(`Whitelist ${p.whitelistAn ? "(aktiv)" : "(aus)"}`, `${p.whitelist.map(n => `<div class="sm-zeile"><span>${esc(n)}</span><span>${knopf("whitelist-remove", n, "entfernen")}</span></div>`).join("") || `<div class="klein">leer</div>`}
+          ${st ? `<div class="werkzeug" style="margin-top:6px"><input id="gsWl-${spiel}" placeholder="Spielername" style="flex:1"><button class="b" data-gswl="${spiel}">Hinzufügen</button></div>` : ""}`)}
+        ${smGrp("Operatoren (OP)", p.ops.map(n => `<div class="sm-zeile"><span>${esc(n)}</span><span>${knopf("deop", n, "OP weg")}</span></div>`).join("") || `<div class="klein">keine</div>`)}
+        ${smGrp("Gebannt", p.bans.map(n => `<div class="sm-zeile"><span>${esc(n)}</span><span>${knopf("pardon", n, "Entbannen")}</span></div>`).join("") || `<div class="klein">niemand</div>`)}</div>`;
+    } else if (r === "einstellungen") {
+      if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+      const p = await api(`api/spiel/properties?id=${encodeURIComponent(s.id)}`);
+      if (spiel === "fs25") {
+        el.innerHTML = `<div class="sm-raster">${smGrp("Weboberfläche von Giants", `${p.webUrl ? `<div class="sm-zeile"><span>Adresse</span><a href="/fs25web/" target="_blank" rel="noopener" style="color:var(--accent)">über den Servermanager öffnen</a></div><div class="sm-zeile"><span>Direkt</span><span>${esc(p.webUrl)}</span></div>` : `<div class="klein">Läuft gerade nicht. Über „Weboberfläche starten“ einschalten.</div>`}
+            ${p.zugang ? `<div class="sm-zeile"><span>Benutzer</span><span>${esc(p.zugang.benutzer)}</span></div><div class="sm-zeile"><span>Passwort</span><span><code id="fsPw" style="filter:blur(4px);cursor:pointer" title="Klicken zum Anzeigen">${esc(p.zugang.passwort)}</code></span></div>` : ""}
+            <div class="klein" style="margin-top:6px">Spielstände, Karte, Mods und alle Spieleinstellungen änderst du in der Giants-Weboberfläche. Über den Servermanager wirst du automatisch als Admin angemeldet, auch von außerhalb, wenn der Servermanager dort erreichbar ist.</div>`)}
+          ${smGrp("Aktuelle Konfiguration", Object.entries(p.werte).map(([k, v]) => smZ(esc(k), esc(v))).join(""))}</div>
+          <div style="height:12px"></div>${smGrp(`Aktive Mods (${p.mods.length})`, `<div style="max-height:300px;overflow:auto">${p.mods.map(m => `<div class="sm-zeile"><span>${esc(m)}</span></div>`).join("")}</div>`)}`;
+        return;
+      }
+      if (spiel === "palworld" || spiel === "7d2d" || spiel === "subnautica") {
+        const zeile = ([k, v]) => `<tr><td style="width:40%">${esc(k)}</td><td>${/^(true|false)$/i.test(v) ? `<input type="checkbox" data-gsprop="${esc(k)}" data-bool="${v === "True" || v === "False" ? "T" : "t"}" ${/^true$/i.test(v) ? "checked" : ""}>` : `<input data-gsprop="${esc(k)}" value="${esc(v)}" style="width:100%;padding:3px 6px">`}</td></tr>`;
+        el.innerHTML = `<div class="sm-hinweis" style="border-left-color:${s.online ? "var(--amber)" : "var(--green)"}">${s.online ? "Der Server läuft. Speichern geht erst nach dem Stoppen, weil Palworld die Datei beim Beenden überschreibt." : (spiel === "subnautica" ? "Änderungen an der server.cfg gelten beim nächsten Start. Server- und Admin-Passwort werden hier nicht angezeigt." : "Änderungen gelten beim nächsten Start. Texte in Anführungszeichen lassen, z. B. \"Nightwish Palworld\". Das Admin-Passwort wird hier nicht angezeigt.")}</div>
+          ${spiel === "subnautica" ? "" : `<div class="sm-zeile" style="align-items:center"><span>Startparameter</span><input id="gsStartArgs" value="${esc(p.startArgs || "")}" style="width:60%"></div>`}
+          <input id="gsPropSuche" placeholder="Einstellung suchen…" style="width:100%;margin:8px 0 6px">
+          <div style="max-height:460px;overflow:auto"><table id="gsProps">${Object.entries(p.werte).map(zeile).join("")}</table></div>
+          <div style="text-align:right;margin-top:10px"><button class="b primaer" data-gsprops="${spiel}" ${s.online ? "disabled" : ""}>Speichern</button></div>`;
+        gsReiter[spiel + "_alt"] = p; return;
+      }
+      const zeile = ([k, v]) => k === "rcon.password" ? "" : `<tr><td style="width:40%">${esc(k)}</td><td>${v === "true" || v === "false" ? `<input type="checkbox" data-gsprop="${esc(k)}" ${v === "true" ? "checked" : ""}>` : `<input data-gsprop="${esc(k)}" value="${esc(v)}" style="width:100%;padding:3px 6px">`}</td></tr>`;
+      el.innerHTML = `<div class="sm-hinweis" style="border-left-color:var(--green)">Änderungen gelten beim nächsten Start. RCON wird vom Servermanager gebraucht und sollte an bleiben.</div>
+        <div class="sm-raster">${smGrp("Arbeitsspeicher (Java)", `<div class="sm-zeile" style="align-items:center"><span>Start (Xms)</span><input id="gsXms" value="${esc(p.xms)}" style="width:90px"></div><div class="sm-zeile" style="align-items:center"><span>Maximal (Xmx)</span><input id="gsXmx" value="${esc(p.xmx)}" style="width:90px"></div><div class="klein">z. B. 4G oder 20G</div>`)}</div>
+        <div style="height:10px"></div><input id="gsPropSuche" placeholder="Einstellung suchen…" style="width:100%;margin-bottom:6px">
+        <div style="max-height:460px;overflow:auto"><table id="gsProps">${Object.entries(p.werte).sort().map(zeile).join("")}</table></div>
+        <div style="text-align:right;margin-top:10px"><button class="b primaer" data-gsprops="${spiel}">Speichern</button></div>`;
+      gsReiter[spiel + "_alt"] = p;
+    } else if (r === "mods") {
+      if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+      const m = await api(`api/spiel/mods?id=${encodeURIComponent(s.id)}`);
+      el.innerHTML = `<div class="sm-hinweis">${m.filter(x => x.aktiv).length} von ${m.length} Mods aktiv. An- und Ausschalten geht nur bei gestopptem Server (die Datei wird in .disabled umbenannt).</div>
+        <div style="max-height:520px;overflow:auto"><table><thead><tr><th>Aktiv</th><th>Mod</th><th>Größe</th><th>Stand</th></tr></thead><tbody>${m.map(x => `<tr${x.aktiv ? "" : ' style="opacity:.5"'}><td><input type="checkbox" data-gsmod="${esc(x.datei)}" ${x.aktiv ? "checked" : ""} ${s.online ? "disabled" : ""}></td><td>${esc(x.name)}</td><td>${x.mb} MB</td><td>${zeit(x.stand)}</td></tr>`).join("")}</tbody></table></div>`;
+    } else if (r === "backups") {
+      if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+      const b = await api(`api/spiel/backups?id=${encodeURIComponent(s.id)}`);
+      el.innerHTML = `<div class="sm-raster">${smGrp("Automatische Backups", `<label class="sm-chk"><input type="checkbox" id="gsBkAn" ${s.backupAn ? "checked" : ""}> alle <input id="gsBkStd" value="${esc(s.backupStunden)}" style="width:50px;padding:2px 5px"> Stunden (während der Server läuft)</label>
+          <label class="sm-chk"><input type="checkbox" id="gsBkVor" ${s.backupVorNeustart ? "checked" : ""}> zusätzlich beim täglichen Neustart</label>
+          <div class="sm-zeile" style="align-items:center"><span>Behalten</span><input id="gsBkBeh" value="${esc(s.backupBehalten)}" style="width:60px"></div>
+          <div class="sm-zeile" style="align-items:center"><span>Ordner</span><input id="gsBkOrd" value="${esc(s.backupOrdner)}" style="width:60%"></div>
+          <div class="klein">${spiel === "minecraft" ? "Gesichert werden Welt, server.properties, OPs, Whitelist, Bans und config. Die Welt ist groß, ein Backup dauert einige Minuten." : "Gesichert werden Spielstand und Konfiguration."}</div>
+          <div style="text-align:right;margin-top:6px"><button class="b" data-gseinst="backup">Übernehmen</button></div>`)}</div>
+        <div style="height:12px"></div>${smGrp("Vorhandene Backups", b.liste.length ? `<table><thead><tr><th></th><th>Datei</th><th>Erstellt</th><th>Größe</th></tr></thead><tbody>${b.liste.map((x, i) => `<tr><td><input type="radio" name="gsBkWahl" value="${esc(x.name)}" ${i ? "" : "checked"}></td><td>${esc(x.name)}</td><td>${new Date(x.zeit).toLocaleString("de-DE")}</td><td>${x.gb} GB</td></tr>`).join("")}</tbody></table>
+          <div class="sm-knoepfe" style="margin-top:8px"><button class="b" data-gsbk="wiederherstellen" style="border-color:var(--amber)">Ausgewähltes wiederherstellen</button><button class="b rot" data-gsbk="loeschen">Ausgewähltes löschen</button></div>` : `<div class="klein">Noch keine Backups in ${esc(b.ordner)}.</div>`)}`;
+    } else if (r === "zeitplan") {
+      const z = []; for (let m = 0; m < 1440; m += 15) z.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
+      const sperre = darf("servermanager") ? "" : "disabled";
+      el.innerHTML = `<div class="sm-raster">${smGrp("Täglicher Neustart", `<label class="sm-chk"><input type="checkbox" id="gsNsAn" ${s.neustartAn ? "checked" : ""} ${sperre}> täglich neu starten um</label>
+          <select id="gsNsZeit" ${sperre}>${z.map(t => `<option ${t === s.neustartZeit ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <div class="klein" style="margin-top:6px">Spieler werden 15, 10, 5 und 1 Minute vorher im Chat gewarnt.</div>`)}
+        ${smGrp("Autostart & Erkennung", `<label class="sm-chk"><input type="checkbox" id="gsAuto" ${s.autostart ? "checked" : ""} ${sperre}> Autostart nach Neustart des Root-Servers</label>
+          <div class="sm-zeile" style="align-items:center"><span>Hänger-Erkennung nach</span><span><input id="gsHaenger" value="${esc(s.haenger || 5)}" style="width:50px" ${sperre}> min</span></div>
+          <div class="sm-zeile" style="align-items:center"><span>CPU-Kerne</span><input id="gsKerne" value="${esc(s.kerne || "")}" placeholder="alle (z. B. 0-7)" style="width:150px" ${sperre}></div>`)}</div>
+        ${darf("servermanager") ? `<div style="text-align:right;margin-top:10px"><button class="b primaer" data-gseinst="zeitplan">Speichern</button></div>` : ""}`;
+    }
+  } catch (e) { el.innerHTML = `<div class="fehler">${esc(e.message)}</div>`; }
+}
+async function ladeGsKonsole(spiel, nachUnten) {
+  const pre = $("#gsLog-" + spiel), s = gsServer(spiel); if (!pre || !s) return;
+  try { const r = await api(`api/spiel/konsole?id=${encodeURIComponent(s.id)}`); const unten = nachUnten || pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+    pre.textContent = r.zeilen.join("\n"); if (unten) pre.scrollTop = pre.scrollHeight; } catch (e) { pre.textContent = e.message; }
+}
+async function gsSenden(spiel) {
+  const inp = $("#gsBefehl-" + spiel), s = gsServer(spiel); if (!inp || !inp.value.trim()) return;
+  try { const r = await post("api/spiel/befehl", { id: s.id, befehl: inp.value }); $("#gsAntwort-" + spiel).textContent = r.antwort ? "Antwort: " + r.antwort : "gesendet"; inp.value = ""; setTimeout(() => ladeGsKonsole(spiel, true), 800); }
+  catch (e) { meldung(e.message, true); }
+}
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id && e.target.id.startsWith("gsBefehl-")) gsSenden(e.target.id.slice(9)); });
+document.addEventListener("input", e => { if (e.target.id === "gsPropSuche") { const f = e.target.value.toLowerCase(); document.querySelectorAll("#gsProps tr").forEach(tr => tr.style.display = tr.textContent.toLowerCase().includes(f) ? "" : "none"); } });
+document.addEventListener("click", async e => {
+  const t = e.target, sp = (t.closest("[data-gsspiel]") || {}).dataset?.gsspiel || Object.keys(gsDaten).find(k => !$("#spiel-" + k)?.classList.contains("versteckt"));
+  if (!sp) return; const s = gsServer(sp);
+  const sv = t.closest("[data-gsserver]"); if (sv) { gsAktiv[sp] = sv.dataset.gsserver; zeigeSpiel(sp); return; }
+  const rr = t.closest("[data-gsreiter]"); if (rr) { gsReiter[sp] = rr.dataset.gsreiter; zeigeSpiel(sp); return; }
+  if (!s) return;
+  const a = t.closest("[data-gs]"); if (a) {
+    const ak = a.dataset.gs, d = { id: s.id, aktion: ak };
+    if (ak === "stop" || ak === "restart") { const m = await eingabe(`${s.name} ${ak === "stop" ? "stoppen" : "neu starten"}. Wie viele Minuten Vorwarnung? (0 bis 30)${s.spieler.length ? `\n\nAchtung: ${s.spieler.length} Spieler online!` : ""}`, s.spieler.length ? "5" : "0"); if (m === null) return; d.minuten = Number(m) || 0; }
+    else if (ak === "kill" && !(await frage(`${s.name} hart beenden (ohne Speichern)?`))) return;
+    else if (ak === "nachricht") { const txt = await eingabe(`Nachricht an alle Spieler auf ${s.name}:`); if (!txt) return; d.text = txt; }
+    else if (ak === "update" && !(await frage(`${s.name} über SteamCMD aktualisieren?`))) return;
+    else if (ak === "webstop" && !(await frage("FS25-Weboberfläche (dedicatedServer.exe) beenden?"))) return;
+    try { meldung((await post("api/spiel/steuerung", d)).meldung); } catch (err) { meldung(err.message, true); }
+    setTimeout(() => ladeSpiel(sp), 1500); return; }
+  if (t.dataset.gsbefehl) { gsSenden(t.dataset.gsbefehl); return; }
+  if (t.id === "fsPw") { t.style.filter = t.style.filter ? "" : "blur(4px)"; return; }
+  const pa = t.closest("[data-gspal]"); if (pa) { if (pa.dataset.gspal === "ban" && !(await frage("Spieler bannen?"))) return;
+    try { meldung((await post("api/spiel/spieler", { id: s.id, aktion: pa.dataset.gspal, userId: pa.dataset.uid })).meldung); } catch (err) { meldung(err.message, true); } setTimeout(() => ladeGsReiter(sp), 800); return; }
+  const pl = t.closest("[data-gsspieler]"); if (pl) { if (["ban"].includes(pl.dataset.gsspieler) && !(await frage(`${pl.dataset.name} bannen?`))) return;
+    try { meldung((await post("api/spiel/spieler", { id: s.id, aktion: pl.dataset.gsspieler, name: pl.dataset.name })).meldung || "erledigt"); } catch (err) { meldung(err.message, true); } setTimeout(() => ladeGsReiter(sp), 800); return; }
+  if (t.dataset.gswl) { const n = $("#gsWl-" + sp).value.trim(); if (!n) return; try { meldung((await post("api/spiel/spieler", { id: s.id, aktion: "whitelist-add", name: n })).meldung || "hinzugefügt"); } catch (err) { meldung(err.message, true); } setTimeout(() => ladeGsReiter(sp), 800); return; }
+  if (t.dataset.gsprops && (sp === "palworld" || sp === "7d2d" || sp === "subnautica")) { const alt = gsReiter[sp + "_alt"], werte = {};
+    document.querySelectorAll("[data-gsprop]").forEach(el => { const k = el.dataset.gsprop, v = el.dataset.bool ? (el.dataset.bool === "T" ? (el.checked ? "True" : "False") : (el.checked ? "true" : "false")) : el.value; if (String(alt.werte[k]) !== v) werte[k] = v; });
+    const d = { id: s.id, werte }; if ($("#gsStartArgs") && $("#gsStartArgs").value !== (alt.startArgs || "")) d.startArgs = $("#gsStartArgs").value;
+    if (!Object.keys(werte).length && d.startArgs === undefined) { meldung("Keine Änderungen"); return; }
+    try { meldung((await post("api/spiel/properties", d)).meldung); } catch (err) { meldung(err.message, true); } ladeGsReiter(sp); return; }
+  if (t.dataset.gsprops) { const alt = gsReiter[sp + "_alt"], werte = {};
+    document.querySelectorAll("[data-gsprop]").forEach(el => { const k = el.dataset.gsprop, v = el.type === "checkbox" ? String(el.checked) : el.value; if (String(alt.werte[k]) !== v) werte[k] = v; });
+    const d = { id: s.id, werte }; if ($("#gsXms").value !== alt.xms) d.xms = $("#gsXms").value.trim(); if ($("#gsXmx").value !== alt.xmx) d.xmx = $("#gsXmx").value.trim();
+    if (!Object.keys(werte).length && !d.xms && !d.xmx) { meldung("Keine Änderungen"); return; }
+    try { meldung((await post("api/spiel/properties", d)).meldung); } catch (err) { meldung(err.message, true); } ladeGsReiter(sp); return; }
+  const ei = t.closest("[data-gseinst]"); if (ei) { const d = { id: s.id };
+    if (ei.dataset.gseinst === "backup") Object.assign(d, { backupAn: $("#gsBkAn").checked, backupStunden: Number($("#gsBkStd").value), backupBehalten: Number($("#gsBkBeh").value), backupVorNeustart: $("#gsBkVor").checked, backupOrdner: $("#gsBkOrd").value });
+    else Object.assign(d, { neustartAn: $("#gsNsAn").checked, neustartZeit: $("#gsNsZeit").value, neustartZeit2: $("#gsNsZeit2").value, neustartTage: [...document.querySelectorAll("[data-gstag]")].filter(c => c.checked).length === 7 ? [] : [...document.querySelectorAll("[data-gstag]:checked")].map(c => Number(c.dataset.gstag)),
+      warnMinuten: Number($("#gsNsWarn").value), backupVorNeustart: $("#gsNsBk").checked, updateVorNeustart: $("#gsNsUpd") ? $("#gsNsUpd").checked : false, autostart: $("#gsAuto").checked, haenger: Number($("#gsHaenger").value), kerne: $("#gsKerne").value.trim(), name: $("#gsName").value.trim() });
+    try { meldung((await post("api/spiel/einstellungen", d)).meldung); } catch (err) { meldung(err.message, true); } ladeSpiel(sp); return; }
+  const bk = t.closest("[data-gsbk]"); if (bk) { const w = document.querySelector('input[name="gsBkWahl"]:checked'); if (!w) return;
+    if (!(await frage(bk.dataset.gsbk === "loeschen" ? `Backup ${w.value} löschen? Das lässt sich nicht rückgängig machen.` : `Backup ${w.value} zurückspielen?\n\nDer Server muss gestoppt sein. Die aktuelle Welt wird vorher in einen Ordner „_vor_Wiederherstellung“ verschoben.`))) return;
+    try { meldung((await post("api/spiel/backups", { id: s.id, aktion: bk.dataset.gsbk, datei: w.value })).meldung); } catch (err) { meldung(err.message, true); } ladeGsReiter(sp); return; }
+});
+document.addEventListener("change", async e => { const m = e.target.dataset && e.target.dataset.gsmod; if (!m) return; const sp = Object.keys(gsDaten).find(k => !$("#spiel-" + k)?.classList.contains("versteckt")); const s = gsServer(sp);
+  try { meldung((await post("api/spiel/mods", { id: s.id, datei: m })).meldung); } catch (err) { meldung(err.message, true); } ladeGsReiter(sp); });
+setInterval(() => { for (const sp of Object.keys(gsDaten)) { const sec = $("#spiel-" + sp); if (!sec || sec.classList.contains("versteckt")) continue;
+  if (gsReiter[sp] === "konsole") ladeGsKonsole(sp); }
+}, 3000);
+setInterval(async () => { for (const sp of Object.keys(gsDaten)) { const sec = $("#spiel-" + sp); if (!sec || sec.classList.contains("versteckt")) continue;
+  if (!["konsole", "spieler"].includes(gsReiter[sp])) continue;
+  const fokus = document.activeElement; if (fokus && fokus.closest && fokus.closest("#spiel-" + sp) && fokus.tagName === "INPUT") continue;
+  try { gsDaten[sp] = await api(`api/spiel/liste?spiel=${sp}`); } catch (e) { continue; } zeigeSpiel(sp); } }, 10000);
+// ---------- Spiel-Manager: neue Reiter (Mods, Mod-Suche, Dateien, Logs, Zeitplan), Server anlegen/entfernen, Minecraft-Installation ----------
+const GS_NEU = {};
+let gsDatei = {}, gsLog = {}, gsMods = {};
+const encU = encodeURIComponent;
+const GS_STANDARD = { minecraft: { ordner: "Minecraft\\", port: 25566 }, palworld: { ordner: "Palworld\\", port: 8221 }, "7d2d": { ordner: "7DaysToDie_", port: 26910 }, subnautica: { ordner: "", port: 11000 }, fs25: { ordner: "C:\\Program Files (x86)\\Farming Simulator 2025", port: 10823 } };
+const gsOrdnerVorschlag = sp => sp === "fs25" ? GS_STANDARD.fs25.ordner : sp === "subnautica" ? "" : ((ich.pfade && ich.pfade.server) || "C:\\Spieleserver") + "\\" + GS_STANDARD[sp].ordner;
+const MC_LOADER = [["neoforge", "NeoForge"], ["forge", "Forge"], ["fabric", "Fabric"], ["paper", "Paper (Spigot/Bukkit-Plugins)"], ["vanilla", "Vanilla"], ["datei", "Eigene Datei hochladen"]];
+function mcJavaBedarf(mc) { const t = String(mc || "").split(".").map(x => parseInt(x) || 0); if (t[0] >= 26) return 25; const mi = t[1], pa = t[2] || 0;
+  return mi > 20 || (mi === 20 && pa >= 5) ? 21 : mi >= 18 ? 17 : mi === 17 ? 16 : 8; }
+function groesse(b) { if (b == null) return ""; return b > 1073741824 ? (b / 1073741824).toFixed(2) + " GB" : b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : b > 1024 ? Math.round(b / 1024) + " KB" : b + " B"; }
+
+// Upload in 8-MB-Stücken (Proxy-Grenze)
+async function gsHochladen(sId, datei, extra, fortschritt) {
+  const ST = 8 * 1024 * 1024; let teil = 0, ab = 0;
+  do { const ende = ab + ST >= datei.size; const qs = new URLSearchParams({ id: sId, name: datei.name, teil: String(teil), ...extra }); if (ende) qs.set("ende", "1");
+    const r = await fetch("api/spiel/hochladen?" + qs, { method: "POST", headers: { "X-ARK-Monitor": "1", "Content-Type": "application/octet-stream" }, body: datei.slice(ab, ab + ST) });
+    if (r.status === 401) { location.href = "/login"; throw new Error("Abgemeldet"); }
+    if (!r.ok) throw new Error(await r.text());
+    teil++; ab += ST; if (fortschritt) fortschritt(Math.min(100, Math.round(ab / Math.max(1, datei.size) * 100)));
+    if (ende) return r.json(); } while (true);
+}
+function gsDateiWahl(mehrere, endung) { return new Promise(ok => { const i = document.createElement("input"); i.type = "file"; i.multiple = !!mehrere; if (endung) i.accept = endung; i.onchange = () => ok([...i.files]); i.click(); }); }
+
+// ---------- Dateien ----------
+GS_NEU.dateien = async (spiel, el, s) => {
+  if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+  const st = gsDatei[spiel] = gsDatei[spiel] && gsDatei[spiel].id === s.id ? gsDatei[spiel] : { id: s.id, wurzel: "server", pfad: "" };
+  if (st.editor) return gsEditor(spiel, el, s, st);
+  const d = await api(`api/spiel/dateien?id=${encU(s.id)}&wurzel=${encU(st.wurzel)}&pfad=${encU(st.pfad)}`); st.pfad = d.pfad;
+  const teile = d.pfad ? d.pfad.split("/") : [];
+  const krumen = [`<a href="#" data-gsfpfad="">${esc(st.wurzel === "server" ? "Serverordner" : "Datenordner")}</a>`].concat(teile.map((t, i) => `<a href="#" data-gsfpfad="${esc(teile.slice(0, i + 1).join("/"))}">${esc(t)}</a>`)).join(" / ");
+  const rel = n => (d.pfad ? d.pfad + "/" : "") + n;
+  el.innerHTML = `<div class="werkzeug" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">
+      ${d.wurzeln.length > 1 ? `<select id="gsfWurzel">${d.wurzeln.map(w => `<option value="${w.id}" ${w.id === st.wurzel ? "selected" : ""}>${w.id === "server" ? "Serverordner" : "Datenordner"}: ${esc(w.pfad)}</option>`).join("")}</select>` : ""}
+      <button class="b" data-gsfakt="hoch">Dateien hochladen</button><button class="b" data-gsfakt="ordner">Neuer Ordner</button><button class="b" data-gsfakt="datei">Neue Datei</button>
+      <button class="b rot" data-gsfakt="loeschen">Ausgewählte löschen</button><span class="klein" id="gsfFort"></span></div>
+    <div class="klein" style="margin-bottom:6px">${krumen}</div><div class="klein" style="margin-bottom:6px;opacity:.7">${esc(d.voll)}</div>
+    <div style="max-height:560px;overflow:auto"><table><thead><tr><th style="width:24px"><input type="checkbox" id="gsfAlle"></th><th>Name</th><th>Größe</th><th>Geändert</th><th></th></tr></thead><tbody>
+    ${d.pfad ? `<tr><td></td><td colspan="4"><a href="#" data-gsfpfad="${esc(teile.slice(0, -1).join("/"))}">⬑ eine Ebene hoch</a></td></tr>` : ""}
+    ${d.eintraege.map(e => `<tr><td><input type="checkbox" data-gsfwahl="${esc(rel(e.name))}"></td>
+      <td>${e.ordner ? `<a href="#" data-gsfpfad="${esc(rel(e.name))}">📁 ${esc(e.name)}</a>` : e.text ? `<a href="#" data-gsfedit="${esc(rel(e.name))}">📝 ${esc(e.name)}</a>` : `📄 ${esc(e.name)}`}</td>
+      <td class="klein">${e.ordner ? "" : groesse(e.groesse)}</td><td class="klein">${new Date(e.stand).toLocaleString("de-DE")}</td>
+      <td style="text-align:right;white-space:nowrap">${e.zip ? `<button class="b" style="padding:2px 8px;font-size:12px" data-gsfunzip="${esc(rel(e.name))}">Entpacken</button> ` : ""}
+        <button class="b" style="padding:2px 8px;font-size:12px" data-gsfumb="${esc(rel(e.name))}" title="Umbenennen">✎</button>
+        ${e.ordner ? "" : `<a class="b" style="padding:2px 8px;font-size:12px;text-decoration:none" href="api/spiel/herunterladen?id=${encU(s.id)}&wurzel=${encU(st.wurzel)}&pfad=${encU(rel(e.name))}" title="Herunterladen">⬇</a>`}</td></tr>`).join("")}
+    </tbody></table>${d.eintraege.length ? "" : `<div class="klein" style="padding:8px">Ordner ist leer.</div>`}</div>
+    <div class="klein" style="margin-top:6px">Gelöschte Dateien landen im Papierkorb des Root-Servers. Beim Speichern im Editor wird die vorherige Fassung im Dateiverlauf aufgehoben.</div>`;
+};
+async function gsEditor(spiel, el, s, st) {
+  let d; try { d = await api(`api/spiel/dateien?id=${encU(s.id)}&wurzel=${encU(st.wurzel)}&pfad=${encU(st.editor)}&lesen=1`); } catch (e) { meldung(e.message, true); st.editor = null; return GS_NEU.dateien(spiel, el, s); }
+  el.innerHTML = `<div class="werkzeug" style="margin-bottom:8px;gap:8px"><b style="flex:1;word-break:break-all">📝 ${esc(st.editor)}</b><span class="klein">${groesse(d.groesse)}</span>
+      <button class="b" data-gsfzu="1">Schließen</button><button class="b primaer" data-gsfspeichern="1">Speichern (Strg+S)</button></div>
+    ${s.online ? `<div class="sm-hinweis">Der Server läuft. Viele Spiele lesen ihre Konfiguration nur beim Start, manche überschreiben sie beim Beenden.</div>` : ""}
+    <textarea id="gsfText" spellcheck="false" style="width:100%;height:62vh;font-family:Consolas,monospace;font-size:13px;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px;white-space:pre;tab-size:4"></textarea>`;
+  $("#gsfText").value = d.inhalt; st.original = d.inhalt;
+}
+async function gsEditorSpeichern(sp) { const s = gsServer(sp), st = gsDatei[sp]; if (!st || !st.editor) return;
+  try { meldung((await post("api/spiel/dateien", { id: s.id, aktion: "speichern", wurzel: st.wurzel, pfad: st.editor, inhalt: $("#gsfText").value })).meldung); st.original = $("#gsfText").value; } catch (e) { meldung(e.message, true); } }
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s" && document.activeElement && document.activeElement.id === "gsfText") { e.preventDefault(); const sp = Object.keys(gsDaten).find(k => !$("#spiel-" + k)?.classList.contains("versteckt")); gsEditorSpeichern(sp); }
+  if (e.key === "Tab" && document.activeElement && document.activeElement.id === "gsfText") { e.preventDefault(); const t = e.target, a = t.selectionStart; t.setRangeText("    ", a, t.selectionEnd, "end"); } });
+
+// ---------- Logs ----------
+GS_NEU.logs = async (spiel, el, s) => {
+  if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+  const st = gsLog[spiel] = gsLog[spiel] || { art: "konsole" }; const info = await api(`api/spiel/logs?id=${encU(s.id)}`);
+  if (!info.arten[st.art]) st.art = "konsole";
+  el.innerHTML = `<div class="sm-grp" style="margin-bottom:10px"><h4>Startbefehl</h4><code class="sm-befehl">${esc(info.startBefehl || "")}</code></div>
+    <div class="werkzeug" style="margin-bottom:8px;gap:8px"><select id="gsLogArt">${Object.entries(info.arten).map(([k, t]) => `<option value="${k}" ${k === st.art ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+      <input id="gsLogFilter" placeholder="Filter…" style="flex:1"><label class="sm-chk"><input type="checkbox" id="gsLogAuto" ${st.auto ? "checked" : ""}> alle 5 s aktualisieren</label><button class="b" data-gslogneu="1">Aktualisieren</button></div>
+    <pre class="sm-log" id="gsLogText" style="max-height:560px">wird geladen…</pre>`;
+  gsLogLaden(spiel, true);
+};
+async function gsLogLaden(sp, nachUnten) { const s = gsServer(sp), st = gsLog[sp], pre = $("#gsLogText"); if (!pre || !s) return;
+  try { const r = await api(`api/spiel/logs?id=${encU(s.id)}&art=${encU(st.art)}`); st.zeilen = r.zeilen; gsLogZeigen(nachUnten); } catch (e) { pre.textContent = e.message; } }
+function gsLogZeigen(nachUnten) { const sp = Object.keys(gsDaten).find(k => !$("#spiel-" + k)?.classList.contains("versteckt")); const st = gsLog[sp], pre = $("#gsLogText"); if (!pre || !st) return;
+  const f = ($("#gsLogFilter")?.value || "").toLowerCase(); const unten = nachUnten || pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+  pre.textContent = (st.zeilen || []).filter(z => !f || z.toLowerCase().includes(f)).join("\n") || "(leer)"; if (unten) pre.scrollTop = pre.scrollHeight; }
+setInterval(() => { for (const sp of Object.keys(gsDaten)) { const sec = $("#spiel-" + sp); if (!sec || sec.classList.contains("versteckt")) continue; if (gsReiter[sp] === "logs" && gsLog[sp]?.auto) gsLogLaden(sp); } }, 5000);
+
+// ---------- Zeitplan (wie ARK: zwei Zeiten, Wochentage, Vorwarnung, Backup/Update vor dem Neustart) ----------
+GS_NEU.zeitplan = async (spiel, el, s) => {
+  const z = []; for (let m = 0; m < 1440; m += 15) z.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
+  const sp = darf("servermanager") ? "" : "disabled", tage = s.neustartTage || [];
+  const TAGE = [[1, "Mo"], [2, "Di"], [3, "Mi"], [4, "Do"], [5, "Fr"], [6, "Sa"], [0, "So"]];
+  el.innerHTML = `<div class="sm-raster">${smGrp("Neustartplan", `<label class="sm-chk"><input type="checkbox" id="gsNsAn" ${s.neustartAn ? "checked" : ""} ${sp}> geplanter Neustart</label>
+      <div class="sm-zeile" style="align-items:center"><span>Uhrzeit 1</span><select id="gsNsZeit" ${sp}>${z.map(t => `<option ${t === s.neustartZeit ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="sm-zeile" style="align-items:center"><span>Uhrzeit 2 (optional)</span><select id="gsNsZeit2" ${sp}><option value="">–</option>${z.map(t => `<option ${t === s.neustartZeit2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="sm-zeile" style="align-items:center"><span>Wochentage</span><span style="display:flex;gap:6px;flex-wrap:wrap">${TAGE.map(([n, t]) => `<label class="sm-chk"><input type="checkbox" data-gstag="${n}" ${!tage.length || tage.includes(n) ? "checked" : ""} ${sp}>${t}</label>`).join("")}</span></div>
+      <div class="sm-zeile" style="align-items:center"><span>Spieler vorher warnen</span><select id="gsNsWarn" ${sp}>${[0, 1, 2, 5, 10, 15, 30].map(m => `<option value="${m}" ${m === Number(s.warnMinuten) ? "selected" : ""}>${m ? m + " min" : "nicht warnen"}</option>`).join("")}</select></div>
+      <label class="sm-chk"><input type="checkbox" id="gsNsBk" ${s.backupVorNeustart ? "checked" : ""} ${sp}> Backup zwischen Stopp und Start</label>
+      ${s.steamUpdate ? `<label class="sm-chk"><input type="checkbox" id="gsNsUpd" ${s.updateVorNeustart ? "checked" : ""} ${sp}> SteamCMD-Update zwischen Stopp und Start</label>` : ""}
+      <div class="klein" style="margin-top:6px">Gewarnt wird im Chat 30, 15, 10, 5, 4, 3, 2 und 1 Minute vorher (soweit die Vorwarnzeit reicht).</div>`)}
+    ${smGrp("Autostart & Erkennung", `<label class="sm-chk"><input type="checkbox" id="gsAuto" ${s.autostart ? "checked" : ""} ${sp}> Autostart nach Neustart des Root-Servers</label>
+      <div class="sm-zeile" style="align-items:center"><span>Hänger-Erkennung nach</span><span><input id="gsHaenger" value="${esc(s.haenger || 5)}" style="width:50px" ${sp}> min</span></div>
+      <div class="sm-zeile" style="align-items:center"><span>CPU-Kerne</span><input id="gsKerne" value="${esc(s.kerne || "")}" placeholder="alle (z. B. 0-7)" style="width:150px" ${sp}></div>
+      <div class="sm-zeile" style="align-items:center"><span>Anzeigename</span><input id="gsName" value="${esc(s.name)}" style="width:60%" ${sp}></div>`)}</div>
+    ${darf("servermanager") ? `<div style="text-align:right;margin-top:10px"><button class="b primaer" data-gseinst="zeitplan">Speichern</button></div>` : ""}`;
+};
+
+// ---------- Mods ----------
+GS_NEU.mods = async (spiel, el, s) => {
+  if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+  const m = gsMods[spiel] = await api(`api/spiel/mods?id=${encU(s.id)}`); const aus = s.online ? "disabled" : "";
+  const kb = (attr, t, rot) => `<button class="b${rot ? " rot" : ""}" style="padding:2px 8px;font-size:12px" ${attr} ${aus}>${t}</button>`;
+  const cfg = l => (l || []).length ? `<div class="klein" style="margin-top:3px">${l.map(f => `<a href="#" data-gsfjump="${esc(f)}" style="color:var(--accent);margin-right:8px">⚙ ${esc(f.split("/").slice(-1)[0])}</a>`).join("")}</div>` : "";
+  const kopf = `<div class="werkzeug" style="gap:8px;margin-bottom:8px"><button class="b primaer" data-gsmodhoch="1" ${aus}>Mod hochladen</button><span class="klein" id="gsmFort"></span><span style="flex:1"></span>
+    ${spiel === "minecraft" ? `<span class="klein">${esc(m.loader || "?")} ${esc(m.mc || "")} · ${m.mods.filter(x => x.aktiv).length} von ${m.mods.length} aktiv</span>` : `<span class="klein">${m.mods.filter(x => x.aktiv).length} von ${m.mods.length} aktiv</span>`}</div>
+    ${s.online ? `<div class="sm-hinweis">Der Server läuft. Mods ändern geht nur bei gestopptem Server.</div>` : ""}`;
+  if (spiel === "minecraft") {
+    el.innerHTML = kopf + `<div class="sm-hinweis">${m.pluginOrdner ? "Paper/Spigot: Plugins (.jar) landen im Ordner plugins." : "Mods (.jar) landen im Ordner mods. Ausschalten benennt die Datei in .disabled um."} Neue Mods findest du unter „Mod-Suche“.</div>
+      <input id="gsmFilter" placeholder="Mod suchen…" style="width:100%;margin-bottom:6px"><div style="max-height:520px;overflow:auto"><table id="gsmTab"><thead><tr><th>Aktiv</th><th>Datei</th><th>Ordner</th><th>Größe</th><th>Stand</th><th></th></tr></thead><tbody>
+      ${m.mods.map(x => `<tr${x.aktiv ? "" : ' style="opacity:.5"'}><td><input type="checkbox" data-gsmt="${esc(x.datei)}" data-gsmordner="${esc(x.ordner)}" ${x.aktiv ? "checked" : ""} ${aus}></td><td>${esc(x.name)}</td><td class="klein">${esc(x.ordner)}</td><td class="klein">${x.mb} MB</td><td class="klein">${zeit(x.stand)}</td>
+        <td style="text-align:right">${kb(`data-gsmdel="${esc(x.datei)}" data-gsmordner="${esc(x.ordner)}"`, "Löschen", 1)}</td></tr>`).join("")}</tbody></table></div>`;
+  } else if (spiel === "palworld") {
+    const grp = (art, titel, text) => { const l = m.mods.filter(x => x.art === art); return smGrp(`${titel} (${l.filter(x => x.aktiv).length}/${l.length})`, `<div class="klein" style="margin-bottom:6px">${text}</div>` + (l.length ? `<table>${l.map(x => `<tr${x.aktiv ? "" : ' style="opacity:.5"'}><td style="width:24px"><input type="checkbox" data-gsmt="${esc(x.datei)}" data-gsmart="${art}" data-gsmaktiv="${x.aktiv ? 1 : 0}" ${x.aktiv ? "checked" : ""} ${aus}></td><td>${esc(x.name)}${cfg(x.dateien)}</td><td class="klein">${x.mb != null ? x.mb + " MB" : ""}</td><td style="text-align:right">${kb(`data-gsmdel="${esc(x.datei)}" data-gsmart="${art}"`, "Löschen", 1)}</td></tr>`).join("")}</table>` : `<div class="klein">keine</div>`)); };
+    el.innerHTML = kopf + `<div class="sm-grp" style="margin-bottom:12px"><h4>UE4SS (Mod-Loader)</h4>${m.ue4ss ? `<span style="color:var(--green)">installiert</span> <span class="klein">· Lua-Mods liegen in ${esc(m.luaOrdner)}</span>` : `<span style="color:var(--amber)">nicht installiert</span> <span class="klein">· wird für Lua- und LogicMods gebraucht</span> ${kb('data-gsue4ss="1"', "UE4SS installieren")}`}</div>
+      <div class="sm-hinweis">Hochladen geht mit .pak oder .zip. Der Manager erkennt PAK-Mods, Lua-Mods (Scripts\\main.lua) und ZIPs mit Pal-Ordnerstruktur und legt sie an die richtige Stelle. Ausgeschaltete PAK-Mods liegen in ~mods_aus. Mit ⚙ öffnest du die Einstellungsdatei eines Mods.</div>
+      <div class="sm-raster">${grp("pak", "PAK-Mods (~mods)", "Pal\\Content\\Paks\\~mods")}${grp("logic", "LogicMods", "Pal\\Content\\Paks\\LogicMods, braucht UE4SS")}</div><div style="height:12px"></div>${grp("lua", "UE4SS Lua-Mods", "an und aus über mods.txt")}`;
+  } else if (spiel === "7d2d") {
+    const dll = m.mods.some(x => x.dll && x.aktiv && !x.datei.startsWith("0_TFP") && !x.datei.startsWith("TFP_") && !x.datei.startsWith("Xample"));
+    el.innerHTML = kopf + `<div class="sm-hinweis">Mods als .zip hochladen, der Ordner mit der ModInfo.xml landet in Mods. Ausgeschaltete Mods liegen in Mods_deaktiviert. Mit ⚙ öffnest du die Einstellungsdateien eines Mods.</div>
+      ${dll && /^true$/i.test(m.eac) ? `<div class="sm-hinweis" style="border-left-color:var(--red)">Mindestens ein Mod bringt eigenen Code (.dll) mit, aber EAC ist an. Solche Mods laufen nur mit EACEnabled = false (Einstellungen).</div>` : ""}
+      <div style="max-height:560px;overflow:auto"><table><thead><tr><th>Aktiv</th><th>Mod</th><th>Version</th><th>Autor</th><th></th></tr></thead><tbody>
+      ${m.mods.map(x => `<tr${x.aktiv ? "" : ' style="opacity:.5"'}><td><input type="checkbox" data-gsmt="${esc(x.datei)}" ${x.aktiv ? "checked" : ""} ${aus}></td><td><b>${esc(x.name)}</b> <span class="klein">(${esc(x.datei)})</span>${x.dll ? ' <span class="klein" title="enthält .dll">DLL</span>' : ""}<div class="klein">${esc(x.beschreibung || "")}</div>${cfg(x.dateien.filter(f => !/\.dll$/i.test(f)))}</td>
+        <td class="klein">${esc(x.version)}</td><td class="klein">${esc(x.autor)}</td><td style="text-align:right">${kb(`data-gsmdel="${esc(x.datei)}"`, "Löschen", 1)}</td></tr>`).join("")}</tbody></table></div>`;
+  } else if (spiel === "fs25") {
+    el.innerHTML = kopf.replace(` ${aus}>Mod hochladen`, `>Mod hochladen`) + `<div class="sm-hinweis">FS25-Mods sind .zip-Dateien im Ordner mods. Welche Mods ein Spielstand benutzt, stellst du in der Giants-Weboberfläche ein (Spielstand/Mods). „aktiv“ heißt: im aktuellen Spielstand eingetragen.</div>
+      <input id="gsmFilter" placeholder="Mod suchen…" style="width:100%;margin-bottom:6px"><div style="max-height:520px;overflow:auto"><table id="gsmTab"><thead><tr><th>Mod</th><th>im Spielstand</th><th>Größe</th><th>Stand</th><th></th></tr></thead><tbody>
+      ${m.mods.map(x => `<tr><td>${esc(x.name)}</td><td>${x.aktiv ? `<span style="color:var(--green)">aktiv</span>` : `<span class="klein">–</span>`}</td><td class="klein">${x.mb != null ? x.mb + " MB" : "Ordner"}</td><td class="klein">${zeit(x.stand)}</td><td style="text-align:right">${kb(`data-gsmdel="${esc(x.datei)}"`, "Löschen", 1)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+};
+document.addEventListener("input", e => { if (e.target.id === "gsmFilter") { const f = e.target.value.toLowerCase(); document.querySelectorAll("#gsmTab tbody tr").forEach(tr => tr.style.display = tr.textContent.toLowerCase().includes(f) ? "" : "none"); }
+  if (e.target.id === "gsLogFilter") gsLogZeigen(false); });
+
+// ---------- Mod-Suche (Minecraft, Modrinth) ----------
+GS_NEU.modsuche = async (spiel, el, s) => {
+  if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+  el.innerHTML = `<div class="werkzeug" style="gap:8px;margin-bottom:8px"><input id="gsMrText" placeholder="Mod oder Plugin suchen (Modrinth), z. B. JEI, Waystones, EssentialsX…" style="flex:1" value="${esc(gsMods.mrText || "")}"><button class="b primaer" data-gsmrsuche="1">Suchen</button></div>
+    <div class="klein" style="margin-bottom:8px">Gesucht wird passend zu Loader und Version dieses Servers (${esc(s.loader || "?")} ${esc(s.mcVersion || "")}), nur Mods, die auf dem Server laufen. Abhängigkeiten werden angezeigt, aber nicht automatisch installiert.</div><div id="gsMrErg"></div>`;
+  if (gsMods.mrText) gsModSuche(spiel);
+};
+async function gsModSuche(sp) { const s = gsServer(sp), t = $("#gsMrText").value.trim(); gsMods.mrText = t; const ziel = $("#gsMrErg"); ziel.innerHTML = `<div class="klein">sucht…</div>`;
+  try { const r = await api(`api/spiel/modsuche?id=${encU(s.id)}&q=${encU(t)}`);
+    ziel.innerHTML = r.treffer.length ? `<div style="display:grid;gap:8px">${r.treffer.map(x => `<div class="sm-grp" style="display:flex;gap:10px;align-items:flex-start">${x.icon ? `<img src="${esc(x.icon)}" style="width:48px;height:48px;border-radius:8px;flex:none" loading="lazy" referrerpolicy="no-referrer">` : `<div style="width:48px;height:48px;flex:none"></div>`}
+      <div style="flex:1"><b>${esc(x.titel)}</b> <span class="klein">von ${esc(x.autor)} · ${Number(x.downloads).toLocaleString("de-DE")} Downloads · Client: ${esc(x.client)}</span><div class="klein">${esc(x.text)}</div>
+      <a class="klein" href="https://modrinth.com/project/${esc(x.slug)}" target="_blank" rel="noopener" style="color:var(--accent)">auf Modrinth ansehen</a></div>
+      <button class="b" data-gsmrinst="${esc(x.id)}" ${s.online ? "disabled title='Server zuerst stoppen'" : ""}>Installieren</button></div>`).join("")}</div>` : `<div class="klein">Nichts gefunden für ${esc(r.loader)} ${esc(r.mc)}.</div>`; }
+  catch (e) { ziel.innerHTML = `<div class="fehler">${esc(e.message)}</div>`; } }
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gsMrText") { const sp = Object.keys(gsDaten).find(k => !$("#spiel-" + k)?.classList.contains("versteckt")); gsModSuche(sp); } });
+
+// ---------- Server anlegen / Minecraft (neu) installieren ----------
+async function gsNeuerServer(spiel, bestehend) {
+  const std = GS_STANDARD[spiel], g = SPIELE.find(x => x.id === spiel), m = document.createElement("div"); m.className = "modal";
+  const feld = (id, l, wert = "", extra = "") => `<div class="sm-zeile" style="align-items:center"><span>${l}</span><input id="${id}" value="${esc(wert)}" style="width:62%" ${extra}></div>`;
+  const nurVorhanden = ["fs25", "subnautica"].includes(spiel);
+  let javas = []; if (spiel === "minecraft") { try { javas = (await api("api/spiel/java")).liste; } catch (e) {} }
+  const mcTeil = `<div id="gnMc">
+      <div class="sm-zeile" style="align-items:center"><span>Loader</span><select id="gnLoader" style="width:62%">${MC_LOADER.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></div>
+      <div class="sm-zeile" style="align-items:center" id="gnVerZeile"><span>Minecraft-Version</span><select id="gnVer" style="width:62%"><option>lädt…</option></select></div>
+      <div id="gnDateiZeile" style="display:none"><div class="sm-zeile" style="align-items:center"><span>Datei (.jar)</span><span><button class="b" id="gnDateiWahl">Datei wählen</button> <span class="klein" id="gnDateiName">keine</span></span></div>
+        <div class="sm-zeile" style="align-items:center"><span>Art der Datei</span><select id="gnDateiArt" style="width:62%"><option value="installer">Installer (Forge/NeoForge, wird mit --installServer ausgeführt)</option><option value="serverjar">fertige Server-JAR (wird als server.jar benutzt)</option></select></div>
+        ${feld("gnDateiVer", "Minecraft-Version (für die Mod-Suche)", "", 'placeholder="z. B. 1.21.1"')}</div>
+      <div class="sm-zeile" style="align-items:center"><span>Java</span><select id="gnJava" style="width:62%"></select></div>
+      ${feld("gnRam", "Arbeitsspeicher (Xmx)", "6G")}
+      <label class="sm-chk" style="margin:6px 0"><input type="checkbox" id="gnEula"> Ich akzeptiere die <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener" style="color:var(--accent)">Minecraft-EULA</a> (sonst startet der Server nicht)</label></div>`;
+  m.innerHTML = `<div class="panel"><h3 style="margin-top:0">${bestehend ? `${esc(bestehend.name)}: neu installieren / Loader wechseln` : `Neuer ${esc(g.name)}-Server`}</h3>
+    ${bestehend ? `<div class="sm-hinweis">Installiert den gewählten Loader in ${esc(bestehend.pfad)}. Welt, server.properties und Mods bleiben liegen. Passen die Mods nicht zum neuen Loader oder zur Version, bitte vorher im Reiter Mods ausschalten. Vorher ein Backup machen!</div>` : `
+    ${feld("gnName", "Name", "", 'placeholder="z. B. Survival"')}
+    ${nurVorhanden ? "" : `<div class="sm-zeile" style="align-items:center"><span>Art</span><select id="gnArt" style="width:62%"><option value="neu">neu installieren</option><option value="vorhanden">vorhandenen Server übernehmen</option></select></div>`}
+    ${feld("gnPfad", spiel === "subnautica" ? "Nitrox-Ordner" : "Ordner", gsOrdnerVorschlag(spiel))}
+    ${spiel === "subnautica" ? feld("gnSave", "Name des Spielstands", "", 'placeholder="neuer oder vorhandener Spielstand"') : ""}
+    ${spiel === "fs25" ? "" : feld("gnPort", spiel === "subnautica" ? "Port (in server.cfg einstellen)" : "Spiel-Port", std.port, spiel === "subnautica" ? "disabled" : "")}
+    ${spiel === "minecraft" ? `<div id="gnStartZeile" style="display:none">${feld("gnStart", "Startparameter", "@user_jvm_args.txt -jar server.jar nogui")}</div>` : ""}`}
+    ${spiel === "minecraft" ? mcTeil : ""}
+    <div class="sm-hinweis" style="margin-top:8px">${{ minecraft: "Neue Ports müssen in der Firewall und gegebenenfalls am Router freigegeben werden. RCON wird automatisch eingerichtet.", palworld: "Palworld wird über SteamCMD installiert (rund 6 GB). REST-API und RCON werden danach automatisch eingerichtet (Port+1 und Port+17365). Neue Ports bitte in Firewall und Router freigeben.", "7d2d": "7 Days to Die wird über SteamCMD installiert (rund 15 GB). Telnet wird danach automatisch auf Port−18800 eingerichtet. Neue Ports bitte in Firewall und Router freigeben.", subnautica: "Nitrox muss im Ordner schon entpackt sein. Für jeden Spielstand legt der Manager eine eigene Aufgabe an. Der Port steht in der server.cfg des Spielstands.", fs25: `Es gibt nur einen FS25 Dedicated Server pro Installation. Den Dedicated Server lädst du mit deiner Lizenz bei Giants herunter und installierst ihn vorher: <a href="https://eshop.giants-software.com/downloads.php" target="_blank" rel="noopener" style="color:var(--accent)">eshop.giants-software.com/downloads.php</a>` }[spiel]}</div>
+    <div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><span class="klein" id="gnFort" style="margin-right:auto"></span><button class="b" id="gnAbbruch">Abbrechen</button><button class="b primaer" id="gnLos">${bestehend ? "Installieren" : "Anlegen"}</button></div></div>`;
+  document.body.appendChild(m);
+  let datei = null, liste = [];
+  const javaFuellen = () => { if (spiel !== "minecraft") return; const mc = $("#gnLoader").value === "datei" ? $("#gnDateiVer").value : (liste.find(x => x.mc === $("#gnVer").value) || {}).mc; const bed = mcJavaBedarf(mc || "1.21");
+    const vorh = javas.filter(j => j.haupt >= bed).sort((a, b) => a.haupt - b.haupt);
+    $("#gnJava").innerHTML = javas.map(j => `<option value="${esc(j.exe)}" ${vorh[0] && j.exe === vorh[0].exe ? "selected" : ""}>Java ${esc(j.version)}${j.haupt < bed ? " (zu alt für diese Version)" : ""}</option>`).join("") + [25, 21, 17, 8].filter(n => !javas.some(j => j.haupt === n)).map(n => `<option value="auto${n}" ${!vorh.length && n === bed ? "selected" : ""}>Java ${n} automatisch herunterladen (Temurin)</option>`).join(""); };
+  const versionenLaden = async () => { const lo = $("#gnLoader").value; $("#gnDateiZeile").style.display = lo === "datei" ? "" : "none"; $("#gnVerZeile").style.display = lo === "datei" ? "none" : "";
+    if (lo === "datei") { javaFuellen(); return; }
+    $("#gnVer").innerHTML = "<option>lädt…</option>"; try { liste = (await api(`api/spiel/mcversionen?loader=${lo}`)).liste; } catch (e) { $("#gnVer").innerHTML = `<option>${esc(e.message)}</option>`; return; }
+    $("#gnVer").innerHTML = liste.map(x => `<option value="${esc(x.mc)}">${esc(x.mc)}${x.loader ? ` · ${lo} ${esc(x.loader)}` : ""}</option>`).join(""); javaFuellen(); };
+  if (spiel === "minecraft") { $("#gnLoader").onchange = versionenLaden; $("#gnVer").onchange = javaFuellen; $("#gnDateiVer").oninput = javaFuellen; versionenLaden();
+    if ($("#gnArt")) $("#gnArt").onchange = () => { const v = $("#gnArt").value === "vorhanden"; $("#gnMc").style.display = v ? "none" : ""; $("#gnStartZeile").style.display = v ? "" : "none"; if (v) { $("#gnJava2")?.remove(); } };
+    $("#gnDateiWahl").onclick = async () => { const f = await gsDateiWahl(false, ".jar"); if (f[0]) { datei = f[0]; $("#gnDateiName").textContent = `${datei.name} (${groesse(datei.size)})`; } }; }
+  if ($("#gnName")) $("#gnName").oninput = () => { if (!["fs25", "subnautica"].includes(spiel)) $("#gnPfad").value = gsOrdnerVorschlag(spiel) + $("#gnName").value.trim().replace(/[^\w\-]/g, "_"); };
+  m.onclick = async e => {
+    if (e.target === m || e.target.id === "gnAbbruch") { m.remove(); return; }
+    if (e.target.id !== "gnLos") return;
+    const art = nurVorhanden ? "vorhanden" : bestehend ? "neu" : $("#gnArt").value;
+    const mcDaten = () => { const lo = $("#gnLoader").value, x = liste.find(v => v.mc === $("#gnVer").value) || {};
+      return { loader: lo, mcVersion: lo === "datei" ? $("#gnDateiVer").value.trim() : x.mc, loaderVersion: x.loader || "", java: $("#gnJava").value, ram: $("#gnRam").value.trim(), eula: $("#gnEula").checked, uploadArt: $("#gnDateiArt").value }; };
+    if (spiel === "minecraft" && art === "neu") { const md = mcDaten(); if (md.loader === "datei" && !datei) { meldung("Bitte eine Datei wählen", true); return; } if (!md.eula && !(await frage("Ohne akzeptierte EULA startet der Minecraft-Server nicht. Trotzdem installieren?"))) return; }
+    e.target.disabled = true; const fort = $("#gnFort");
+    try {
+      let id = bestehend && bestehend.id;
+      if (!bestehend) { const d = { aktion: "anlegen", spiel, art, name: $("#gnName").value.trim(), pfad: $("#gnPfad").value.trim(), port: Number($("#gnPort")?.value || 0), saveName: $("#gnSave")?.value.trim() };
+        if (spiel === "minecraft") { if (art === "vorhanden") { d.startArgs = $("#gnStart").value.trim(); d.java = $("#gnJava").value; } else Object.assign(d, mcDaten()); if (d.loader === "datei") d.loader = "datei"; }
+        if (spiel === "minecraft" && art === "vorhanden" && (!d.java || d.java.startsWith("auto"))) { meldung("Für einen vorhandenen Server bitte ein installiertes Java wählen", true); e.target.disabled = false; return; }
+        const r = await post("api/spiel/server", d); id = r.id; meldung(r.meldung);
+        if (!(spiel === "minecraft" && art === "neu" && d.loader === "datei")) { m.remove(); gsAktiv[spiel] = id; gsReiter[spiel] = spiel === "minecraft" || ["palworld", "7d2d"].includes(spiel) && art === "neu" ? "logs" : "konsole"; if (gsReiter[spiel] === "logs") gsLog[spiel] = { art: "update", auto: true }; ladeSpiel(spiel); return; } }
+      const md = mcDaten();
+      if (md.loader === "datei") { fort.textContent = "lädt hoch…"; const up = await gsHochladen(id, datei, { zweck: "mcinstall" }, p => fort.textContent = `lädt hoch… ${p} %`); md.datei = up.datei; }
+      const r2 = await post("api/spiel/installieren", { id, ...md }); meldung(r2.meldung); m.remove();
+      gsAktiv[spiel] = id; gsReiter[spiel] = "logs"; gsLog[spiel] = { art: "update", auto: true }; ladeSpiel(spiel);
+    } catch (err) { meldung(err.message, true); e.target.disabled = false; fort.textContent = ""; }
+  };
+}
+
+// ---------- Klicks der neuen Reiter ----------
+document.addEventListener("click", async e => {
+  const t = e.target; const sp = Object.keys(gsDaten).concat(Object.keys(GS_REITER)).find(k => !$("#spiel-" + k)?.classList.contains("versteckt")); if (!sp) return;
+  if (t.closest("[data-gsneu]")) { gsNeuerServer(sp); return; }
+  const s = gsServer(sp); if (!s) return;
+  if (t.closest("[data-gsinst]")) { gsNeuerServer(sp, s); return; }
+  if (t.closest("[data-gsentf]")) { if (!(await frage(`${s.name} aus dem Servermanager entfernen?\n\nDie Dateien in ${s.pfad} bleiben liegen, nur der Eintrag verschwindet.`))) return;
+    try { meldung((await post("api/spiel/server", { aktion: "entfernen", spiel: sp, id: s.id })).meldung); gsAktiv[sp] = null; } catch (err) { meldung(err.message, true); } ladeSpiel(sp); return; }
+  const st = gsDatei[sp], el = $("#gsInhalt-" + sp);
+  const fp = t.closest("[data-gsfpfad]"); if (fp) { e.preventDefault(); st.pfad = fp.dataset.gsfpfad; GS_NEU.dateien(sp, el, s); return; }
+  const fe = t.closest("[data-gsfedit]"); if (fe) { e.preventDefault(); st.editor = fe.dataset.gsfedit; GS_NEU.dateien(sp, el, s); return; }
+  const fj = t.closest("[data-gsfjump]"); if (fj) { e.preventDefault(); const p = fj.dataset.gsfjump; gsDatei[sp] = { id: s.id, wurzel: "server", pfad: p.split("/").slice(0, -1).join("/"), editor: p }; gsReiter[sp] = "dateien"; zeigeSpiel(sp); return; }
+  if (t.dataset.gsfzu) { if (st.original !== undefined && $("#gsfText").value !== st.original && !(await frage("Ungespeicherte Änderungen verwerfen?"))) return; st.editor = null; GS_NEU.dateien(sp, el, s); return; }
+  if (t.dataset.gsfspeichern) { gsEditorSpeichern(sp); return; }
+  if (t.id === "gsfAlle") { document.querySelectorAll("[data-gsfwahl]").forEach(c => c.checked = t.checked); return; }
+  const fu = t.closest("[data-gsfumb]"); if (fu) { const alt = fu.dataset.gsfumb, neu = await eingabe("Neuer Name:", alt.split("/").slice(-1)[0]); if (!neu) return;
+    try { meldung((await post("api/spiel/dateien", { id: s.id, aktion: "umbenennen", wurzel: st.wurzel, pfad: alt, neu })).meldung); } catch (err) { meldung(err.message, true); } GS_NEU.dateien(sp, el, s); return; }
+  const fz = t.closest("[data-gsfunzip]"); if (fz) { if (!(await frage(`${fz.dataset.gsfunzip} hier entpacken? Vorhandene Dateien mit gleichem Namen werden überschrieben.`))) return;
+    try { meldung((await post("api/spiel/dateien", { id: s.id, aktion: "entpacken", wurzel: st.wurzel, pfad: fz.dataset.gsfunzip })).meldung); } catch (err) { meldung(err.message, true); } GS_NEU.dateien(sp, el, s); return; }
+  const fa = t.closest("[data-gsfakt]"); if (fa) { const ak = fa.dataset.gsfakt;
+    try {
+      if (ak === "hoch") { const fs = await gsDateiWahl(true); for (const f of fs) await gsHochladen(s.id, f, { wurzel: st.wurzel, pfad: st.pfad }, p => $("#gsfFort").textContent = `${f.name}: ${p} %`); if (fs.length) meldung(`${fs.length} Datei(en) hochgeladen`); }
+      else if (ak === "ordner" || ak === "datei") { const n = await eingabe(ak === "ordner" ? "Name des neuen Ordners:" : "Name der neuen Datei:"); if (!n) return; meldung((await post("api/spiel/dateien", { id: s.id, aktion: ak === "ordner" ? "neuerordner" : "neuedatei", wurzel: st.wurzel, pfad: st.pfad, name: n })).meldung); }
+      else if (ak === "loeschen") { const w = [...document.querySelectorAll("[data-gsfwahl]:checked")].map(c => c.dataset.gsfwahl); if (!w.length) { meldung("Nichts ausgewählt"); return; }
+        if (!(await frage(`${w.length} Eintrag/Einträge löschen?\n\n${w.slice(0, 10).join("\n")}${w.length > 10 ? "\n…" : ""}\n\nSie landen im Papierkorb des Root-Servers.`))) return; meldung((await post("api/spiel/dateien", { id: s.id, aktion: "loeschen", wurzel: st.wurzel, pfade: w })).meldung); }
+    } catch (err) { meldung(err.message, true); } GS_NEU.dateien(sp, el, s); return; }
+  if (t.dataset.gslogneu) { gsLogLaden(sp); return; }
+  // Mods
+  if (t.closest("[data-gsmodhoch]")) { const ends = { minecraft: ".jar", palworld: ".pak,.zip", "7d2d": ".zip", fs25: ".zip" }[sp]; const fs = await gsDateiWahl(true, ends);
+    for (const f of fs) { try { const r = await gsHochladen(s.id, f, { zweck: "mod" }, p => $("#gsmFort").textContent = `${f.name}: ${p} %`); meldung(r.meldung); } catch (err) { meldung(`${f.name}: ${err.message}`, true); } }
+    GS_NEU.mods(sp, el, s); return; }
+  const md = t.closest("[data-gsmdel]"); if (md) { if (!(await frage(`Mod ${md.dataset.gsmdel} löschen? Er landet im Papierkorb.`))) return;
+    try { meldung((await post("api/spiel/mods", { id: s.id, aktion: "loeschen", datei: md.dataset.gsmdel, ordner: md.dataset.gsmordner, art: md.dataset.gsmart })).meldung); } catch (err) { meldung(err.message, true); } GS_NEU.mods(sp, el, s); return; }
+  if (t.dataset.gsue4ss) { if (!(await frage("UE4SS (Palworld-Version von GitHub, Okaetsu/RE-UE4SS experimental-palworld) herunterladen und installieren?"))) return; meldung("UE4SS wird installiert…");
+    try { meldung((await post("api/spiel/mods", { id: s.id, aktion: "ue4ss" })).meldung); } catch (err) { meldung(err.message, true); } GS_NEU.mods(sp, el, s); return; }
+  if (t.dataset.gsmrsuche) { gsModSuche(sp); return; }
+  const mr = t.closest("[data-gsmrinst]"); if (mr) { mr.disabled = true; mr.textContent = "installiert…";
+    try { meldung((await post("api/spiel/mods", { id: s.id, aktion: "modrinth", projekt: mr.dataset.gsmrinst })).meldung); mr.textContent = "installiert ✓"; } catch (err) { meldung(err.message, true); mr.disabled = false; mr.textContent = "Installieren"; } return; }
+});
+document.addEventListener("change", async e => { const t = e.target; const sp = Object.keys(gsDaten).find(k => !$("#spiel-" + k)?.classList.contains("versteckt")); if (!sp) return; const s = gsServer(sp); if (!s) return;
+  if (t.id === "gsfWurzel") { gsDatei[sp] = { id: s.id, wurzel: t.value, pfad: "" }; GS_NEU.dateien(sp, $("#gsInhalt-" + sp), s); return; }
+  if (t.id === "gsLogArt") { gsLog[sp].art = t.value; gsLogLaden(sp, true); return; }
+  if (t.id === "gsLogAuto") { gsLog[sp].auto = t.checked; return; }
+  if (t.dataset.gsmt !== undefined) { try { meldung((await post("api/spiel/mods", { id: s.id, aktion: "umschalten", datei: t.dataset.gsmt, ordner: t.dataset.gsmordner, art: t.dataset.gsmart, aktiv: t.dataset.gsmaktiv === "1" })).meldung); } catch (err) { meldung(err.message, true); } GS_NEU.mods(sp, $("#gsInhalt-" + sp), s); }
+});
+
+// ---------- Root-Server neu starten (nur Admins) ----------
+let rootNeu = null;
+async function ladeRootNeustart() { if (!darf("admin")) return; try { rootNeu = (await api("api/rootneustart")).geplant; } catch (e) {} }
+function rootNeustartHtml() { if (!darf("admin")) return "";
+  return `<h2 style="margin-top:16px">Root-Server</h2>${rootNeu ? `<div class="sm-hinweis" style="border-left-color:var(--red)">Neustart geplant um ${new Date(rootNeu.ab).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} (von ${esc(rootNeu.von)}).${rootNeu.laufenNoch.length ? `<br>Läuft noch: ${rootNeu.laufenNoch.map(esc).join(", ")}` : "<br>Alle Server sind aus."}</div><button class="b" id="rootAbbruch" style="width:100%">Neustart abbrechen</button>`
+    : `<button class="b rot" id="rootNeuKnopf" style="width:100%">Root-Server neu starten</button>`}`; }
+document.addEventListener("click", async e => {
+  if (e.target.id === "rootNeuKnopf") { const m = await eingabe("Root-Server neu starten.\n\nAlle laufenden Server (ARK und alle Spiele) werden mit Vorwarnung gespeichert und gestoppt, dann startet Windows neu. Danach fährt alles, was vorher lief, von selbst wieder hoch.\n\nHinweis: FS25 braucht nach dem Neustart eine angemeldete Windows-Sitzung (RDP).\n\nWie viele Minuten Vorwarnung für die Spieler? (0 bis 30)", "5"); if (m === null) return;
+    if (!(await frage(`Wirklich den Root-Server in ${Number(m) || 0} Minuten neu starten?`))) return;
+    try { meldung((await post("api/rootneustart", { aktion: "planen", minuten: Number(m) || 0 })).meldung); } catch (err) { meldung(err.message, true); } await ladeRootNeustart(); ladeSystem(); return; }
+  if (e.target.id === "rootAbbruch") { try { meldung((await post("api/rootneustart", { aktion: "abbrechen" })).meldung); } catch (err) { meldung(err.message, true); } await ladeRootNeustart(); ladeSystem(); return; }
+});
+
+// ---------- Server umziehen (ARK und Spiele) ----------
+function umzugDialog(name, alt) {
+  return new Promise(fertig => {
+    const m = document.createElement("div"); m.className = "modal"; m.style.zIndex = 55;
+    const vorschlag = alt.replace(/^[A-Za-z]:/, "E:");
+    m.innerHTML = `<div class="panel"><h3 style="margin-top:0">${esc(name)} umziehen</h3>
+      <div class="sm-hinweis">Der Server muss gestoppt sein und bleibt während des Umzugs gesperrt. Der Ordner wird kopiert, danach werden Anzahl und Größe aller Dateien verglichen. Erst wenn alles stimmt, trägt der Manager den neuen Pfad ein. Auf demselben Laufwerk wird nur verschoben.</div>
+      <div class="sm-zeile"><span>Jetziger Ordner</span><span>${esc(alt)}</span></div>
+      <div class="sm-zeile" style="align-items:center"><span>Neuer Ordner</span><input id="umZiel" value="${esc(vorschlag)}" style="width:62%"></div>
+      <label class="sm-chk" style="margin:8px 0"><input type="checkbox" id="umWeg"> alten Ordner danach in den Papierkorb (sonst wird er in „…_alt_Datum“ umbenannt und bleibt liegen)</label>
+      <div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="b" id="umAbbruch">Abbrechen</button><button class="b primaer" id="umLos">Umzug starten</button></div></div>`;
+    document.body.appendChild(m);
+    m.onclick = e => { if (e.target === m || e.target.id === "umAbbruch") { m.remove(); fertig(null); } if (e.target.id === "umLos") { const z = $("#umZiel").value.trim(); if (!z) return; const r = { ziel: z, loeschen: $("#umWeg").checked }; m.remove(); fertig(r); } };
+  });
+}
+const umzugText = u => u ? `<div class="klein" style="color:var(--amber);margin-top:6px">Umzug nach ${esc(u.ziel)}: ${u.kopiertGB} von ${u.gesamtGB} GB${u.text ? " · " + esc(u.text) : ""}</div>` : "";
+document.addEventListener("click", async e => {
+  if (e.target.id === "smUmzug") { const d = (typeof smDaten !== "undefined" && smDaten) ? null : null; const name = smServer, pfad = e.target.dataset.pfad;
+    const r = await umzugDialog(name, pfad); if (!r) return; if (!(await frage(`${name} nach ${r.ziel} umziehen?`))) return;
+    try { meldung((await post("api/umzug", { server: name, ...r })).meldung); } catch (err) { meldung(err.message, true); } ladeServerEinst(); return; }
+  const g = e.target.closest("[data-gsumzug]"); if (g) { const sp = Object.keys(gsDaten).find(k => !$("#spiel-" + k)?.classList.contains("versteckt")); const s = gsServer(sp); if (!s) return;
+    const r = await umzugDialog(s.name, s.pfad); if (!r) return; if (!(await frage(`${s.name} nach ${r.ziel} umziehen?`))) return;
+    try { meldung((await post("api/spiel/umzug", { id: s.id, ...r })).meldung); } catch (err) { meldung(err.message, true); } ladeSpiel(sp); return; }
+});
+setInterval(() => { for (const sp of Object.keys(gsDaten)) { const sec = $("#spiel-" + sp); if (!sec || sec.classList.contains("versteckt")) continue; if ((gsDaten[sp] || []).some(x => x.umzug) && !["konsole", "spieler"].includes(gsReiter[sp])) ladeSpiel(sp); } }, 15000);
+
+// ---------- Übersicht ----------
+async function ladeStatus() {
+  try { status = await api("api/status"); } catch (e) { return; }
+  const sv = status.server;
+  sv.forEach((s, i) => farbeVon[s.name] ??= FARBEN[i % FARBEN.length]);
+  $("#kSpieler").textContent = sv.reduce((a, s) => a + s.anzahl, 0);
+  $("#kServer").textContent = sv.filter(s => s.online).length + " / " + sv.length;
+  $("#kZeit").textContent = new Date(status.zeit).toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"});
+  $("#karten").innerHTML = sv.map(s => {
+    const klasse = !s.online ? "aus" : (s.rcon ? "an" : "warn");
+    const txt = !s.online ? "Offline" : (s.rcon ? "Online" : "Online · RCON antwortet nicht");
+    const anteil = s.max ? Math.min(100, s.anzahl / s.max * 100) : 0;
+    return `<div class="karte${s.online ? "" : " offline"}">
+      <h3><span class="punkt ${klasse}"></span>${esc(s.name)}${s.manager ? `<span class="mstatus">Manager: ${esc(s.manager)}</span>` : ""}</h3>
+      <div class="klein">${esc(s.sitzung || "")} · ${esc(s.map)} · Port ${esc(s.port)}</div>
+      <div class="zahlen">
+        <div><b>${s.anzahl}${s.max ? " / " + s.max : ""}</b><span>Spieler</span></div>
+        <div><b>${s.cpu ?? "–"}${s.cpu != null ? " %" : ""}</b><span>CPU</span></div>
+        <div><b>${s.ramGB ?? "–"}${s.ramGB != null ? " GB" : ""}</b><span>RAM</span></div>
+        <div><b>${s.online ? dauer(s.seit) : "–"}</b><span>Laufzeit</span></div>
+      </div>
+      <div class="balken"><i style="width:${anteil}%"></i></div>
+      <div class="klein" style="margin-top:6px">${txt}</div>
+      ${s.fehler ? `<div class="fehler">${esc(s.fehler)}</div>` : ""}
+      ${!darf("steuern") ? "" : `<div class="aktionen">${Object.entries(AKTIONEN).map(([a, t]) => {
+        const aus = a === "start" ? s.online : !s.online && a !== "update";
+        return `<button data-server="${esc(s.name)}" data-aktion="${a}" class="${a === "stop" || a === "destroy" ? "rot" : ""}" ${aus ? "disabled" : ""}>${t}</button>`; }).join("")}</div>`}
+      ${darf("spieler") ? `<div class="aktionen" style="margin-top:6px"><button data-gamelog="${esc(s.name)}">Game-Log</button></div>` : ""}
+      ${s.spieler.length ? `<ul class="spl">${s.spieler.map(p => `<li>${p.id ? `<a href="#" data-id="${esc(p.id)}" data-name="${esc(p.name)}">${esc(p.name)}</a>` : `<span>${esc(p.name)}</span>`}<span class="klein">seit ${dauer(p.seit)}</span></li>`).join("")}</ul>` : ""}
+    </div>`; }).join("");
+  $("#nZiel").innerHTML = `<option value="alle">Alle laufenden Server</option>` + sv.filter(s => s.online).map(s => `<option>${esc(s.name)}</option>`).join("");
+}
+document.addEventListener("click", e => { const a = e.target.closest("[data-id]"); if (a) { e.preventDefault(); zeigeSessions(a.dataset.id, a.dataset.name); } });
+
+// ---------- Game-Log (servergamelog: Chat, Beitritte, Stammes-Logs) ----------
+let glServer = null, glTimer = null;
+async function ladeGameLog() {
+  const el = $("#glText"); if (!el || !glServer) return;
+  try { const r = await api(`api/gamelog?server=${encodeURIComponent(glServer)}`); const unten = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    $("#glInfo").textContent = r.datei ? `${r.datei} · Stand ${new Date(r.stand).toLocaleTimeString("de-DE")} · aktualisiert sich alle 5 s` : "";
+    const f = ($("#glFilter").value || "").toLowerCase();
+    el.textContent = r.zeilen.filter(z => !f || z.toLowerCase().includes(f)).join("\n") || "(nichts gefunden)"; if (unten) el.scrollTop = el.scrollHeight; }
+  catch (e) { el.textContent = e.message; }
+}
+function zeigeGameLog(server) {
+  glServer = server; const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="panel" style="width:min(1100px,96vw)"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><h3 style="margin:0">Game-Log ${esc(server)}</h3>
+    <input id="glFilter" placeholder="Filtern (z. B. Spielername, joined, Tribe)" style="flex:1"><button class="b" id="glZu">Schließen</button></div>
+    <div class="klein" id="glInfo"></div><pre class="sm-log" id="glText" style="max-height:65vh;margin-top:6px">wird geladen…</pre></div>`;
+  document.body.appendChild(m);
+  const zu = () => { clearInterval(glTimer); glServer = null; m.remove(); };
+  m.onclick = e => { if (e.target === m || e.target.id === "glZu") zu(); };
+  $("#glFilter").oninput = () => ladeGameLog();
+  ladeGameLog().then(() => { const el = $("#glText"); if (el) el.scrollTop = el.scrollHeight; }); glTimer = setInterval(ladeGameLog, 5000);
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-gamelog]"); if (b) zeigeGameLog(b.dataset.gamelog); });
+
+// ---------- Verlauf ----------
+async function ladeVerlauf() {
+  const h = +$("#zeitraum").value;
+  const v = await api("api/verlauf?stunden=" + h);
+  zeichne(v, h);
+}
+$("#zeitraum").onchange = ladeVerlauf; $("#ansicht").onchange = ladeVerlauf;
+
+function zeichne(v, stunden) {
+  const B = Math.max(600, $("#diagramm").clientWidth), H = 320, L = 38, R = 12, O = 12, U = 26;
+  const ende = Date.now(), start = ende - stunden * 3600e3;
+  const x = t => L + (t - start) / (ende - start) * (B - L - R);
+  let reihen;
+  if ($("#ansicht").value === "gesamt") {
+    const summe = new Map();
+    Object.entries(v).forEach(([n, pkt]) => { if (ausgeblendet.has(n)) return;
+      pkt.forEach(([t, c]) => { const k = Math.round(new Date(t) / 300000) * 300000; summe.set(k, (summe.get(k) || 0) + c); }); });
+    reihen = [{ name:"Alle Server", farbe:"#58a6ff", pkt:[...summe].sort((a, b) => a[0] - b[0]) }];
+  } else {
+    reihen = Object.entries(v).filter(([n]) => !ausgeblendet.has(n)).map(([n, pkt]) => ({ name:n, farbe:farbeVon[n] || "#888", pkt:pkt.map(([t, c]) => [new Date(t).getTime(), c]) }));
+  }
+  const max = Math.max(4, ...reihen.flatMap(r => r.pkt.map(p => p[1])));
+  const y = c => O + (1 - c / max) * (H - O - U);
+  let svg = `<svg width="${B}" height="${H}" viewBox="0 0 ${B} ${H}">`;
+  const schritt = Math.max(1, Math.ceil(max / 5));
+  for (let c = 0; c <= max; c += schritt) svg += `<line x1="${L}" x2="${B - R}" y1="${y(c)}" y2="${y(c)}" stroke="#2a333d"/><text x="${L - 6}" y="${y(c) + 4}" text-anchor="end">${c}</text>`;
+  const ticks = 6;
+  for (let i = 0; i <= ticks; i++) { const t = start + (ende - start) * i / ticks; const d = new Date(t);
+    const lbl = stunden <= 24 ? d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}) : d.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit"}) + (stunden <= 72 ? " " + d.getHours() + "h" : "");
+    svg += `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${lbl}</text>`; }
+  reihen.forEach(r => { if (!r.pkt.length) return;
+    const d = r.pkt.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + "," + y(p[1]).toFixed(1)).join("");
+    if (reihen.length === 1) svg += `<path d="${d}L${x(r.pkt.at(-1)[0])},${y(0)}L${x(r.pkt[0][0])},${y(0)}Z" fill="${r.farbe}" opacity=".15"/>`;
+    svg += `<path d="${d}" fill="none" stroke="${r.farbe}" stroke-width="1.8"/>`; });
+  svg += `<line id="cursor" x1="0" x2="0" y1="${O}" y2="${H - U}" stroke="#8b98a5" stroke-dasharray="3 3" visibility="hidden"/></svg>`;
+  $("#diagramm").innerHTML = svg;
+  // Spitze 24h im Kopf
+  if (stunden === 24) $("#kSpitze").textContent = reihen.length === 1 ? Math.max(0, ...reihen[0].pkt.map(p => p[1])) : "–";
+  // Tooltip
+  const el = $("#diagramm svg"), tip = $("#tooltip");
+  el.onmousemove = e => { const rect = el.getBoundingClientRect(); const px = e.clientX - rect.left;
+    const t = start + (px - L) / (B - L - R) * (ende - start); if (t < start || t > ende) { tip.style.display = "none"; return; }
+    const zeilen = reihen.map(r => { let best = null; for (const p of r.pkt) if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+      return best ? `<div><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${r.farbe}"></i> ${esc(r.name)}: <b>${best[1]}</b></div>` : ""; }).join("");
+    $("#cursor").setAttribute("x1", px); $("#cursor").setAttribute("x2", px); $("#cursor").setAttribute("visibility", "visible");
+    tip.innerHTML = `<div class="klein">${new Date(t).toLocaleString("de-DE", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"})}</div>` + zeilen;
+    tip.style.display = "block"; tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 10) + "px"; };
+  el.onmouseleave = () => { tip.style.display = "none"; $("#cursor").setAttribute("visibility", "hidden"); };
+  // Legende (Server ein-/ausblenden)
+  $("#legende").innerHTML = Object.keys(v).sort().map(n => `<label class="${ausgeblendet.has(n) ? "" : "an1"}" data-n="${esc(n)}"><i style="background:${farbeVon[n] || "#888"};opacity:${ausgeblendet.has(n) ? .3 : 1}"></i>${esc(n)}</label>`).join("");
+  $("#legende").querySelectorAll("label").forEach(l => l.onclick = () => { const n = l.dataset.n; ausgeblendet.has(n) ? ausgeblendet.delete(n) : ausgeblendet.add(n); zeichne(v, stunden); });
+}
+
+// ---------- Spieler ----------
+async function ladeSpieler() { spielerDaten = await api("api/spieler"); zeigeSpieler(); }
+function zeigeSpieler() {
+  const q = $("#suche").value.toLowerCase();
+  let l = spielerDaten.filter(p => !q || p.namen.join(" ").toLowerCase().includes(q) || p.id.includes(q));
+  const { s, ab } = sortierung;
+  l.sort((a, b) => { const x = a[s] ?? "", y = b[s] ?? ""; return (x > y ? 1 : x < y ? -1 : 0) * (ab ? -1 : 1); });
+  $("#spAnzahl").textContent = l.length + " Spieler";
+  $("#spTabelle").innerHTML = l.map(p => `<tr data-id="${esc(p.id)}" data-name="${esc(p.name)}">
+    <td>${esc(p.name)}${p.namen.length > 1 ? ` <span class="klein">(${p.namen.length} Namen)</span>` : ""}</td>
+    <td>${p.online ? `<span class="badge">online · ${esc(p.online)}</span>` : `<span class="klein">offline</span>`}</td>
+    <td>${esc(p.server)}</td><td>${zeit(p.zuletzt)}</td><td>${p.stunden} h</td><td>${zeit(p.erst)}</td></tr>`).join("");
+}
+$("#suche").oninput = zeigeSpieler;
+document.querySelectorAll("th[data-s]").forEach(th => th.onclick = () => { sortierung = { s:th.dataset.s, ab: sortierung.s === th.dataset.s ? !sortierung.ab : true }; zeigeSpieler(); });
+
+async function zeigeSessions(id, name) {
+  const s = await api("api/sessions?id=" + encodeURIComponent(id));
+  const p = spielerDaten.find(x => x.id === id);
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="margin:0">${esc(name)}</h3><button class="b" id="zu">Schließen</button></div>
+    <p class="klein">ID ${esc(id)}${p && p.namen.length > 1 ? " · frühere Namen: " + esc(p.namen.join(", ")) : ""}</p>
+    <table><thead><tr><th>Server</th><th>Beginn</th><th>Ende</th><th>Dauer</th></tr></thead><tbody>
+    ${s.slice().reverse().map(x => `<tr><td>${esc(x.server)}</td><td>${esc(x.beginn)}</td><td>${esc(x.ende)}</td><td>${x.minuten} min</td></tr>`).join("") || `<tr><td colspan="4" class="klein">Noch keine Sitzungen aufgezeichnet</td></tr>`}
+    </tbody></table></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m || e.target.id === "zu") m.remove(); };
+}
+
+// ---------- Nachricht ----------
+$("#nSenden").onclick = async () => {
+  const text = $("#nText").value.trim(); if (!text) return;
+  $("#nErgebnis").textContent = "Wird gesendet…";
+  try { const r = await api("api/nachricht", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ server: $("#nZiel").value, text }) });
+    $("#nErgebnis").innerHTML = r.ergebnis.length ? r.ergebnis.map(esc).join("<br>") : "Kein laufender Server erreicht."; $("#nText").value = ""; }
+  catch (e) { $("#nErgebnis").textContent = "Fehler: " + e.message; }
+};
+
+ladeIch().catch(() => {}).finally(() => { ladeStatus(); setInterval(ladeStatus, 30000); if (!location.hash || location.hash === "#dashboard") ladeDashboard(); stelleOrtWiederHer(); });
+setInterval(() => { if (darf("admin") && $("#benutzer").classList.contains("versteckt")) ladeBenutzer().catch(() => {}); }, 60000);
+ladeSystem(); setInterval(ladeSystem, 10000);
+api("api/verlauf?stunden=24").then(v => { const s = new Map();
+  Object.values(v).forEach(p => p.forEach(([t, c]) => { const k = Math.round(new Date(t) / 300000); s.set(k, (s.get(k) || 0) + c); }));
+  $("#kSpitze").textContent = Math.max(0, ...s.values()); }).catch(() => {});
+</script>
+</body>
+</html>

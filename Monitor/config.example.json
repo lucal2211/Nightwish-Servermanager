@@ -1,0 +1,21 @@
+{
+    "Port": 8090,
+    "AbfrageSekunden": 15,
+    "VerlaufTage": 90,
+    "Benutzer": "admin",
+    "PasswortHash": "<wird von install.ps1 gesetzt: SHA-256 des Startpassworts>",
+    "Registrierung": "aus",
+    "Einladungscode": "",
+    "ZusatzAdressen": [ "192.168.1.10" ],
+    "Module": [ "ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica" ],
+    "WindowsBenutzer": "Administrator",
+    "WindowsProfil": "C:\\Users\\Administrator",
+    "BackupOrdner": "C:\\Nightwish Servermanager\\Backups",
+    "ServerOrdner": "C:\\Nightwish Servermanager\\Server",
+    "ArkOrdner": "C:\\Nightwish Servermanager\\Server\\ARK",
+    "SteamCmd": "C:\\Nightwish Servermanager\\steamcmd\\steamcmd.exe",
+    "OeffentlicheIP": "",
+    "CurseForgeKey": "",
+    "ProfileListe": "",
+    "Auslassen": [ ]
+}

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<script src="/i18n.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmelden · Nightwish Servermanager</title>
+<link rel="icon" href="/favicon.ico?v=2">
+<style>
+  :root { --bg:#0f1318; --panel:#171d24; --panel2:#1e252e; --line:#2a333d; --text:#e6edf3; --muted:#8b98a5; --red:#f85149; --green:#3fb950; --accent:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; font:14px/1.45 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  .box { width:min(440px, 92vw); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:24px; }
+  h1 { font-size:18px; margin:0 0 4px; } p { color:var(--muted); margin:0 0 18px; font-size:13px; }
+  .reiter { display:flex; gap:4px; margin-bottom:16px; border-bottom:1px solid var(--line); }
+  .reiter button { background:none; border:0; color:var(--muted); padding:8px 12px; cursor:pointer; font:inherit; border-bottom:2px solid transparent; }
+  .reiter button.aktiv { color:var(--text); border-bottom-color:var(--accent); }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  input { width:100%; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:9px 10px; font:inherit; }
+  input:focus { outline:none; border-color:var(--accent); }
+  button.los { width:100%; margin-top:16px; background:var(--accent); color:#06121f; border:0; border-radius:6px; padding:10px; font:inherit; font-weight:600; cursor:pointer; }
+  #info { margin-top:12px; font-size:13px; min-height:18px; }
+  .fehler { color:var(--red); } .ok { color:var(--green); }
+  .versteckt { display:none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="/bilder/logo_login.png" alt="Nightwish Gaming" style="width:100%;border-radius:8px;margin-bottom:14px;display:block">
+  <h1>Servermanager</h1>
+  <p id="hinweis">Melde dich mit deinem Konto an.</p>
+  <div class="reiter versteckt" id="reiter"><button class="aktiv" data-m="login">Anmelden</button><button data-m="registrieren">Konto erstellen</button></div>
+  <form id="f">
+    <label for="name">Benutzername</label><input id="name" autocomplete="username" required>
+    <label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" required>
+    <div id="wdh" class="versteckt"><label for="pw2">Passwort wiederholen</label><input id="pw2" type="password" autocomplete="new-password">
+      <div id="codefeld" class="versteckt"><label for="code">Einladungscode</label><input id="code" autocomplete="off"></div></div>
+    <button class="los" id="los">Anmelden</button>
+  </form>
+  <div id="info"></div>
+</div>
+<script>
+let modus = "login";
+const $ = s => document.querySelector(s);
+fetch("api/anmeldeinfo").then(r => r.json()).then(i => {
+  if (i.registrierung !== "code") return;
+  $("#reiter").classList.remove("versteckt"); $("#codefeld").classList.remove("versteckt");
+  $("#hinweis").textContent = "Melde dich an oder lege mit einem Einladungscode ein Konto an. Neue Konten muss ein Admin freischalten.";
+}).catch(() => {});
+document.querySelectorAll(".reiter button").forEach(b => b.onclick = () => {
+  modus = b.dataset.m;
+  document.querySelectorAll(".reiter button").forEach(x => x.classList.toggle("aktiv", x === b));
+  $("#wdh").classList.toggle("versteckt", modus === "login");
+  $("#pw").autocomplete = modus === "login" ? "current-password" : "new-password";
+  $("#los").textContent = modus === "login" ? "Anmelden" : "Konto erstellen";
+  $("#info").textContent = "";
+});
+$("#f").onsubmit = async e => {
+  e.preventDefault();
+  const info = $("#info"); info.className = ""; info.textContent = "…";
+  if (modus === "registrieren" && $("#pw").value !== $("#pw2").value) { info.className = "fehler"; info.textContent = "Die Passwörter stimmen nicht überein."; return; }
+  const r = await fetch("api/" + modus, { method:"POST", headers:{ "Content-Type":"application/json", "X-ARK-Monitor":"1" },
+    body: JSON.stringify({ name: $("#name").value.trim(), passwort: $("#pw").value, code: $("#code").value.trim() }) });
+  if (!r.ok) { info.className = "fehler"; info.textContent = await r.text(); return; }
+  if (modus === "login") { location.href = "/"; return; }
+  info.className = "ok"; info.textContent = (await r.json()).meldung;
+  $("#pw").value = $("#pw2").value = "";
+};
+</script>
+</body>
+</html>

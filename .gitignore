@@ -1,0 +1,11 @@
+# Persoenliche Daten und Laufzeitdateien – nie ins Repository
+Monitor/config.json
+Monitor/daten/
+Monitor/app_profil/
+Monitor/*.log
+Monitor/*.log.alt
+Monitor/ZUGANGSDATEN.txt
+Monitor/Zugang_*.txt
+*.bak
+*.tmp
+release/

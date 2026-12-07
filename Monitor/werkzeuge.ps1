@@ -604,6 +604,73 @@ function Update-FsInstallPfad($alt, $neu) {
         Write-Log "Umzug fertig: $($j.name) liegt jetzt in $($j.neu)$(if ($erg.altBleibt) { ", alter Ordner: $($erg.altBleibt)" })"
     }
 }
+# ---------- Discord-Benachrichtigungen (Webhook) ----------
+# Ereignisse werden aus den Log-Zeilen erkannt (Write-Log ruft Send-LogEreignis auf). Versand im Hintergrund.
+$DiscordEreignisse = [ordered]@{
+    absturz    = @{ name = "Absturz / Autostart"; farbe = 15158332; muster = '(Spiel-)?Absturz(/Autostart)?:|Abgestuerzt|Abgestürzt' }
+    haenger    = @{ name = "Hänger erkannt"; farbe = 15105570; muster = '(Spiel-)?Haenger:' }
+    update     = @{ name = "Update fertig"; farbe = 3066993; muster = '(Spiel-)?Update: .* fertig|MC-Installation .* fertig' }
+    fehler     = @{ name = "Fehler (Update, Backup, Installation)"; farbe = 15158332; muster = 'FEHLGESCHLAGEN|Backup .*: Fehler|Umzug .* FEHLGESCHLAGEN|Einrichtung .* fehlgeschlagen' }
+    start      = @{ name = "Server online"; farbe = 3066993; muster = 'ist bereit' }
+    stopp      = @{ name = "Server gestoppt"; farbe = 9807270; muster = 'sauber beendet|hart beendet|Eigenstopp: .* ist aus|Spiel-Stopp: .* ist aus' }
+    root       = @{ name = "Root-Neustart"; farbe = 10181046; muster = 'ROOT-NEUSTART|Wiederanlauf nach Root-Neustart|Root-Neustart abgebrochen' }
+    speicher   = @{ name = "Wenig Speicherplatz"; farbe = 15105570; muster = '^SPEICHERPLATZ:' }
+    sicherheit = @{ name = "Sicherheit (gesperrte Logins)"; farbe = 15158332; muster = 'Login gesperrt|Registrierung mit falschem Einladungscode' }
+    verwaltung = @{ name = "Verwaltung (Server angelegt, entfernt, umgezogen, Module)"; farbe = 3447003; muster = 'Server angelegt|Neuer Server .* angelegt|Server entfernt|Umzug fertig|Module geaendert' }
+}
+$DiscordStandard = @("absturz", "haenger", "update", "fehler", "root", "speicher", "sicherheit")
+$DiscordJobs = New-Object System.Collections.ArrayList
+function Get-DiscordKonfig {
+    $d = $K.Discord
+    @{ url = $(if ($d -and $d.url) { [string]$d.url } else { "" }); ereignisse = $(if ($d -and $null -ne $d.ereignisse) { @($d.ereignisse) } else { $DiscordStandard }); name = $(if ($d -and $d.name) { [string]$d.name } else { "Nightwish Servermanager" }) }
+}
+function Send-Discord($titel, $text, $farbe, [switch]$ohneLog) {
+    $dk = Get-DiscordKonfig; if (-not $dk.url) { return }
+    $body = ConvertTo-Json -Depth 5 -Compress @{ username = $dk.name; embeds = @(@{ title = $titel; description = ([string]$text).Substring(0, [math]::Min(1800, ([string]$text).Length)); color = $farbe; timestamp = (Get-Date).ToUniversalTime().ToString("o") }) }
+    $ps = [PowerShell]::Create()
+    [void]$ps.AddScript({ param($u, $b) [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { Invoke-RestMethod -Uri $u -Method Post -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($b)) -TimeoutSec 15 | Out-Null; "ok" } catch { "Fehler: $($_.Exception.Message)" } }).AddArgument($dk.url).AddArgument($body)
+    [void]$DiscordJobs.Add(@{ ps = $ps; handle = $ps.BeginInvoke() })
+}
+$script:DiscordBereit = $true
+function Send-LogEreignis($text) {
+    if ($text -like "Discord*") { return }
+    $dk = Get-DiscordKonfig; if (-not $dk.url) { return }
+    if ($text -match 'SaveWorld fehlgeschlagen') { return }   # kommt bei Backups oefter vor, das Backup laeuft trotzdem
+    foreach ($id in $DiscordEreignisse.Keys) { $e = $DiscordEreignisse[$id]
+        if ($text -match $e.muster) { if ($dk.ereignisse -contains $id) { Send-Discord $e.name ($text -replace '^SPEICHERPLATZ:\s*', '') $e.farbe }; return } }
+}
+function Invoke-DiscordAufsicht {
+    foreach ($j in @($DiscordJobs)) { if ($j.handle.IsCompleted) { $erg = try { ($j.ps.EndInvoke($j.handle) | Out-String).Trim() } catch { "Fehler" }; $j.ps.Dispose(); $DiscordJobs.Remove($j)
+        if ($erg -like "Fehler*") { Write-Log "Discord: Senden fehlgeschlagen ($erg)" } } }
+}
+# Speicherplatz-Waechter: unter Schwelle (config SpeicherWarnungGB, Standard 50 GB) einmal je Laufwerk und 6 Stunden melden
+$SpeicherGemeldet = @{}
+function Invoke-SpeicherWaechter {
+    if ($script:SpeicherNaechste -and (Get-Date) -lt $script:SpeicherNaechste) { return }; $script:SpeicherNaechste = (Get-Date).AddMinutes(10)
+    $grenze = [double](Get-KonfigWert "SpeicherWarnungGB" 50)
+    foreach ($d in @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue)) {
+        $frei = [math]::Round($d.FreeSpace / 1GB, 1)
+        if ($frei -lt $grenze) { if (-not $SpeicherGemeldet[$d.DeviceID] -or ((Get-Date) - $SpeicherGemeldet[$d.DeviceID]).TotalHours -ge 6) { $SpeicherGemeldet[$d.DeviceID] = Get-Date
+                Write-Log "SPEICHERPLATZ: Laufwerk $($d.DeviceID) $($d.VolumeName) hat nur noch $frei GB frei (Grenze $grenze GB)" } }
+        elseif ($SpeicherGemeldet[$d.DeviceID]) { $SpeicherGemeldet.Remove($d.DeviceID) }
+    }
+}
+function Invoke-DiscordApi($ctx, $darf, $ich) {
+    if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
+    if ($ctx.Request.HttpMethod -eq "GET") { $dk = Get-DiscordKonfig
+        Send-Json $ctx @{ gesetzt = [bool]$dk.url; urlKurz = $(if ($dk.url) { ($dk.url -replace '/[^/]{20,}$', '/••••••') } else { "" }); ereignisse = @($dk.ereignisse); name = $dk.name
+            alle = @($DiscordEreignisse.Keys | ForEach-Object { @{ id = $_; name = $DiscordEreignisse[$_].name } }); speicherGB = [double](Get-KonfigWert "SpeicherWarnungGB" 50) }; return }
+    $b = Read-Body $ctx
+    $d = if ($K.Discord) { $K.Discord } else { [pscustomobject]@{ url = ""; ereignisse = $DiscordStandard; name = "Nightwish Servermanager" } }
+    if ($null -ne $b.url) { $u = ([string]$b.url).Trim(); if ($u -and $u -notmatch '^https://(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)/api/webhooks/\d+/[\w\-]+$') { Send-Text $ctx 400 "Das ist keine Discord-Webhook-Adresse (https://discord.com/api/webhooks/…)"; return }; Set-Wert $d "url" $u }
+    if ($null -ne $b.ereignisse) { Set-Wert $d "ereignisse" @(@($b.ereignisse) | Where-Object { $DiscordEreignisse.Contains([string]$_) } | ForEach-Object { [string]$_ }) }
+    if ($b.name) { Set-Wert $d "name" ([string]$b.name).Trim() }
+    if ($K.PSObject.Properties["Discord"]) { $K.Discord = $d } else { $K | Add-Member -NotePropertyName Discord -NotePropertyValue $d }
+    if ($null -ne $b.speicherGB) { $g = [math]::Max(1, [double]$b.speicherGB); if ($K.PSObject.Properties["SpeicherWarnungGB"]) { $K.SpeicherWarnungGB = $g } else { $K | Add-Member -NotePropertyName SpeicherWarnungGB -NotePropertyValue $g } }
+    Save-Konfig
+    if ($b.test) { Send-Discord "Test" "Discord-Benachrichtigungen funktionieren. Ausgelöst von $ich." 3447003; Send-Json $ctx @{ meldung = "Gespeichert, Test-Nachricht wird gesendet" }; return }
+    Write-Log "Discord-Einstellungen geaendert von $ich"; Send-Json $ctx @{ meldung = "Gespeichert" }
+}
 # ---------- regelmaessig (aus Invoke-SpielAufsicht) ----------
 function Invoke-WerkzeugAufsicht {
     foreach ($s in @($SpielServer)) { $l = Get-SpielLauf $s.id
@@ -611,4 +678,5 @@ function Invoke-WerkzeugAufsicht {
     }
     try { Invoke-RootNeustart } catch { Write-Log "Root-Neustart Fehler: $($_.Exception.Message)" }
     try { Invoke-UmzugAufsicht } catch { Write-Log "Umzug-Aufsicht Fehler: $($_.Exception.Message)" }
+    try { Invoke-DiscordAufsicht; Invoke-SpeicherWaechter } catch { Write-Log "Discord/Speicher Fehler: $($_.Exception.Message)" }
 }

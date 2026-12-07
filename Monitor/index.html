@@ -222,6 +222,12 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
     <div class="panel">
       <div class="sm-grp" style="margin-bottom:14px"><h4>Module</h4><div class="klein" style="margin-bottom:6px">Ausgeschaltete Spiele verschwinden aus Menü, Dashboard und Rechten, und der Servermanager überwacht ihre Server nicht mehr. Die Server selbst und ihre Dateien bleiben unverändert.</div>
         <div class="bn-chips" id="modulListe"></div><div style="margin-top:8px"><button class="b primaer" id="modulSpeichern">Module speichern</button></div></div>
+      <div class="sm-grp" style="margin-bottom:14px"><h4>Discord-Benachrichtigungen</h4><div class="klein" style="margin-bottom:6px">Der Servermanager schickt ausgewählte Ereignisse an einen Discord-Kanal. Webhook anlegen: in Discord Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren.</div>
+        <div class="sm-zeile" style="align-items:center"><span>Webhook-URL</span><input id="dcUrl" placeholder="https://discord.com/api/webhooks/…" style="width:62%"></div>
+        <div class="sm-zeile" style="align-items:center"><span>Absendername</span><input id="dcName" style="width:62%"></div>
+        <div class="sm-zeile" style="align-items:center"><span>Warnen ab weniger als … GB frei</span><input id="dcGB" style="width:80px"></div>
+        <div class="bn-chips" id="dcEreignisse" style="margin:8px 0"></div>
+        <div style="display:flex;gap:8px"><button class="b primaer" id="dcSpeichern">Speichern</button><button class="b" id="dcTest">Test-Nachricht senden</button><button class="b rot" id="dcAus">Webhook entfernen</button></div></div>
       <div class="werkzeug"><button class="b primaer" id="bNeu">Neuer Benutzer</button></div>
       <p class="klein" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken setzen und speichern, um sie freizuschalten.
         Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Ein Spiel-Recht (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gibt vollen Zugriff auf dieses Spiel: Spieler, Nachrichten, Starten/Stoppen, Einstellungen, Backups, Mods und Dateien. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.<br>
@@ -279,7 +285,7 @@ async function ladeIch() {
   if (ich.sprache && window.nwSprache && ich.sprache !== nwSprache()) { nwSetzeSprache(ich.sprache); return; }
   $("#spracheWahl").value = window.nwSprache ? nwSprache() : "de";
   document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul))));
-  if (darf("admin")) ladeBenutzer();
+  if (darf("admin")) { ladeBenutzer(); ladeDiscord(); }
   $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin"));
 }
 $("#spracheWahl").onchange = async e => { const s = e.target.value; try { await post("api/sprache", { sprache: s }); } catch (err) {} nwSetzeSprache(s); };
@@ -323,6 +329,14 @@ document.addEventListener("click", async e => {
   try { await post("api/benutzer", daten); meldung(`${name}: ${aktion === "loeschen" ? "gelöscht" : "gespeichert"}`); ladeBenutzer(); }
   catch (err) { meldung(err.message, true); }
 });
+async function ladeDiscord() { try { const d = await api("api/discord"); $("#dcUrl").value = ""; $("#dcUrl").placeholder = d.gesetzt ? d.urlKurz : "https://discord.com/api/webhooks/…"; $("#dcName").value = d.name; $("#dcGB").value = d.speicherGB;
+  $("#dcEreignisse").innerHTML = d.alle.map(e => `<label class="bn-chip ${d.ereignisse.includes(e.id) ? "an" : ""}"><input type="checkbox" data-dc="${e.id}" ${d.ereignisse.includes(e.id) ? "checked" : ""}>${esc(e.name)}</label>`).join(""); } catch (e) {} }
+async function speichereDiscord(test, aus) { const b = { ereignisse: [...document.querySelectorAll("[data-dc]:checked")].map(c => c.dataset.dc), name: $("#dcName").value.trim(), speicherGB: Number($("#dcGB").value) || 50, test: !!test };
+  if (aus) b.url = ""; else if ($("#dcUrl").value.trim()) b.url = $("#dcUrl").value.trim();
+  try { meldung((await post("api/discord", b)).meldung); } catch (err) { meldung(err.message, true); } ladeDiscord(); }
+$("#dcSpeichern").onclick = () => speichereDiscord(false);
+$("#dcTest").onclick = () => speichereDiscord(true);
+$("#dcAus").onclick = async () => { if (await frage("Webhook entfernen? Dann werden keine Discord-Nachrichten mehr gesendet.")) speichereDiscord(false, true); };
 $("#modulSpeichern").onclick = async () => { const an = [...document.querySelectorAll("[data-modul-an]:checked")].map(c => c.dataset.modulAn);
   if (!an.length && !(await frage("Wirklich alle Module ausschalten?"))) return;
   try { meldung((await post("api/module", { an })).meldung); setTimeout(() => location.reload(), 600); } catch (err) { meldung(err.message, true); } };

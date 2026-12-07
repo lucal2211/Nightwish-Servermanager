@@ -94,6 +94,13 @@
   };
   // Satzteile (fuer zusammengesetzte Texte und Meldungen vom Server); laengste zuerst
   const TEILE = [
+    ["Der Servermanager schickt ausgewählte Ereignisse an einen Discord-Kanal. Webhook anlegen: in Discord Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren.", "The server manager sends selected events to a Discord channel. Create a webhook: in Discord edit channel → Integrations → Webhooks → New Webhook → Copy Webhook URL."],
+    ["Discord-Benachrichtigungen", "Discord notifications"], ["Absendername", "Sender name"], ["Warnen ab weniger als … GB frei", "Warn below … GB free"], ["Test-Nachricht senden", "Send test message"], ["Webhook entfernen", "Remove webhook"],
+    ["Webhook entfernen? Dann werden keine Discord-Nachrichten mehr gesendet.", "Remove the webhook? No more Discord messages will be sent."], ["Gespeichert, Test-Nachricht wird gesendet", "Saved, sending test message"],
+    ["Absturz / Autostart", "Crash / autostart"], ["Hänger erkannt", "Hang detected"], ["Update fertig", "Update finished"], ["Fehler (Update, Backup, Installation)", "Errors (update, backup, installation)"],
+    ["Server online", "Server online"], ["Server gestoppt", "Server stopped"], ["Wenig Speicherplatz", "Low disk space"], ["Sicherheit (gesperrte Logins)", "Security (blocked logins)"],
+    ["Verwaltung (Server angelegt, entfernt, umgezogen, Module)", "Management (servers added, removed, moved, modules)"], ["Webhook-URL", "Webhook URL"],
+    ["Das ist keine Discord-Webhook-Adresse", "This is not a Discord webhook address"],
     ["Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Ein Spiel-Recht (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gibt vollen Zugriff auf dieses Spiel: Spieler, Nachrichten, Starten/Stoppen, Einstellungen, Backups, Mods und Dateien. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.", "Every enabled user sees the dashboard and root usage. A game permission (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gives full access to that game: players, messages, start/stop, settings, backups, mods and files. Start passwords (set by the admin when creating or resetting) are shown here until the user changes their password."],
     ["= alles, dazu Benutzerverwaltung, Root-Server neu starten sowie Server anlegen, umziehen und entfernen", "= everything, plus user management, restarting the root server and adding, moving and removing servers"],
     ["Root-Neustart, Benutzer, Server anlegen/umziehen/entfernen", "Root restart, users, add/move/remove servers"], ["Nur für Admins", "Admins only"],

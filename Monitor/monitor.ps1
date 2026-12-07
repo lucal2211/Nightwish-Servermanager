@@ -16,6 +16,7 @@ New-Item -ItemType Directory -Force -Path $Daten, (Join-Path $Daten "zaehlung") 
 function Write-Log($text) {
     $zeile = "[{0:yyyy-MM-dd HH:mm:ss}] {1}" -f (Get-Date), $text
     try { Add-Content -LiteralPath $LogDatei -Value $zeile -Encoding UTF8 } catch {}
+    if ($script:DiscordBereit) { try { Send-LogEreignis $text } catch {} }
     # Log klein halten
     try { if ((Get-Item -LiteralPath $LogDatei).Length -gt 5MB) { Move-Item -LiteralPath $LogDatei "$LogDatei.alt" -Force } } catch {}
 }
@@ -1089,6 +1090,7 @@ function Invoke-Anfrage($ctx) {
                 default { Send-Text $ctx 400 "Unbekannte Aktion"; return }
             }
             Save-Benutzer; Send-Json $ctx @{ ok = $true }; return }
+        '^/api/discord$' { Invoke-DiscordApi $ctx $darf $ich; return }
         '^/api/rootneustart$' {
             if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
             if ($ctx.Request.HttpMethod -eq "GET") { Send-Json $ctx @{ geplant = (Get-RootNeustartStatus) }; return }

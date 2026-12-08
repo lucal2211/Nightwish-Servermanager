@@ -81,12 +81,14 @@ Planned, roughly in this order. Ideas and votes are welcome in the issues.
 - [x] Action log: who started, stopped or changed what and when
 - [x] Two-factor sign-in
 - [x] Port check: listening ports and Windows firewall (router forwarding cannot be seen from inside)
+- [x] Self-update from inside the manager (checks GitHub, installs on click, checksum verified)
 
 **Pro features**
 - [x] Automatic Steam Workshop mod updates with player warning and restart
 - [x] Discord bot: start, stop and check servers from Discord
 - [x] Off-site backups (NAS, SFTP, S3 / Backblaze)
 - [x] Multiple machines: manage several Windows hosts from one manager
+- [ ] Customizable status page for large communities: own logo, colors, background and texts, server groups and order, extra info per server (mods, rules, connect button), custom CSS
 
 ## Requirements
 

@@ -992,7 +992,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         "/api/anmeldeinfo" { Send-Json $ctx @{ registrierung = $(if (Test-Pro) { $RegModus } else { "aus" }) }; return $true }
         # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
         # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
-        "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and -not $K.ProFreigabe) { try { $proBis = ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } catch {} }
+        "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and -not $K.ProFreigabe) { try { $proBis = if ([string]$K.Lizenz.typ -eq "signiert") { if ([string]$K.Lizenz.bis -eq "unbegrenzt") { $null } else { ([datetime]::ParseExact([string]$K.Lizenz.bis, "yyyy-MM-dd", $null)).ToString("s") } } else { ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } } catch {} }
             Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl", "zweifaktor", "geplant", "statusseite", "ports", "aktionen"); spiele = @($SpielRechte) }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()
@@ -1512,7 +1512,7 @@ function Invoke-Anfrage($ctx) {
         '^/api/status$' {
             $liste = @($Status.Keys | Sort-Object | ForEach-Object { $Status[$_] })
             if (-not $darf.spieler) {   # ohne Spieler-Recht nur Namen, keine IDs
-                $liste = @($liste | ForEach-Object { $c = [ordered]@{}; foreach ($k in $_.Keys) { $c[$k] = $_[$k] }
+                $liste = @($liste | ForEach-Object { $c = [ordered]@{}; foreach ($feld in $_.Keys) { $c[$feld] = $_[$feld] }
                     $c.spieler = @($_.spieler | ForEach-Object { @{ name = $_.name; seit = $_.seit } }); $c }) }
             Send-Json $ctx ([ordered]@{ zeit = (Get-Date).ToString("s"); abfrage = $K.AbfrageSekunden; server = $liste }); return }
         '^/api/verlauf$' {

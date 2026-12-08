@@ -62,10 +62,11 @@ final class Api {
         return try await send(req)
     }
 
-    private func send(_ req: URLRequest) async throws -> Data {
+    /// `signingIn`: a 401 from api/login means wrong password or code; keep the server's text instead of "not signed in".
+    private func send(_ req: URLRequest, signingIn: Bool = false) async throws -> Data {
         let (data, resp) = try await session.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if code == 401 { throw ApiError.notLoggedIn }
+        if code == 401 && !signingIn { throw ApiError.notLoggedIn }
         guard (200..<300).contains(code) else { throw ApiError.http(code, String(data: data, encoding: .utf8) ?? "") }
         return data
     }
@@ -77,8 +78,17 @@ final class Api {
 
     // MARK: Session
 
-    func login(user: String, password: String) async throws {
-        _ = try await post("api/login", ["name": user, "passwort": password])
+    /// Returns true when two-factor sign-in is on and the 6-digit code is still needed (no session yet).
+    func login(user: String, password: String, code: String? = nil) async throws -> Bool {
+        var body: [String: Any] = ["name": user, "passwort": password]
+        if let c = code?.trimmingCharacters(in: .whitespaces), !c.isEmpty { body["code"] = c }
+        var req = URLRequest(url: try url("api/login"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("1", forHTTPHeaderField: "X-ARK-Monitor")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let answer = try Self.json(try await send(req, signingIn: true)) as? [String: Any]
+        return (answer?["zweiFaktor"] as? Bool) == true
     }
 
     func logout() async { _ = try? await post("api/logout", [:]) }

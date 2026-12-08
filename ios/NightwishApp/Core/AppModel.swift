@@ -18,6 +18,8 @@ final class AppModel: ObservableObject {
     @Published var lastError: String?
     @Published var loading = false
     @Published var lastUpdate: Date?
+    /// Two-factor sign-in is on for this account: the login screen asks for the 6-digit code.
+    @Published var needsCode = false
 
     private(set) var api: Api?
     private var refreshTask: Task<Void, Never>?
@@ -44,14 +46,18 @@ final class AppModel: ObservableObject {
         return URL(string: s)
     }
 
-    func signIn(url raw: String, user: String, password: String) async {
+    func signIn(url raw: String, user: String, password: String, code: String = "") async {
         lastError = nil
         guard let u = AppModel.normalize(raw) else { lastError = ApiError.badURL.localizedDescription; return }
         let a = Api(baseURL: u)
         loading = true
         defer { loading = false }
         do {
-            try await a.login(user: user, password: password)
+            if try await a.login(user: user, password: password, code: needsCode ? code : nil) {
+                needsCode = true
+                return
+            }
+            needsCode = false
             serverURL = u.absoluteString
             userName = user
             Keychain.save(password, account: user)
@@ -73,15 +79,33 @@ final class AppModel: ObservableObject {
         servers = []
         permissions = Permissions()
         backend = .legacy
+        needsCode = false
         signedIn = false
         api = nil
     }
 
     /// Re-login silently with the stored password (session cookie expired or server restarted).
+    /// With two-factor sign-in that is not possible: back to the login screen, which asks for the code.
     private func relogin() async -> Bool {
         guard let a = api, let pw = Keychain.load(account: userName) else { return false }
-        do { try await a.login(user: userName, password: pw); return true } catch { lastError = error.localizedDescription; return false }
+        do {
+            if try await a.login(user: userName, password: pw) {
+                refreshTask?.cancel()
+                needsCode = true
+                signedIn = false
+                lastError = L("Your session has expired. Please enter the code from your authenticator app.",
+                              "Deine Sitzung ist abgelaufen. Bitte gib den Code aus deiner Authenticator-App ein.")
+                return false
+            }
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
     }
+
+    /// Password stored for the current user, to fill the login screen after the session expired.
+    var storedPassword: String { Keychain.load(account: userName) ?? "" }
 
     /// Runs an API call and signs in again once if the session has expired.
     func call<T>(_ op: (Api) async throws -> T) async throws -> T {

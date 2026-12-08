@@ -140,7 +140,7 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
     <div><b id="kSpitze">–</b><span>Spitze 24 h</span></div>
     <div><b id="kZeit">–</b><span>Stand</span></div>
   </div>
-  <div class="nutzer"><span id="ichName"></span><select id="spracheWahl" class="kein-i18n" title="Sprache / Language" style="padding:4px 6px"><option value="de">DE</option><option value="en">EN</option></select><button class="b" id="zweiFaktor" title="Zwei-Faktor-Anmeldung">2FA</button><button class="b" id="pwAendern">Passwort</button><button class="b" id="abmelden">Abmelden</button></div>
+  <div class="nutzer"><button class="b primaer versteckt" id="updateKnopf" title="Neue Version des Servermanagers verfügbar">Update verfügbar</button><span id="ichName"></span><select id="spracheWahl" class="kein-i18n" title="Sprache / Language" style="padding:4px 6px"><option value="de">DE</option><option value="en">EN</option></select><button class="b" id="zweiFaktor" title="Zwei-Faktor-Anmeldung">2FA</button><button class="b" id="pwAendern">Passwort</button><button class="b" id="abmelden">Abmelden</button></div>
 </header>
 <nav>
   <button data-seite="dashboard" class="aktiv">Dashboard</button>
@@ -241,6 +241,7 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
       <div class="sm-grp" style="margin-bottom:14px"><h4>Module</h4><div class="klein" style="margin-bottom:6px">Ausgeschaltete Spiele verschwinden aus Menü, Dashboard und Rechten, und der Servermanager überwacht ihre Server nicht mehr. Die Server selbst und ihre Dateien bleiben unverändert.</div>
         <div class="bn-chips" id="modulListe"></div><div style="margin-top:8px"><button class="b primaer" id="modulSpeichern">Module speichern</button></div></div>
       <div class="sm-grp" style="margin-bottom:14px" id="proBox"><h4>Pro-Version</h4><div id="proInhalt" class="klein">wird geladen…</div></div>
+      <div class="sm-grp" style="margin-bottom:14px" id="updateBox"><h4>Servermanager-Update</h4><div id="updateInhalt" class="klein">wird geladen…</div></div>
       <div class="sm-grp nur-pro" style="margin-bottom:14px"><h4>Discord-Benachrichtigungen</h4><div class="klein" style="margin-bottom:6px">Der Servermanager schickt ausgewählte Ereignisse an einen Discord-Kanal. Webhook anlegen: in Discord Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren.</div>
         <div class="sm-zeile" style="align-items:center"><span>Webhook-URL</span><input id="dcUrl" placeholder="https://discord.com/api/webhooks/…" style="width:62%"></div>
         <div class="sm-zeile" style="align-items:center"><span>Absendername</span><input id="dcName" style="width:62%"></div>
@@ -311,7 +312,7 @@ async function ladeIch() {
   $("#spracheWahl").value = window.nwSprache ? nwSprache() : "de";
   document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul)) || (!!b.dataset.pro && !ich.pro)));
   document.querySelectorAll(".nur-pro").forEach(x => x.classList.toggle("versteckt", !ich.pro));
-  if (darf("admin")) { ladeModule(); ladePro(); ladeEinstellungen(); if (ich.pro) { ladeBenutzer(); ladeDiscord(); } }
+  if (darf("admin")) { ladeModule(); ladePro(); ladeUpdate(); ladeEinstellungen(); if (ich.pro) { ladeBenutzer(); ladeDiscord(); } }
   $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin"));
 }
 $("#spracheWahl").onchange = async e => { const s = e.target.value; try { await post("api/sprache", { sprache: s }); } catch (err) {} nwSetzeSprache(s); };
@@ -339,6 +340,40 @@ async function ladePro() { const el = $("#proInhalt");
   el.innerHTML = (l.pro ? `<span class="badge gruen">Pro</span> aktiv · Schlüssel <code>${esc(l.schluessel)}</code> · zuletzt geprüft ${zeit(l.geprueft)}`
       : `${l.schluessel ? `<span class="badge rot">Lizenz ${esc(l.info || l.status || "ungültig")}</span> ` : ""}${PRO_TEXT}${link}`)
     + `<div style="display:flex;gap:8px;margin-top:8px">${l.schluessel ? `<button class="b rot" id="proEntfernen">Lizenz entfernen</button>` : `<input id="proSchluessel" placeholder="Lizenzschlüssel" style="flex:1" autocomplete="off"><button class="b primaer" id="proAktivieren">Aktivieren</button>`}</div>`; }
+// ---------- Update des Servermanagers (Admin) ----------
+let updateWarte = null;
+async function ladeUpdate(neu = false) { const el = $("#updateInhalt"); if (!el) return;
+  let d; try { d = await api("api/managerupdate" + (neu ? "?neu=1" : "")); } catch (e) { el.textContent = e.message; return; }
+  const i = d.info || {}, st = d.status, laeuft = st && (st.phase === "laden" || st.phase === "installieren") && (Date.now() - new Date(st.zeit)) < 15 * 60000;
+  $("#updateKnopf").classList.toggle("versteckt", !i.verfuegbar || laeuft);
+  let h = `Installiert: <b>${esc(i.aktuell)}</b>${i.edition === "pro" ? " (Pro)" : ""}`;
+  if (i.fehler) h += ` · <span class="badge rot">Prüfung fehlgeschlagen</span> <span title="${esc(i.fehler)}">GitHub nicht erreichbar</span>`;
+  else if (i.verfuegbar) h += ` · <span class="badge gruen">Neu: ${esc(i.neueste)}</span>${i.datum ? ` vom ${zeit(i.datum)}` : ""} · <a href="${esc(i.seite)}" target="_blank" rel="noopener">Änderungen ansehen</a>`;
+  else if (i.neueste) h += ` · aktuell (neueste Version ${esc(i.neueste)})`;
+  if (laeuft) h += `<div style="margin-top:8px"><span class="badge">${st.phase === "laden" ? "wird heruntergeladen" : "wird installiert"}</span> ${esc(st.meldung)}</div>`;
+  else if (st && st.phase === "fehler" && (Date.now() - new Date(st.zeit)) < 24 * 3600000) h += `<div style="margin-top:8px"><span class="badge rot">Letztes Update fehlgeschlagen</span> ${esc(st.meldung)}</div>`;
+  else if (st && st.phase === "fertig" && st.version === i.aktuell && (Date.now() - new Date(st.zeit)) < 24 * 3600000) h += `<div style="margin-top:8px"><span class="badge gruen">Update auf ${esc(st.version)} erfolgreich</span></div>`;
+  if (i.verfuegbar && !i.installierbar && !i.fehler) h += `<div style="margin-top:8px">${i.edition === "pro" ? "Das Pro-Setup gibt es nicht auf GitHub. Lade es über deinen Kauf-Link und starte es, deine Daten bleiben erhalten." : "Zu dieser Version gibt es noch kein Setup zum Herunterladen."}</div>`;
+  h += `<div style="display:flex;gap:8px;margin-top:8px">${i.installierbar && !laeuft ? `<button class="b primaer" id="updateInstallieren">Jetzt auf ${esc(i.neueste)} aktualisieren</button>` : ""}<button class="b" id="updatePruefen">Jetzt prüfen</button></div>`;
+  h += `<div class="klein" style="margin-top:6px">Der Servermanager prüft alle 6 Stunden auf GitHub, ob es eine neue Version gibt. Installiert wird nur, wenn du es hier startest. Einstellungen, Benutzer und Daten bleiben erhalten, laufende Spielserver laufen weiter.</div>`;
+  el.innerHTML = h;
+  clearTimeout(updateWarte); if (laeuft) updateWarte = setTimeout(() => ladeUpdate(), 5000);
+}
+async function warteAufNeustart(alt) {
+  // Waehrend des Updates ist der Manager kurz weg; danach mit neuer Version Seite neu laden.
+  for (let n = 0; n < 60; n++) { await new Promise(r => setTimeout(r, 5000));
+    try { const d = await api("api/managerupdate"); if (d.info && d.info.aktuell !== alt) { meldung("Update installiert: " + d.info.aktuell); setTimeout(() => location.reload(), 1500); return; }
+      if (d.status && d.status.phase === "fehler") { meldung(d.status.meldung, true); ladeUpdate(); return; } } catch (e) {} }
+  ladeUpdate();
+}
+document.addEventListener("click", async e => {
+  if (e.target.id === "updateKnopf") { document.querySelector('[data-seite=benutzer]')?.click(); setTimeout(() => $("#updateBox")?.scrollIntoView({ behavior: "smooth", block: "center" }), 100); return; }
+  if (e.target.id === "updatePruefen") { e.target.disabled = true; await ladeUpdate(true); return; }
+  if (e.target.id === "updateInstallieren") {
+    if (!await frage("Servermanager jetzt aktualisieren? Die Weboberfläche ist dabei ein bis zwei Minuten nicht erreichbar. Laufende Spielserver laufen weiter, ein gerade laufendes Spielserver-Update wird aber abgebrochen.")) return;
+    e.target.disabled = true; const alt = (await api("api/managerupdate")).info.aktuell;
+    try { meldung((await post("api/managerupdate", { aktion: "installieren" })).meldung); ladeUpdate(); warteAufNeustart(alt); } catch (err) { meldung(err.message, true); e.target.disabled = false; } return; }
+});
 document.addEventListener("click", async e => {
   if (e.target.id === "proAktivieren") { const s = $("#proSchluessel").value.trim(); if (!s) return; e.target.disabled = true;
     try { meldung((await post("api/lizenz", { schluessel: s })).meldung); setTimeout(() => location.reload(), 1200); } catch (err) { meldung(err.message, true); e.target.disabled = false; } return; }

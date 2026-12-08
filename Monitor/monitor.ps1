@@ -304,6 +304,67 @@ function Confirm-SteamCmd {
     Expand-Archive -LiteralPath $zip -DestinationPath $ordner -Force; Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
     if (-not (Test-Path -LiteralPath $SteamCmdPruef)) { throw "SteamCMD konnte nicht heruntergeladen werden" }
 }
+
+# ---------- Update des Servermanagers selbst ----------
+# Prueft hoechstens alle 6 Stunden die neueste Version auf GitHub. Installiert wird nur auf Knopfdruck eines Admins:
+# update.ps1 laeuft als eigener Prozess (ueber WMI, gehoert nicht zur geplanten Aufgabe), laedt das Setup, prueft die
+# SHA-256 und installiert still. Das Setup haelt den Manager an, ersetzt die Dateien (config.json und daten\ bleiben)
+# und startet ihn neu. Spielserver laufen dabei weiter, weil sie ebenfalls ueber WMI gestartet werden.
+$UpdateRepo = "lucal2211/Nightwish-Servermanager"
+$UpdateOrdner = Join-Path $Daten "update"
+$script:UpdateInfo = $null; $script:UpdateZeit = [datetime]::MinValue; $script:UpdateAsset = $null
+function Get-ManagerVersion {
+    $d = Join-Path $Basis "version.txt"
+    if (Test-Path -LiteralPath $d) { $v = ([IO.File]::ReadAllText($d)).Trim(); if ($v -match '^\d+(\.\d+){1,3}$') { return $v } }
+    return "0.0.0"
+}
+function Get-ManagerEdition { if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" } }
+function Get-ManagerUpdate([switch]$Neu) {
+    if (-not $Neu -and $script:UpdateInfo -and ((Get-Date) - $script:UpdateZeit).TotalHours -lt 6) { return $script:UpdateInfo }
+    $akt = Get-ManagerVersion; $ed = Get-ManagerEdition
+    $info = [ordered]@{ aktuell = $akt; edition = $ed; neueste = $null; verfuegbar = $false; installierbar = $false; seite = "https://github.com/$UpdateRepo/releases"; notizen = ""; datum = $null; fehler = $null; geprueft = (Get-Date).ToString("s") }
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $r = Invoke-RestMethod "https://api.github.com/repos/$UpdateRepo/releases/latest" -Headers @{ "User-Agent" = "Nightwish-Servermanager"; "Accept" = "application/vnd.github+json" } -TimeoutSec 10 -UseBasicParsing
+        $tag = ([string]$r.tag_name).TrimStart("v", "V")
+        $info.neueste = $tag; $info.seite = [string]$r.html_url; $info.datum = [string]$r.published_at
+        $info.notizen = $(if ($r.body) { $t = [string]$r.body; if ($t.Length -gt 4000) { $t.Substring(0, 4000) + " …" } else { $t } } else { "" })
+        $neuer = $false; try { $neuer = [version]$tag -gt [version]$akt } catch {}
+        $info.verfuegbar = $neuer
+        $muster = $(if ($ed -eq "pro") { '^NightwishServermanagerPro-Setup-[\d.]+\.exe$' } else { '^NightwishServermanager-Setup-[\d.]+\.exe$' })
+        $a = @(foreach ($x in $r.assets) { $x }) | Where-Object { [string]$_.name -match $muster } | Select-Object -First 1
+        if ($a -and ([string]$a.browser_download_url) -like "https://github.com/$UpdateRepo/releases/download/*") {
+            $script:UpdateAsset = @{ url = [string]$a.browser_download_url; sha256 = $(if ([string]$a.digest -match '^sha256:([0-9a-fA-F]{64})$') { $Matches[1] } else { "" }); name = [string]$a.name }
+            $info.installierbar = $neuer
+        } else { $script:UpdateAsset = $null }
+    } catch { $info.fehler = $_.Exception.Message }
+    $script:UpdateInfo = $info; $script:UpdateZeit = Get-Date
+    return $info
+}
+function Get-ManagerUpdateStatus {
+    $d = Join-Path $UpdateOrdner "status.json"
+    if (Test-Path -LiteralPath $d) { try { return (Get-Content -LiteralPath $d -Raw -Encoding UTF8 | ConvertFrom-Json) } catch {} }
+    return $null
+}
+function Start-ManagerUpdate([string]$wer) {
+    $info = Get-ManagerUpdate -Neu
+    if ($info.fehler) { throw "GitHub ist gerade nicht erreichbar: $($info.fehler)" }
+    if (-not $info.verfuegbar) { throw "Du hast schon die neueste Version ($($info.aktuell))." }
+    if (-not $info.installierbar -or -not $script:UpdateAsset) {
+        if ($info.edition -eq "pro") { throw "Das Pro-Setup gibt es nicht auf GitHub. Lade das Pro-Setup $($info.neueste) über deinen Kauf-Link und starte es, deine Daten bleiben erhalten." }
+        throw "Zu Version $($info.neueste) gibt es noch kein Setup zum Herunterladen." }
+    $st = Get-ManagerUpdateStatus
+    if ($st -and ([string]$st.phase) -in "laden", "installieren" -and $st.zeit -and ((Get-Date) - [datetime]$st.zeit).TotalMinutes -lt 15) { throw "Das Update läuft bereits." }
+    New-Item -ItemType Directory -Force -Path $UpdateOrdner | Out-Null
+    $skript = Join-Path $Basis "update.ps1"
+    if (-not (Test-Path -LiteralPath $skript)) { throw "update.ps1 fehlt im Monitor-Ordner" }
+    $a = $script:UpdateAsset
+    $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$skript`" -Url `"$($a.url)`" -Sha256 `"$($a.sha256)`" -Ordner `"$UpdateOrdner`" -Version `"$($info.neueste)`" -Von `"$($wer -replace '[^\w.\-]', '')`""
+    $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $UpdateOrdner }
+    if ($r.ReturnValue -ne 0) { throw "Update-Prozess konnte nicht gestartet werden (Code $($r.ReturnValue))" }
+    Write-Log "Servermanager-Update auf $($info.neueste) gestartet von $wer"
+    return "Update auf $($info.neueste) gestartet. Der Servermanager startet in ein bis zwei Minuten neu, deine Spielserver laufen weiter."
+}
 $SteamInfo = @{ build = $null; zeit = $null; proz = $null; datei = (Join-Path $Daten "steam_info.txt"); naechste = (Get-Date).AddMinutes(2) }
 # letzten bekannten Steam-Build gleich beim Start uebernehmen, damit die Anzeige "aktuell/Update" sofort stimmt
 try { $m0 = [regex]::Match([string](Get-Content -LiteralPath $SteamInfo.datei -Raw -ErrorAction Stop), '"branches"\s*\{\s*"public"\s*\{\s*"buildid"\s*"(\d+)"'); if ($m0.Success) { $SteamInfo.build = $m0.Groups[1].Value; $SteamInfo.zeit = (Get-Item -LiteralPath $SteamInfo.datei).LastWriteTime } } catch {}
@@ -993,7 +1054,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
         # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
         "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and -not $K.ProFreigabe) { try { $proBis = if ([string]$K.Lizenz.typ -eq "signiert") { if ([string]$K.Lizenz.bis -eq "unbegrenzt") { $null } else { ([datetime]::ParseExact([string]$K.Lizenz.bis, "yyyy-MM-dd", $null)).ToString("s") } } else { ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } } catch {} }
-            Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl", "zweifaktor", "geplant", "statusseite", "ports", "aktionen"); spiele = @($SpielRechte) }; return $true }
+            Send-Json $ctx @{ produkt = "Nightwish Servermanager"; version = (Get-ManagerVersion); api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl", "zweifaktor", "geplant", "statusseite", "ports", "aktionen"); spiele = @($SpielRechte) }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()
             if (($sperrIp -and (Test-Gesperrt $Fehlversuche $sperrIp 5)) -or (Test-Gesperrt $FehlNamen $nameKey 10)) {
@@ -1067,7 +1128,14 @@ function Invoke-Anfrage($ctx) {
     if ($pfad -like "/api/spiel/*") { Invoke-SpielApi $ctx $pfad $ich $darf $q; return }
     if ($ctx.Request.Url.AbsolutePath -like "/fs25web*") { if (-not ($darf.fs25 -and $darf.servermanager)) { Send-Text $ctx 403 "Dafür brauchst du die Rechte FS25 und Verwalten"; return }; Invoke-FsProxy $ctx $ich; return }
     switch -Regex ($pfad) {
-        '^/api/ich$' { Send-Json $ctx @{ name = $ich; rechte = @($AlleRechte | Where-Object { $darf[$_] }); aus = @($SpielRechte | Where-Object { -not (Test-Modul $_) }); pro = [bool](Test-Pro); edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); proLink = [string](Get-KonfigWert "ProLink" ""); pfade = @{ server = $ServerBasis; ark = $ArkBasis }; sprache = $(if ($Benutzer[$ich].sprache) { $Benutzer[$ich].sprache } else { Get-KonfigWert "StandardSprache" "en" }) }; return }
+        '^/api/ich$' { Send-Json $ctx @{ name = $ich; version = (Get-ManagerVersion); rechte = @($AlleRechte | Where-Object { $darf[$_] }); aus = @($SpielRechte | Where-Object { -not (Test-Modul $_) }); pro = [bool](Test-Pro); edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); proLink = [string](Get-KonfigWert "ProLink" ""); pfade = @{ server = $ServerBasis; ark = $ArkBasis }; sprache = $(if ($Benutzer[$ich].sprache) { $Benutzer[$ich].sprache } else { Get-KonfigWert "StandardSprache" "en" }) }; return }
+        '^/api/managerupdate$' {
+            if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
+            if ($ctx.Request.HttpMethod -eq "GET") { $neu = [string]$ctx.Request.QueryString["neu"] -eq "1"
+                Send-Json $ctx @{ info = (Get-ManagerUpdate -Neu:$neu); status = (Get-ManagerUpdateStatus) }; return }
+            $b = Read-Body $ctx
+            if ([string]$b.aktion -ne "installieren") { Send-Text $ctx 400 "Unbekannte Aktion"; return }
+            try { Send-Json $ctx @{ meldung = (Start-ManagerUpdate $ich) } } catch { Send-Text $ctx 400 $_.Exception.Message }; return }
         '^/api/sprache$' { $b = Read-Body $ctx; $sp = [string]$b.sprache; if ($sp -notin "de", "en") { Send-Text $ctx 400 "de oder en"; return }
             $e = $Benutzer[$ich]; if ($e -is [hashtable] -or $e -is [Collections.Specialized.OrderedDictionary]) { $e["sprache"] = $sp } else { $e | Add-Member -NotePropertyName sprache -NotePropertyValue $sp -Force }; Save-Benutzer; Send-Json $ctx @{ ok = $true }; return }
         '^/api/module$' {

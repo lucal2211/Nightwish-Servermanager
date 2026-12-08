@@ -4,6 +4,13 @@
 // Logs, Konsolen, Editoren und Eingabefelder werden nie angefasst.
 (function () {
   const EXAKT = { "Aktivieren": "Activate",
+    "Servermanager-Update": "Server manager update", "Update verfügbar": "Update available", "Jetzt prüfen": "Check now", "Installiert:": "Installed:",
+    "Prüfung fehlgeschlagen": "Check failed", "GitHub nicht erreichbar": "GitHub not reachable", "Änderungen ansehen": "View changes",
+    "wird heruntergeladen": "downloading", "wird installiert": "installing", "Letztes Update fehlgeschlagen": "Last update failed",
+    "Zu dieser Version gibt es noch kein Setup zum Herunterladen.": "There is no setup to download for this version yet.",
+    "Das Pro-Setup gibt es nicht auf GitHub. Lade es über deinen Kauf-Link und starte es, deine Daten bleiben erhalten.": "The Pro setup is not on GitHub. Download it via your purchase link and run it; your data is kept.",
+    "Der Servermanager prüft alle 6 Stunden auf GitHub, ob es eine neue Version gibt. Installiert wird nur, wenn du es hier startest. Einstellungen, Benutzer und Daten bleiben erhalten, laufende Spielserver laufen weiter.": "The server manager checks GitHub for a new version every 6 hours. It only installs when you start it here. Settings, users and data are kept, and running game servers keep running.",
+    "Servermanager jetzt aktualisieren? Die Weboberfläche ist dabei ein bis zwei Minuten nicht erreichbar. Laufende Spielserver laufen weiter, ein gerade laufendes Spielserver-Update wird aber abgebrochen.": "Update the server manager now? The web interface will be unavailable for one to two minutes. Running game servers keep running, but a game server update in progress is cancelled.",
     "Abbrechen": "Cancel", "Abmelden": "Log out", "Admin": "Admin", "Adresse": "Address", "Aktiv": "Active", "Aktiv auf": "Active on",
     "Aktualisieren": "Refresh", "Aktualisiert": "Updated", "aktuell": "up to date", "alle": "all", "alle 5 s aktualisieren": "refresh every 5 s",
     "Alle Kacheln sind schon auf deinem Dashboard.": "All tiles are already on your dashboard.", "Alle laufenden Server": "All running servers",
@@ -204,7 +211,7 @@
     ["Wie viele Minuten Vorwarnung?", "How many minutes of warning?"], ["Achtung:", "Warning:"], 
     ["eine Ebene hoch", "one level up"], ["Serverordner", "Server folder"], ["Datenordner", "Data folder"], ["Ordner ist leer.", "Folder is empty."]
   ];
-  const MUSTER = [[/(\d\d:\d\d) Uhr/g, "$1"], [/(\d+) Spieler\b/g, "$1 players"], [/(\d+) % von (\d+) GB/g, "$1 % of $2 GB"], [/\bNetzwerk /g, "Network "], [/(\d+) von (\d+) Mods aktiv/g, "$1 of $2 mods active"], [/(\d+) T (\d+) h/g, "$1 d $2 h"], [/(\d+) Tage/g, "$1 days"], [/(\d+) Stunden/g, "$1 hours"], [/(\d+) von (\d+) aktiv/g, "$1 of $2 active"], [/(\d+) Stück/g, "$1 items"], [/(\d+) von (\d+) online/g, "$1 of $2 online"]];
+  const MUSTER = [[/^Neu: ([\d.]+)$/, "New: $1"], [/Jetzt auf ([\d.]+) aktualisieren/, "Update to $1 now"], [/aktuell \(neueste Version ([\d.]+)\)/, "up to date (latest version $1)"], [/Update auf ([\d.]+) erfolgreich/, "Updated to $1"], [/Update installiert: ([\d.]+)/, "Update installed: $1"], [/(\d\d:\d\d) Uhr/g, "$1"], [/(\d+) Spieler\b/g, "$1 players"], [/(\d+) % von (\d+) GB/g, "$1 % of $2 GB"], [/\bNetzwerk /g, "Network "], [/(\d+) von (\d+) Mods aktiv/g, "$1 of $2 mods active"], [/(\d+) T (\d+) h/g, "$1 d $2 h"], [/(\d+) Tage/g, "$1 days"], [/(\d+) Stunden/g, "$1 hours"], [/(\d+) von (\d+) aktiv/g, "$1 of $2 active"], [/(\d+) Stück/g, "$1 items"], [/(\d+) von (\d+) online/g, "$1 of $2 online"]];
   const NIE = new Set(["SCRIPT", "STYLE", "PRE", "CODE", "TEXTAREA", "INPUT"]);
   let sprache = localStorage.getItem("nw_sprache") || "en";   // Hauptsprache Englisch; Deutsch pro Benutzer umschaltbar
   const teileSort = TEILE.slice().sort((a, b) => b[0].length - a[0].length).filter(([d]) => d.length >= 4);

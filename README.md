@@ -105,6 +105,8 @@ Planned, roughly in this order. Ideas and votes are welcome in the issues.
 
 Running a newer Setup.exe over an existing installation updates it; configuration, users and data are kept. Uninstall via *Settings → Apps*.
 
+**Updates from inside the manager:** under *Settings → Server manager update* the manager shows your version and checks GitHub every 6 hours for a newer release. Nothing is installed automatically: an admin clicks *Update now*, the manager downloads the Setup.exe from the GitHub release, checks its SHA-256 checksum and installs it silently. The web interface is gone for a minute or two; configuration, users, data and running game servers are not touched.
+
 ### Option 2: PowerShell script
 
 1. Download the repository (*Code → Download ZIP*) and extract it.
@@ -150,6 +152,8 @@ Monitor\             the application (PowerShell + HTML)
   steamspiele.ps1    Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust
   funktionen.ps1     scheduled commands, action log, two-factor sign-in, port check, status page
   werkzeuge.ps1      files, mods, installers, moving servers
+  update.ps1         self-update: downloads the release setup, checks SHA-256, installs silently
+  version.txt        installed version (written by the setup build)
   index.html, login.html, status.html, i18n.js, bilder\, vorlagen\
   daten\             (created at runtime) users, sessions, server lists – never committed
 ```
@@ -160,4 +164,4 @@ Building the Setup.exe: install [Inno Setup 6](https://jrsoftware.org/isdl.php) 
 
 ## Deutsch (Kurzfassung)
 
-Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust). Dazu kostenlos: geplante Befehle, öffentliche Statusseite, Aktionsprotokoll, Zwei-Faktor-Anmeldung und Port-Prüfung. Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Dabei wird kein Spielserver heruntergeladen, erst wenn du unter *Neuer Server* einen anlegst. Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen und Discord-Bot, externe Backups, mehrere Rechner, automatische Workshop-Updates, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein.
+Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust). Dazu kostenlos: geplante Befehle, öffentliche Statusseite, Aktionsprotokoll, Zwei-Faktor-Anmeldung und Port-Prüfung. Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Dabei wird kein Spielserver heruntergeladen, erst wenn du unter *Neuer Server* einen anlegst. Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen und Discord-Bot, externe Backups, mehrere Rechner, automatische Workshop-Updates, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein. Updates des Servermanagers findest du unter *Einstellungen → Servermanager-Update*: Er prüft alle 6 Stunden auf GitHub und installiert eine neue Version erst, wenn ein Admin auf *Aktualisieren* klickt (Prüfsumme wird geprüft, Daten und laufende Server bleiben unberührt).

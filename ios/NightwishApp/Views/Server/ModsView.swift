@@ -11,7 +11,8 @@ struct ModEntry: Identifiable {
     let url: String
 }
 
-/// Mods of one server: switch on/off, remove, add (ARK by CurseForge id, Minecraft via Modrinth search).
+/// Mods of one server: switch on/off, remove, add (ARK by CurseForge id, Minecraft via Modrinth search,
+/// Conan Exiles and Project Zomboid by Steam Workshop id).
 struct ModsView: View {
     @EnvironmentObject var model: AppModel
     let server: GameServer
@@ -25,6 +26,9 @@ struct ModsView: View {
     @State private var search = ""
     @State private var hits: [JSON] = []
     @State private var removeTarget: ModEntry?
+    @State private var workshop = false
+    @State private var canDownload = false
+    @State private var pzModIDs = ""
 
     private var isArk: Bool { server.game == "ark" }
 
@@ -42,6 +46,37 @@ struct ModsView: View {
                     }
                 } footer: {
                     Text(L("Changes apply on the next start.", "Änderungen gelten beim nächsten Start."))
+                }
+            }
+
+            if workshop {
+                Section {
+                    HStack {
+                        TextField(L("Workshop ID or link", "Workshop-ID oder Link"), text: $newID)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button(L("Add", "Hinzufügen")) { workshopAction("hinzufuegen", ["wert": newID.trimmingCharacters(in: .whitespaces)]) }
+                            .disabled(newID.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if canDownload {
+                        Button { workshopAction("laden") } label: { Label(L("Download mods", "Mods herunterladen"), systemImage: "arrow.down.circle") }
+                    }
+                } header: {
+                    Text("Steam Workshop")
+                } footer: {
+                    Text(L("Changes apply on the next start.", "Änderungen gelten beim nächsten Start."))
+                }
+                if server.game == "pz" {
+                    Section {
+                        HStack {
+                            TextField(L("Mod IDs, separated by ;", "Mod-IDs, getrennt mit ;"), text: $pzModIDs)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            Button(L("Save", "Speichern")) { workshopAction("modids", ["wert": pzModIDs]) }
+                        }
+                    } header: {
+                        Text(L("Mod IDs", "Mod-IDs"))
+                    } footer: {
+                        Text(L("Project Zomboid also needs the mod ID from each Workshop description.", "Project Zomboid braucht zusätzlich die Mod-ID aus der Workshop-Beschreibung."))
+                    }
                 }
             }
 
@@ -80,7 +115,7 @@ struct ModsView: View {
                             if !m.detail.isEmpty { Text(m.detail).font(.caption).foregroundStyle(.secondary) }
                         }
                     }
-                    .disabled(server.game == "fs25")
+                    .disabled(server.game == "fs25" || workshop)
                     .swipeActions {
                         Button(role: .destructive) { removeTarget = m } label: { Label(L("Remove", "Entfernen"), systemImage: "trash") }
                     }
@@ -115,6 +150,24 @@ struct ModsView: View {
                 info = ""
             } else {
                 let r = try await model.getJSON("api/spiel/mods?id=\(q(server.key))")
+                workshop = bool(r["workshop"])
+                if workshop {
+                    canDownload = bool(r["download"])
+                    pzModIDs = str(r["modIds"])
+                    mods = objects(r["mods"]).map { o in
+                        var d = ["ID \(str(o["id"]))"]
+                        if let mb = dbl(o["mb"]) { d.append(String(format: "%.1f MB", mb)) }
+                        if bool(o["neu"]) { d.append(L("update available", "Update verfügbar")) }
+                        if canDownload && !bool(o["geladen"]) { d.append(L("not downloaded", "nicht geladen")) }
+                        let title = str(o["titel"])
+                        return ModEntry(key: str(o["id"]), name: title.isEmpty ? str(o["id"]) : title, active: true, detail: d.joined(separator: " · "),
+                                        folder: "", kind: "", url: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(str(o["id"]))")
+                    }
+                    info = ""
+                    error = nil
+                    loading = false
+                    return
+                }
                 mods = objects(r["mods"]).map { o in
                     var d: [String] = []
                     if let mb = dbl(o["mb"]) { d.append(String(format: "%.1f MB", mb)) }
@@ -144,6 +197,7 @@ struct ModsView: View {
     private func remove(_ m: ModEntry) {
         removeTarget = nil
         if isArk { arkAction("entfernen", id: m.key); return }
+        if workshop { workshopAction("entfernen", ["mod": m.key]); return }
         Task {
             message = await model.send("api/spiel/mods", ["id": server.key, "aktion": "loeschen", "datei": m.key, "ordner": m.folder, "art": m.kind])
             await load()
@@ -157,6 +211,16 @@ struct ModsView: View {
             let text = await model.send("api/mods", body)
             if action != "aktiv" { message = text }
             newID = ""
+            await load()
+        }
+    }
+
+    private func workshopAction(_ action: String, _ extra: JSON = [:]) {
+        Task {
+            var body = extra
+            body["id"] = server.key; body["aktion"] = action
+            message = await model.send("api/spiel/mods", body)
+            if action == "hinzufuegen" { newID = "" }
             await load()
         }
     }

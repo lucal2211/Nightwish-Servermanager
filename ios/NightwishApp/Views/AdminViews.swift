@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let allRights = ["spieler", "nachricht", "steuern", "servermanager", "admin", "ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"]
+private let allRights = ["spieler", "nachricht", "steuern", "servermanager", "admin"] + Games.order
 
 private func rightTitle(_ r: String) -> String {
     switch r {

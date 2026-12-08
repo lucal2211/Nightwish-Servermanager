@@ -14,7 +14,7 @@ struct ConsoleView: View {
     @State private var paused = false
     @FocusState private var focused: Bool
 
-    private var canSend: Bool { model.permissions.canControl && model.permissions.canManage }
+    private var canSend: Bool { model.permissions.canControl && model.permissions.canManage && GameCapabilities.of(server.game).command }
 
     var body: some View {
         VStack(spacing: 0) {

@@ -97,7 +97,7 @@ struct ServerRoute: Hashable {
 }
 
 enum Games {
-    static let order = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"]
+    static let order = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "valheim", "enshrouded", "satisfactory", "pz", "vrising", "conan", "rust"]
 
     static func title(_ id: String) -> String {
         switch id {
@@ -107,12 +107,19 @@ enum Games {
         case "fs25": return "Farming Simulator 25"
         case "7d2d": return "7 Days to Die"
         case "subnautica": return "Subnautica (Nitrox)"
+        case "valheim": return "Valheim"
+        case "enshrouded": return "Enshrouded"
+        case "satisfactory": return "Satisfactory"
+        case "pz": return "Project Zomboid"
+        case "vrising": return "V Rising"
+        case "conan": return "Conan Exiles"
+        case "rust": return "Rust"
         default: return id
         }
     }
 }
 
-/// Which detail pages exist for a game. Mirrors what the backend offers per game.
+/// Which detail pages and actions exist for a game. Mirrors what the backend offers per game.
 struct GameCapabilities {
     var players = false
     var console = false
@@ -120,6 +127,14 @@ struct GameCapabilities {
     var settings = true
     var mods = false
     var files = false
+    /// The console accepts commands (RCON, telnet or server API); otherwise it only shows the output.
+    var command = true
+    /// "Message to all players" works.
+    var message = true
+    var kick = true
+    var ban = true
+    /// Mods are Steam Workshop items (Conan Exiles, Project Zomboid).
+    var workshop = false
 
     static func of(_ game: String) -> GameCapabilities {
         switch game {
@@ -128,8 +143,14 @@ struct GameCapabilities {
         case "palworld": return GameCapabilities(players: true, console: true, files: true)
         case "7d2d": return GameCapabilities(players: true, console: true, files: true)
         case "subnautica": return GameCapabilities(console: true, files: true)
-        case "fs25": return GameCapabilities(console: true, files: true)
-        default: return GameCapabilities()
+        case "fs25": return GameCapabilities(console: true, files: true, command: false, message: false)
+        // Steam games added in Servermanager 1.2
+        case "rust": return GameCapabilities(players: true, console: true, files: true)
+        case "pz", "conan": return GameCapabilities(players: true, console: true, mods: true, files: true, workshop: true)
+        case "valheim": return GameCapabilities(players: true, console: true, files: true, command: false, message: false, kick: false)
+        case "enshrouded": return GameCapabilities(players: true, console: true, files: true, command: false, message: false, kick: false, ban: false)
+        case "vrising", "satisfactory": return GameCapabilities(players: true, console: true, files: true, kick: false, ban: false)
+        default: return GameCapabilities(players: true, console: true, files: true, command: false, kick: false, ban: false)
         }
     }
 }

@@ -27,12 +27,13 @@ struct PlayersView: View {
 
     private var isMinecraft: Bool { server.game == "minecraft" }
     private var canAct: Bool { model.permissions.canControl }
+    private var caps: GameCapabilities { GameCapabilities.of(server.game) }
 
     var body: some View {
         List {
             if let e = error { ErrorRow(text: e) }
 
-            if model.permissions.canMessage && server.online {
+            if model.permissions.canMessage && server.online && caps.message {
                 Section(L("Message to all players", "Nachricht an alle Spieler")) {
                     HStack {
                         TextField(L("Text", "Text"), text: $chat)
@@ -51,12 +52,10 @@ struct PlayersView: View {
                         Text(p.name).font(.body.weight(.medium))
                         if !p.detail.isEmpty { Text(p.detail).font(.caption).foregroundStyle(.secondary) }
                     }
-                    .contextMenu { if canAct { playerMenu(p) } }
+                    .contextMenu { playerMenu(p) }
                     .swipeActions(edge: .trailing) {
-                        if canAct {
-                            Button(L("Kick", "Kicken")) { act("kick", p.key, p.name) }.tint(.orange)
-                            Button(L("Ban", "Bannen"), role: .destructive) { act("ban", p.key, p.name) }
-                        }
+                        if canAct && caps.kick { Button(L("Kick", "Kicken")) { act("kick", p.key, p.name) }.tint(.orange) }
+                        if canAct && caps.ban { Button(L("Ban", "Bannen"), role: .destructive) { act("ban", p.key, p.name) } }
                     }
                 }
             }
@@ -67,9 +66,9 @@ struct PlayersView: View {
             }
             listSection(L("Banned", "Gebannt"), bans, remove: server.game == "minecraft" ? "pardon" : "unban", removeLabel: L("Unban", "Entbannen"))
 
-            if canAct {
+            if canAct && caps.ban {
                 Section {
-                    TextField(isMinecraft ? L("Player name", "Spielername") : L("Player ID", "Spieler-ID"), text: $addName)
+                    TextField(isMinecraft ? L("Player name", "Spielername") : server.game == "valheim" ? L("Steam ID (number)", "Steam-ID (Zahl)") : L("Player ID", "Spieler-ID"), text: $addName)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     HStack {
                         if isMinecraft {
@@ -101,9 +100,9 @@ struct PlayersView: View {
     }
 
     @ViewBuilder private func playerMenu(_ p: PlayerEntry) -> some View {
-        Button { act("kick", p.key, p.name) } label: { Label(L("Kick", "Kicken"), systemImage: "figure.walk.departure") }
-        Button(role: .destructive) { act("ban", p.key, p.name) } label: { Label(L("Ban", "Bannen"), systemImage: "nosign") }
-        if isMinecraft {
+        if canAct && caps.kick { Button { act("kick", p.key, p.name) } label: { Label(L("Kick", "Kicken"), systemImage: "figure.walk.departure") } }
+        if canAct && caps.ban { Button(role: .destructive) { act("ban", p.key, p.name) } label: { Label(L("Ban", "Bannen"), systemImage: "nosign") } }
+        if canAct && isMinecraft {
             Button { act("op", p.key, p.name) } label: { Label("Op", systemImage: "star") }
         }
         Button { UIPasteboard.general.string = p.key } label: { Label(L("Copy ID", "ID kopieren"), systemImage: "doc.on.doc") }
@@ -114,7 +113,7 @@ struct PlayersView: View {
             Section(title) {
                 ForEach(items, id: \.self) { n in
                     Text(n)
-                        .swipeActions { if canAct { Button(removeLabel) { act(remove, n, n) } } }
+                        .swipeActions { if canAct && caps.ban { Button(removeLabel) { act(remove, n, n) } } }
                 }
             }
         }

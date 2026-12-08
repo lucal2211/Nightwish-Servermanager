@@ -4,7 +4,8 @@
   Sets up the server manager on a Windows machine:
     - copies the files to -Ziel (default: C:\Nightwish Servermanager)
     - creates config.json and the first admin account (an update keeps configuration and data)
-    - downloads SteamCMD (for ARK, Palworld, 7 Days to Die)
+    - downloads NO game servers and, by default, not even SteamCMD: both happen only when you create a server
+      in the manager (-MitSteamCmd downloads SteamCMD right away)
     - registers the scheduled task "Nightwish Servermanager" (starts with Windows, account SYSTEM)
     - optional: firewall rule for the web interface, desktop shortcut
 
@@ -23,7 +24,8 @@ param(
     [string]$AufgabenName = "Nightwish Servermanager",
     [switch]$KeineFirewall,
     [switch]$KeineVerknuepfung,
-    [switch]$OhneSteamCmd,
+    [switch]$MitSteamCmd,              # SteamCMD gleich jetzt laden (sonst automatisch beim ersten Steam-Server)
+    [switch]$OhneSteamCmd,             # veraltet, ist jetzt Standard
     [switch]$Entfernen,
     [string]$AdminPasswortDatei = "",   # fuer die Setup.exe: Passwort steht in dieser Datei (wird sofort geloescht)
     [switch]$Unbeaufsichtigt,           # keine Rueckfragen (Setup.exe)
@@ -113,7 +115,7 @@ if ($update) {
 }
 
 # ---------- SteamCMD ----------
-if (-not $OhneSteamCmd) {
+if ($MitSteamCmd -and -not $OhneSteamCmd) {
     Schritt "SteamCMD"
     $sc = Join-Path $Ziel "steamcmd\steamcmd.exe"
     if (Test-Path -LiteralPath $sc) { Hinweis "SteamCMD is already present." }
@@ -170,7 +172,7 @@ if ($ok) { Write-Host "Done! Open http://localhost:$Port/ and sign in." -Foregro
 else { Write-Warning "The web interface is not responding yet. Log: $(Join-Path $MonitorZiel 'monitor.log')" }
 Write-Host ""
 Write-Host "Notes on the games:" -ForegroundColor Yellow
-Write-Host "  ARK, Palworld, 7 Days to Die: installed from the server manager via SteamCMD (New server)."
+Write-Host "  No game server was downloaded. Servers (and SteamCMD) are only downloaded when you create one under 'New server'."
 Write-Host "  Minecraft: choose loader and version when creating a server; Java is downloaded automatically if needed."
 Write-Host "  Farming Simulator 25: download the dedicated server with your own license from Giants and install it first:"
 Write-Host "      https://eshop.giants-software.com/downloads.php" -ForegroundColor Cyan

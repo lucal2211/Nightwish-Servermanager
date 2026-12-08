@@ -294,7 +294,7 @@ function Test-SdAntwort($s) {
             $l.spielerDetails = @(($a -split "`n") | Where-Object { $_ -match '^\s*\d+\s*\|' } | ForEach-Object { $t = @($_ -split '\|' | ForEach-Object { $_.Trim() }); @{ name = $t[1]; konto = $t[2]; userId = $t[1]; steam = $(if ($t.Count -gt 4) { $t[4] } else { "" }) } })
             $l.spieler = @($l.spielerDetails | ForEach-Object { $_.name }); try { $q = Get-A2sInfo ([int]$s.queryPort); $l.max = $q.max; $l.version = $q.version } catch {} }
         "satisfactory" { $st = (Invoke-SfApi $s "QueryServerState").serverGameState
-            $n = [int]$st.numConnectedPlayers; $l.spieler = if ($n -gt 0) { @(1..$n | ForEach-Object { "Spieler $_" }) } else { @() }; $l.max = [int]$st.playerLimit
+            $n = [int]$st.numConnectedPlayers; $l.spieler = @(if ($n -gt 0) { 1..$n | ForEach-Object { "Spieler $_" } }); $l.max = [int]$st.playerLimit
             $l.karte = [string]$st.activeSessionName; $l.version = $(if ($st.techTier) { "Tier $($st.techTier)" } else { $null })
             if (-not $st.isGameRunning -and -not $st.activeSessionName -and -not $l.sfNeuVersucht) { $l.sfNeuVersucht = $true
                 $sn = (Get-SdIntern $s)["Sitzungsname"]; try { [void](Invoke-SfApi $s "CreateNewGame" @{ NewGameData = @{ SessionName = $sn; MapName = "/Game/FactoryGame/Map/GameLevel01/Persistent_Level"; StartingLocation = ""; bSkipOnboarding = $false; AdvancedGameSettings = @{}; CustomOptionsOnlyForModding = @{} } }); Write-Log "Satisfactory $($s.name): neue Sitzung '$sn' angelegt" } catch { Write-Log "Satisfactory $($s.name): neue Sitzung fehlgeschlagen: $($_.Exception.Message)" } } }
@@ -302,7 +302,7 @@ function Test-SdAntwort($s) {
             # A2S (Valheim: Port+1, Enshrouded/V Rising: Query-Port)
             $qp = [int]$s.queryPort
             try { $q = Get-A2sInfo $qp; $l.max = $q.max; if ($q.version) { $l.version = $q.version }; $namen = @(Get-A2sSpieler $qp)
-                $l.spieler = if ($namen.Count -eq $q.spieler) { $namen } elseif ($q.spieler -gt 0) { @(1..$q.spieler | ForEach-Object { if ($_ -le $namen.Count) { $namen[$_ - 1] } else { "Spieler $_" } }) } else { @() }; $l.a2sOk = $true }
+                $l.spieler = @(if ($namen.Count -eq $q.spieler) { $namen } elseif ($q.spieler -gt 0) { 1..$q.spieler | ForEach-Object { if ($_ -le $namen.Count) { $namen[$_ - 1] } else { "Spieler $_" } } }); $l.a2sOk = $true }
             catch {
                 # Valheim mit Crossplay antwortet nicht auf A2S: dann reicht "Game server connected" im Log
                 if ($l.a2sOk -or -not (Get-SdProzess $s)) { throw }
@@ -535,6 +535,7 @@ function Start-SdWorkshopDownload($s, $grund) {
     $ids = @(Get-WorkshopIds $s); if (-not $ids.Count) { Write-ConanModliste $s; return "Keine Mods eingetragen, modlist.txt geleert" }
     $skript = Join-Path $Daten "spiel_update_$($s.id)_skript.txt"; $aus = Join-Path $Daten "spiel_update_$($s.id).txt"
     @("force_install_dir `"$(Join-Path $s.pfad '_workshop')`"", "login anonymous") + @($ids | ForEach-Object { "workshop_download_item $($d.workshop) $_ validate" }) + @("quit") | Set-Content -LiteralPath $skript -Encoding ASCII
+    Confirm-SteamCmd
     $l.updateProz = Start-Process $SteamCmdPruef -ArgumentList "+runscript `"$skript`"" -RedirectStandardOutput $aus -PassThru -WindowStyle Hidden
     $l.updateDatei = $aus; $l.updateArt = "workshop"; $l.updateFortschritt = "Mods werden geladen…"; Write-Log "Workshop: $($s.name) lädt $($ids.Count) Mod(s) ($grund)"
     "Mods werden heruntergeladen"

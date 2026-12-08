@@ -390,6 +390,7 @@ function Start-SpielUpdate($s, $grund) {
     if (($SteamInfo.proz -and -not $SteamInfo.proz.HasExited) -or $script:UpdateLauf) { throw "SteamCMD ist gerade mit ARK beschäftigt, bitte gleich nochmal" }
     $skript = Join-Path $Daten "spiel_update_$($s.id)_skript.txt"; $aus = Join-Path $Daten "spiel_update_$($s.id).txt"
     @("force_install_dir `"$($s.pfad)`"", "login anonymous", "app_update $app$(if ($s.updateValidieren) { ' validate' })", "quit") | Set-Content -LiteralPath $skript -Encoding ASCII
+    Confirm-SteamCmd
     $l.updateProz = Start-Process $SteamCmdPruef -ArgumentList "+runscript `"$skript`"" -RedirectStandardOutput $aus -PassThru -WindowStyle Hidden
     $l.updateDatei = $aus; $l.updateFortschritt = "startet…"; Write-Log "Spiel-Update: $($s.name) SteamCMD gestartet ($grund)"
     "Update gestartet"
@@ -403,8 +404,12 @@ function Update-SpielUpdateStatus($s) {
         if ($l.updateArt -eq "workshop") { $l.updateFortschritt = $null; $l.updateProz = $null
             if ($txt -match "ERROR|failed") { $letzte = ($txt -split "`n" | Where-Object { $_ -match "ERROR|failed" } | Select-Object -Last 1); $l.meldung = "Mod-Download: $letzte"; Write-Log "Workshop $($s.name) FEHLER: $letzte" } else { $l.meldung = "" }
             try { Complete-SdWorkshop $s } catch { Write-Log "Workshop $($s.name): $($_.Exception.Message)" }; return }
-        if ($txt -match "Success! App '\d+' (fully installed|already up to date)") { Write-Log "Spiel-Update: $($s.name) fertig"; $l.updateFortschritt = $null; $l.meldung = ""; if ($s.neuEinrichten) { try { Initialize-NeuerSpielServer $s } catch { $l.meldung = "Einrichtung fehlgeschlagen: $($_.Exception.Message)"; Write-Log "Einrichtung $($s.name): $($_.Exception.Message)" } } }
-        else { $letzte = ($txt -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1); Write-Log "Spiel-Update: $($s.name) FEHLGESCHLAGEN: $letzte"; $l.meldung = "Update fehlgeschlagen: $letzte"; $l.updateFortschritt = $null }
+        if ($txt -match "Success! App '\d+' (fully installed|already up to date)") { Write-Log "Spiel-Update: $($s.name) fertig"; $l.updateFortschritt = $null; $l.updateWiederholt = $false; $l.meldung = ""; if ($s.neuEinrichten) { try { Initialize-NeuerSpielServer $s } catch { $l.meldung = "Einrichtung fehlgeschlagen: $($_.Exception.Message)"; Write-Log "Einrichtung $($s.name): $($_.Exception.Message)" } } }
+        else {
+            # Frisch geladenes SteamCMD aktualisiert sich beim ersten Lauf oft nur selbst und beendet sich -> einmal wiederholen
+            if (-not $l.updateWiederholt -and $txt -notmatch "App '\d+'") { $l.updateWiederholt = $true; $l.updateProz = $null; Write-Log "Spiel-Update: $($s.name) - SteamCMD hat sich nur selbst aktualisiert, starte erneut"
+                try { [void](Start-SpielUpdate $s "Wiederholung") } catch { $l.meldung = "Update fehlgeschlagen: $($_.Exception.Message)"; $l.updateFortschritt = $null }; return }
+            $letzte = ($txt -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1); Write-Log "Spiel-Update: $($s.name) FEHLGESCHLAGEN: $letzte"; $l.meldung = "Update fehlgeschlagen: $letzte"; $l.updateFortschritt = $null }
         $l.updateProz = $null
     }
 }

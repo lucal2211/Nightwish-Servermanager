@@ -293,6 +293,17 @@ function Request-EigenerStopp($name, $minuten, $grund) {
 }
 # ---------- Stufe 4: Updates ueber SteamCMD (nur verwaltete Server) ----------
 $SteamCmdPruef = $SteamCmdPfad      # zentrale SteamCMD-Kopie (Versionsabfrage und Updates)
+# SteamCMD wird bei der Installation nicht mehr automatisch geladen, sondern erst, wenn jemand den ersten Steam-Server anlegt oder aktualisiert.
+function Confirm-SteamCmd {
+    if (Test-Path -LiteralPath $SteamCmdPruef) { return }
+    $ordner = Split-Path $SteamCmdPruef; New-Item -ItemType Directory -Force -Path $ordner | Out-Null
+    $zip = Join-Path $ordner "steamcmd.zip"
+    Write-Log "SteamCMD fehlt, wird jetzt einmalig heruntergeladen nach $ordner"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 120
+    Expand-Archive -LiteralPath $zip -DestinationPath $ordner -Force; Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $SteamCmdPruef)) { throw "SteamCMD konnte nicht heruntergeladen werden" }
+}
 $SteamInfo = @{ build = $null; zeit = $null; proz = $null; datei = (Join-Path $Daten "steam_info.txt"); naechste = (Get-Date).AddMinutes(2) }
 # letzten bekannten Steam-Build gleich beim Start uebernehmen, damit die Anzeige "aktuell/Update" sofort stimmt
 try { $m0 = [regex]::Match([string](Get-Content -LiteralPath $SteamInfo.datei -Raw -ErrorAction Stop), '"branches"\s*\{\s*"public"\s*\{\s*"buildid"\s*"(\d+)"'); if ($m0.Success) { $SteamInfo.build = $m0.Groups[1].Value; $SteamInfo.zeit = (Get-Item -LiteralPath $SteamInfo.datei).LastWriteTime } } catch {}
@@ -391,6 +402,7 @@ function Invoke-Updates {
         # Zentrales SteamCMD verwenden: liegt SteamCMD IM Serverordner, lehnt es den Serverordner als Ziel ab
         # ("Please set the game install path to something other than the Steam install folder") und installiert in steamcmd\steamapps.
         $sc = $SteamCmdPruef
+        try { Confirm-SteamCmd } catch { $Verwaltet[$n].phase = ""; $Verwaltet[$n].meldung = "Update fehlgeschlagen: $($_.Exception.Message)"; Write-Log "Update: $n - $($_.Exception.Message)"; return }
         $datei = Join-Path $Daten "update_$($n -replace '[^A-Za-z0-9]', '_').txt"
         $val = [bool]$Verwaltet[$n].validieren; $Verwaltet[$n].validieren = $false
         # Befehle per Runscript-Datei: auf der Befehlszeile trennt SteamCMD Pfade mit Leerzeichen ("D:\ARK Server" -> "D:\ARK")
@@ -1264,7 +1276,8 @@ function Invoke-Anfrage($ctx) {
             else { $vp = $liste | Where-Object { $_.Name -eq $vorlage } | Select-Object -First 1; if (-not $vp) { Send-Text $ctx 400 "Vorlage-Server fehlt"; return }; $vOrdner = Get-ProfilOrdner $vp.Name $vp.ServerPath }
             try {
                 New-Item -ItemType Directory -Force -Path (Join-Path $pfad "Profile"), (Join-Path $pfad "ShooterGame\Saved\Config\WindowsServer") | Out-Null
-                # SteamCMD wie beim Manager in den Serverordner kopieren (kein Download)
+                # SteamCMD wie beim Manager in den Serverordner kopieren (zentrale Kopie wird beim ersten Mal geladen)
+                Confirm-SteamCmd
                 $scQuelle = Split-Path $SteamCmdPfad
                 $null = & robocopy $scQuelle (Join-Path $pfad "steamcmd") /E /XF *.old /XD steamapps /NFL /NDL /NJH /NJS /NP
                 # Profil von der Vorlage, angepasst

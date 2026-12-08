@@ -114,7 +114,9 @@ Running a newer Setup.exe over an existing installation updates it; configuratio
    ```
 3. Enter admin name and password.
 
-Options: `-Ziel "D:\Servermanager"` (target folder), `-Port 8090`, `-BackupOrdner`, `-ServerOrdner`, `-WindowsBenutzer`, `-KeineFirewall`, `-KeineVerknuepfung`, `-OhneSteamCmd`.
+Options: `-Ziel "D:\Servermanager"` (target folder), `-Port 8090`, `-BackupOrdner`, `-ServerOrdner`, `-WindowsBenutzer`, `-KeineFirewall`, `-KeineVerknuepfung`, `-MitSteamCmd` (download SteamCMD right away).
+
+The installation never downloads a game server. Servers, and SteamCMD for the Steam games, are only downloaded when you create a server under *New server*.
 Uninstall: `install.ps1 -Entfernen` removes the scheduled task and firewall rule; files and game servers are kept.
 
 ## Remote access
@@ -158,4 +160,4 @@ Building the Setup.exe: install [Inno Setup 6](https://jrsoftware.org/isdl.php) 
 
 ## Deutsch (Kurzfassung)
 
-Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust). Dazu kostenlos: geplante Befehle, öffentliche Statusseite, Aktionsprotokoll, Zwei-Faktor-Anmeldung und Port-Prüfung. Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen und Discord-Bot, externe Backups, mehrere Rechner, automatische Workshop-Updates, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein.
+Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust). Dazu kostenlos: geplante Befehle, öffentliche Statusseite, Aktionsprotokoll, Zwei-Faktor-Anmeldung und Port-Prüfung. Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Dabei wird kein Spielserver heruntergeladen, erst wenn du unter *Neuer Server* einen anlegst. Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen und Discord-Bot, externe Backups, mehrere Rechner, automatische Workshop-Updates, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein.

@@ -55,11 +55,11 @@ de.FehlerPw=Das Passwort muss mindestens 8 Zeichen haben.
 de.FehlerPw2=Die Passwörter stimmen nicht überein.
 de.FehlerPort=Bitte einen Port zwischen 1024 und 65535 angeben.
 de.TaskFirewall=Weboberfläche im lokalen Netzwerk freigeben (Firewall)
-de.TaskSteam=SteamCMD herunterladen (für ARK, Palworld, 7 Days to Die)
+de.TaskSteam=SteamCMD herunterladen (für ARK, Palworld, 7 Days to Die, Valheim, Rust und weitere Steam-Spiele)
 de.TaskIcon=Desktop-Verknüpfung anlegen
 de.Einrichten=Servermanager wird eingerichtet …
 de.Oeffnen=Servermanager jetzt öffnen
-de.FertigHinweis=Hinweise zu den Spielen:%n%n• Farming Simulator 25: Den Dedicated Server lädst du mit deiner Lizenz selbst bei Giants herunter und installierst ihn vorher: https://eshop.giants-software.com/downloads.php%n• Subnautica (Nitrox): Nitrox selbst herunterladen und entpacken (https://nitrox.rux.gg/download), Subnautica muss über Steam installiert sein.%n• ARK, Palworld, 7 Days to Die und Minecraft installierst du direkt im Servermanager.%n%nZugriff von außerhalb deines Netzwerks richtest du selbst ein.
+de.FertigHinweis=Hinweise zu den Spielen:%n%n• Farming Simulator 25: Den Dedicated Server lädst du mit deiner Lizenz selbst bei Giants herunter und installierst ihn vorher: https://eshop.giants-software.com/downloads.php%n• Subnautica (Nitrox): Nitrox selbst herunterladen und entpacken (https://nitrox.rux.gg/download), Subnautica muss über Steam installiert sein.%n• ARK, Minecraft, Palworld, 7 Days to Die, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles und Rust installierst du direkt im Servermanager.%n%nZugriff von außerhalb deines Netzwerks richtest du selbst ein.
 de.UpdateHinweis=Vorhandene Installation gefunden: Konfiguration, Benutzer und Daten bleiben erhalten.
 en.KontoTitel=Admin account and port
 en.KontoText=You sign in to the server manager with this account.
@@ -72,11 +72,11 @@ en.FehlerPw=The password must have at least 8 characters.
 en.FehlerPw2=The passwords do not match.
 en.FehlerPort=Please enter a port between 1024 and 65535.
 en.TaskFirewall=Allow the web interface on the local network (firewall)
-en.TaskSteam=Download SteamCMD (for ARK, Palworld, 7 Days to Die)
+en.TaskSteam=Download SteamCMD (for ARK, Palworld, 7 Days to Die, Valheim, Rust and other Steam games)
 en.TaskIcon=Create desktop shortcut
 en.Einrichten=Setting up the server manager …
 en.Oeffnen=Open the server manager now
-en.FertigHinweis=Notes on the games:%n%n• Farming Simulator 25: download the dedicated server with your license from Giants and install it first: https://eshop.giants-software.com/downloads.php%n• Subnautica (Nitrox): download and extract Nitrox yourself (https://nitrox.rux.gg/download); Subnautica must be installed via Steam.%n• ARK, Palworld, 7 Days to Die and Minecraft are installed directly in the server manager.%n%nAccess from outside your network is up to you.
+en.FertigHinweis=Notes on the games:%n%n• Farming Simulator 25: download the dedicated server with your license from Giants and install it first: https://eshop.giants-software.com/downloads.php%n• Subnautica (Nitrox): download and extract Nitrox yourself (https://nitrox.rux.gg/download); Subnautica must be installed via Steam.%n• ARK, Minecraft, Palworld, 7 Days to Die, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles and Rust are installed directly in the server manager.%n%nAccess from outside your network is up to you.
 en.UpdateHinweis=Existing installation found: configuration, users and data are kept.
 
 [Tasks]

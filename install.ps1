@@ -99,7 +99,7 @@ if ($update) {
         Benutzer = $AdminName; PasswortHash = $hash
         Registrierung = "aus"; Einladungscode = ""
         ZusatzAdressen = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" -and $_.PrefixOrigin -ne "WellKnown" } | ForEach-Object { $_.IPAddress })   # Adressen, auf denen die Weboberflaeche lauscht
-        Module = @("ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica")
+        Module = @("ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "valheim", "enshrouded", "satisfactory", "pz", "vrising", "conan", "rust")
         WindowsBenutzer = $WindowsBenutzer; WindowsProfil = $profilPfad
         BackupOrdner = $BackupOrdner; ServerOrdner = $ServerOrdner; ArkOrdner = (Join-Path $ServerOrdner "ARK")
         SteamCmd = (Join-Path $Ziel "steamcmd\steamcmd.exe"); OeffentlicheIP = ""; CurseForgeKey = ""
@@ -177,5 +177,5 @@ Write-Host "      https://eshop.giants-software.com/downloads.php" -ForegroundCo
 Write-Host "      FS25 needs a signed-in Windows session of user '$WindowsBenutzer' (e.g. via RDP)."
 Write-Host "  Subnautica (Nitrox): download and extract Nitrox; Subnautica must be installed via Steam:"
 Write-Host "      https://nitrox.rux.gg/download" -ForegroundColor Cyan
-Write-Host "  Turn off games you do not need as admin under Users > Modules."
+Write-Host "  Turn off games you do not need as admin under Settings > Modules."
 if ($Unbeaufsichtigt) { try { Stop-Transcript | Out-Null } catch {} }

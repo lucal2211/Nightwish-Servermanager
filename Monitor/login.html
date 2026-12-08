@@ -35,6 +35,7 @@
     <label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" required>
     <div id="wdh" class="versteckt"><label for="pw2">Passwort wiederholen</label><input id="pw2" type="password" autocomplete="new-password">
       <div id="codefeld" class="versteckt"><label for="code">Einladungscode</label><input id="code" autocomplete="off"></div></div>
+    <div id="tffeld" class="versteckt"><label for="tfcode">Code aus der Authenticator-App</label><input id="tfcode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
     <button class="los" id="los">Anmelden</button>
   </form>
   <div id="info"></div>
@@ -60,9 +61,11 @@ $("#f").onsubmit = async e => {
   const info = $("#info"); info.className = ""; info.textContent = "…";
   if (modus === "registrieren" && $("#pw").value !== $("#pw2").value) { info.className = "fehler"; info.textContent = "Die Passwörter stimmen nicht überein."; return; }
   const r = await fetch("api/" + modus, { method:"POST", headers:{ "Content-Type":"application/json", "X-ARK-Monitor":"1" },
-    body: JSON.stringify({ name: $("#name").value.trim(), passwort: $("#pw").value, code: $("#code").value.trim() }) });
+    body: JSON.stringify({ name: $("#name").value.trim(), passwort: $("#pw").value, code: modus === "login" ? $("#tfcode").value.replace(/\s/g, "") : $("#code").value.trim() }) });
   if (!r.ok) { info.className = "fehler"; info.textContent = await r.text(); return; }
-  if (modus === "login") { location.href = "/"; return; }
+  if (modus === "login") { const d = await r.json().catch(() => ({}));
+    if (d.zweiFaktor) { $("#tffeld").classList.remove("versteckt"); $("#tfcode").focus(); info.textContent = "Bitte den 6-stelligen Code aus deiner Authenticator-App eingeben."; return; }
+    location.href = "/"; return; }
   info.className = "ok"; info.textContent = (await r.json()).meldung;
   $("#pw").value = $("#pw2").value = "";
 };

@@ -54,6 +54,7 @@ function Invoke-PalRest($s, $pfad, $body = $null, $methode = "GET") {
     if ($methode -eq "GET") { Invoke-RestMethod -Uri $u -Headers $h -TimeoutSec 8 } else { Invoke-RestMethod -Uri $u -Method Post -Headers $h -ContentType "application/json" -Body $(if ($null -ne $body) { ConvertTo-Json $body -Compress } else { "{}" }) -TimeoutSec 15 }
 }
 function Get-SpielRcon($s) {
+    if (Test-SdSpiel $s.spiel) { return (Get-SdRcon $s) }
     switch ($s.spiel) {
         "minecraft" { $p = Get-McProps $s; if ($p["enable-rcon"] -eq "true") { return @{ port = [int]$p["rcon.port"]; pw = [string]$p["rcon.password"] } } }
         "palworld" { $w = Get-PalWerte $s; if ($w["RCONEnabled"] -eq "True") { return @{ port = [int]$w["RCONPort"]; pw = ([string]$w["AdminPassword"]).Trim('"') } } }
@@ -63,6 +64,7 @@ function Get-SpielRcon($s) {
 
 # ---------- Prozess ----------
 function Get-SpielProzess($s) {
+    if (Test-SdSpiel $s.spiel) { return (Get-SdProzess $s) }
     switch ($s.spiel) {
         "palworld" { $exe = Join-Path $s.pfad "Pal\Binaries\Win64\PalServer-Win64-Shipping-Cmd.exe"; return (Get-CimInstance Win32_Process -Filter "Name='PalServer-Win64-Shipping-Cmd.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -eq $exe } | Select-Object -First 1) }
         "fs25" { return (Get-CimInstance Win32_Process -Filter "Name='FarmingSimulator2025Game.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1) }
@@ -71,8 +73,9 @@ function Get-SpielProzess($s) {
     }
     Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*-Dnightwish.id=$($s.id) *" } | Select-Object -First 1
 }
-function Get-SpielKonsoleDatei($s) { switch ($s.spiel) { "subnautica" { $lg = Get-NxLog $s; return $(if ($lg) { $lg.FullName } else { $null }) } "7d2d" { return (Join-Path $s.pfad "nightwish_server.log") } "fs25" { $lf = @(Get-ChildItem -LiteralPath (Join-Path $s.datenPfad "dedicated_server\logs") -Filter "*.log" -File -ErrorAction SilentlyContinue) + @(Get-Item -LiteralPath (Join-Path $s.datenPfad "log.txt") -ErrorAction SilentlyContinue) | Where-Object { $_ } | Sort-Object LastWriteTime -Descending | Select-Object -First 1; return $(if ($lf) { $lf.FullName } else { $null }) } "minecraft" { return (Join-Path $s.pfad "logs\latest.log") } "palworld" { return (Join-Path $s.pfad "Pal\Saved\Logs\nightwish_konsole.log") } }; $null }
+function Get-SpielKonsoleDatei($s) { if (Test-SdSpiel $s.spiel) { return (Get-SdKonsole $s) }; switch ($s.spiel) { "subnautica" { $lg = Get-NxLog $s; return $(if ($lg) { $lg.FullName } else { $null }) } "7d2d" { return (Join-Path $s.pfad "nightwish_server.log") } "fs25" { $lf = @(Get-ChildItem -LiteralPath (Join-Path $s.datenPfad "dedicated_server\logs") -Filter "*.log" -File -ErrorAction SilentlyContinue) + @(Get-Item -LiteralPath (Join-Path $s.datenPfad "log.txt") -ErrorAction SilentlyContinue) | Where-Object { $_ } | Sort-Object LastWriteTime -Descending | Select-Object -First 1; return $(if ($lf) { $lf.FullName } else { $null }) } "minecraft" { return (Join-Path $s.pfad "logs\latest.log") } "palworld" { return (Join-Path $s.pfad "Pal\Saved\Logs\nightwish_konsole.log") } }; $null }
 function Get-SpielBefehl($s) {
+    if (Test-SdSpiel $s.spiel) { return (Get-SdBefehl $s) }
     switch ($s.spiel) {
         "minecraft" { return "`"$($s.java)`" -Dnightwish.id=$($s.id) $($s.startArgs)" }
         "7d2d" { $log = Get-SpielKonsoleDatei $s; if (Test-Path -LiteralPath $log) { Move-Item -LiteralPath $log -Destination "$log.alt" -Force }
@@ -117,10 +120,11 @@ function Request-SpielStopp($s, $minuten, $grund, [switch]$danachStart) {
     if ($minuten -gt 0) { "Stopp in $minuten Minuten, Spieler werden gewarnt" } else { "wird gespeichert und beendet" }
 }
 function Invoke-SpielRcon($s, $befehl, $ms = 5000) { $rc = Get-SpielRcon $s; if (-not $rc) { throw "RCON ist nicht eingeschaltet" }; Invoke-Rcon -Port $rc.port -Password $rc.pw -Command $befehl -TimeoutMs $ms }
-function Send-SpielNachricht($s, $text) { try { switch ($s.spiel) { "minecraft" { [void](Invoke-SpielRcon $s "say $text") } "palworld" { [void](Invoke-PalRest $s "announce" @{ message = $text } "POST") } "7d2d" { [void](Invoke-7dTelnet $s "say `"$($text -replace '"', '')`"" 1000) } "subnautica" { Send-NxBefehl $s "say $text" } } } catch {} }
+function Send-SpielNachricht($s, $text) { try { if (Test-SdSpiel $s.spiel) { Send-SdNachricht $s $text; return }; switch ($s.spiel) { "minecraft" { [void](Invoke-SpielRcon $s "say $text") } "palworld" { [void](Invoke-PalRest $s "announce" @{ message = $text } "POST") } "7d2d" { [void](Invoke-7dTelnet $s "say `"$($text -replace '"', '')`"" 1000) } "subnautica" { Send-NxBefehl $s "say $text" } } } catch {} }
 # Fragt den Server ab und fuellt Spielerliste/Max; wirft, wenn er nicht antwortet
 function Test-SpielAntwort($s) {
     $l = Get-SpielLauf $s.id
+    if (Test-SdSpiel $s.spiel) { Test-SdAntwort $s; return }
     switch ($s.spiel) {
         "minecraft" { $antwort = [string](Invoke-SpielRcon $s "list" 5000)
             if ($antwort -match ':\s*(.*)$') { $l.spieler = @($Matches[1] -split ',\s*' | ForEach-Object { ($_ -replace '§.', '').Trim() } | Where-Object { $_ }) } else { $l.spieler = @() }
@@ -143,6 +147,7 @@ function Test-SpielAntwort($s) {
     }
 }
 function Stop-SpielJetzt($s) {
+    if (Test-SdSpiel $s.spiel) { Stop-SdJetzt $s; return }
     switch ($s.spiel) {
         "minecraft" { try { [void](Invoke-SpielRcon $s "save-all" 30000) } catch {}; Start-Sleep -Seconds 3; try { [void](Invoke-SpielRcon $s "stop" 10000) } catch {} }
         "palworld" { try { [void](Invoke-PalRest $s "save" $null "POST") } catch {}; Start-Sleep -Seconds 3; try { [void](Invoke-PalRest $s "shutdown" @{ waittime = 1; message = "Server wird beendet" } "POST") } catch {} }
@@ -164,7 +169,8 @@ function Invoke-SpielAufsicht {
                 "startet" {
                     if (-not $proz) { if ($s.spiel -in "fs25", "subnautica" -and ($jetzt - $l.startZeit).TotalMinutes -lt 5) { break }; $l.phase = ""; break }
                     try { [void](Test-SpielAntwort $s); $l.phase = ""; $l.letzteAntwort = $jetzt; Write-Log "Spiel-Start: $($s.name) ist bereit" }
-                    catch { if (($jetzt - $l.startZeit).TotalMinutes -gt 15) { $l.phase = ""; $l.meldung = "RCON antwortet nach dem Start nicht"; Write-Log "Spiel-Start: $($s.name) antwortet nach 15 min nicht per RCON" } }
+                    catch { $grenzeS = if (Test-SdSpiel $s.spiel) { [int]$SpielDefs[$s.spiel].startMin } else { 15 }
+                        if (($jetzt - $l.startZeit).TotalMinutes -gt $grenzeS) { $l.phase = ""; $l.meldung = "Server antwortet nach dem Start nicht"; Write-Log "Spiel-Start: $($s.name) antwortet nach $grenzeS min nicht" } }
                 }
                 "stoppt" {
                     if (-not $proz) { $l.phase = ""; Write-Log "Spiel-Stopp: $($s.name) ist aus"; break }
@@ -182,6 +188,7 @@ function Invoke-SpielAufsicht {
                 if ($l.wartetBackup) { if (($script:SpielBackupJob -and $script:SpielBackupJob.id -eq $s.id) -or $SpielBackupSchlange -contains $s.id) { continue }; $l.wartetBackup = $false }
                 if ($l.updateNachStopp) { $l.updateNachStopp = $false; try { [void](Start-SpielUpdate $s "Neustartplan"); $l.wartetUpdate = $true } catch { Write-Log "Update vor Neustart $($s.name): $($_.Exception.Message)" }; continue }
                 if ($l.wartetUpdate) { if ($l.updateProz) { Update-SpielUpdateStatus $s; continue }; $l.wartetUpdate = $false }
+                if (Invoke-SdKette $s $l) { continue }
                 $l.danachStart = $false; try { [void](Start-Spiel $s "Neustart") } catch { $l.meldung = $_.Exception.Message }; continue }
             # Spieler + Haenger-Erkennung (RCON alle 15 s)
             if ($proz -and -not $l.phase -and (-not $l.letztePruefung -or ($jetzt - $l.letztePruefung).TotalSeconds -ge 15)) {
@@ -233,6 +240,8 @@ function Invoke-SpielAufsicht {
                 $iv = [math]::Max(1, [int]$s.backupStunden); $letzt = if ($s.letztesBackup) { [datetime]$s.letztesBackup } else { $null }
                 if (-not $letzt -or ($jetzt - $letzt).TotalHours -ge $iv) { [void](Request-SpielBackup $s "alle $iv h") }
             }
+            Invoke-SdAufsicht $s $l $proz $jetzt
+            Invoke-GeplanteBefehle $s $l $proz $jetzt
         } catch { Write-Log "Spiel-Aufsicht $($s.name) Fehler: $($_.Exception.Message)" }
     }
     Invoke-SpielBackupJob
@@ -391,6 +400,9 @@ function Update-SpielUpdateStatus($s) {
     if ($z -match "\) ([a-z ]+), progress: ([\d.]+) \((\d+) / (\d+)\)") { $l.updateFortschritt = "{0} {1:N1} %" -f $Matches[1].Trim(), [double]$Matches[2] }
     if ($l.updateProz.HasExited) {
         $txt = [string](Get-Content -LiteralPath $l.updateDatei -Raw -ErrorAction SilentlyContinue)
+        if ($l.updateArt -eq "workshop") { $l.updateFortschritt = $null; $l.updateProz = $null
+            if ($txt -match "ERROR|failed") { $letzte = ($txt -split "`n" | Where-Object { $_ -match "ERROR|failed" } | Select-Object -Last 1); $l.meldung = "Mod-Download: $letzte"; Write-Log "Workshop $($s.name) FEHLER: $letzte" } else { $l.meldung = "" }
+            try { Complete-SdWorkshop $s } catch { Write-Log "Workshop $($s.name): $($_.Exception.Message)" }; return }
         if ($txt -match "Success! App '\d+' (fully installed|already up to date)") { Write-Log "Spiel-Update: $($s.name) fertig"; $l.updateFortschritt = $null; $l.meldung = ""; if ($s.neuEinrichten) { try { Initialize-NeuerSpielServer $s } catch { $l.meldung = "Einrichtung fehlgeschlagen: $($_.Exception.Message)"; Write-Log "Einrichtung $($s.name): $($_.Exception.Message)" } } }
         else { $letzte = ($txt -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1); Write-Log "Spiel-Update: $($s.name) FEHLGESCHLAGEN: $letzte"; $l.meldung = "Update fehlgeschlagen: $letzte"; $l.updateFortschritt = $null }
         $l.updateProz = $null
@@ -403,7 +415,8 @@ function Get-SpielBackupOrdner($s) { if ($s.backupOrdner) { [string]$s.backupOrd
 function Request-SpielBackup($s, $grund) {
     if ($SpielBackupSchlange -contains $s.id -or ($script:SpielBackupJob -and $script:SpielBackupJob.id -eq $s.id)) { return "Backup läuft bereits" }
     Set-Wert $s "letztesBackup" (Get-Date).ToString("s"); Save-Spiele
-    if (Get-SpielProzess $s) { try { if ($s.spiel -eq "subnautica") { Send-NxBefehl $s "save"; Start-Sleep -Seconds 3 } elseif ($s.spiel -eq "7d2d") { [void](Invoke-7dTelnet $s "saveworld" 4000) } elseif ($s.spiel -eq "palworld") { [void](Invoke-PalRest $s "save" $null "POST") } else { [void](Invoke-SpielRcon $s "save-all flush" 60000) } } catch {} }
+    if ((Test-SdSpiel $s.spiel) -and (Get-SpielProzess $s)) { try { [void](Save-SdWelt $s) } catch {} }
+    elseif (Get-SpielProzess $s) { try { if ($s.spiel -eq "subnautica") { Send-NxBefehl $s "save"; Start-Sleep -Seconds 3 } elseif ($s.spiel -eq "7d2d") { [void](Invoke-7dTelnet $s "saveworld" 4000) } elseif ($s.spiel -eq "palworld") { [void](Invoke-PalRest $s "save" $null "POST") } else { [void](Invoke-SpielRcon $s "save-all flush" 60000) } } catch {} }
     [void]$SpielBackupSchlange.Add($s.id); Write-Log "Spiel-Backup $($s.name) angefordert ($grund)"; "Backup gestartet"
 }
 function Invoke-SpielBackupJob {
@@ -416,7 +429,7 @@ function Invoke-SpielBackupJob {
     $id = $SpielBackupSchlange[0]; $SpielBackupSchlange.RemoveAt(0); $s = Get-SpielServer $id; if (-not $s) { return }
     $ordner = Get-SpielBackupOrdner $s; New-Item -ItemType Directory -Force -Path $ordner | Out-Null
     $ziel = Join-Path $ordner ("{0}_{1:yyyyMMddHHmmss}.zip" -f ($s.name -replace '[^\w\-]', '_'), (Get-Date))
-    $teile = @(switch ($s.spiel) { "subnautica" { "saves\$($s.saveName)" } "7d2d" { "UserData\Saves"; "serverconfig.xml"; "UserData\GeneratedWorlds" } "fs25" { $cfg = [xml](Get-Content -LiteralPath (Join-Path $s.datenPfad "dedicated_server\dedicatedServerConfig.xml") -Raw); "savegame$([int]$cfg.gameserver.settings.savegame_index)"; "dedicated_server\dedicatedServerConfig.xml" } "palworld" { "Pal\Saved\SaveGames"; "Pal\Saved\Config\WindowsServer\PalWorldSettings.ini" } "minecraft" { $p = Get-McProps $s; $w = if ($p["level-name"]) { $p["level-name"] } else { "world" }; $w; "server.properties"; "ops.json"; "whitelist.json"; "banned-players.json"; "banned-ips.json"; "config"; "user_jvm_args.txt" } })
+    $teile = if (Test-SdSpiel $s.spiel) { @(Get-SdBackupTeile $s) } else { @(switch ($s.spiel) { "subnautica" { "saves\$($s.saveName)" } "7d2d" { "UserData\Saves"; "serverconfig.xml"; "UserData\GeneratedWorlds" } "fs25" { $cfg = [xml](Get-Content -LiteralPath (Join-Path $s.datenPfad "dedicated_server\dedicatedServerConfig.xml") -Raw); "savegame$([int]$cfg.gameserver.settings.savegame_index)"; "dedicated_server\dedicatedServerConfig.xml" } "palworld" { "Pal\Saved\SaveGames"; "Pal\Saved\Config\WindowsServer\PalWorldSettings.ini" } "minecraft" { $p = Get-McProps $s; $w = if ($p["level-name"]) { $p["level-name"] } else { "world" }; $w; "server.properties"; "ops.json"; "whitelist.json"; "banned-players.json"; "banned-ips.json"; "config"; "user_jvm_args.txt" } }) }
     $ps = [PowerShell]::Create()
     [void]$ps.AddScript({ param($basis, $teile, $ziel, $behalten, $muster)
         Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
@@ -446,7 +459,8 @@ function Get-SpielStatus($s) {
         spielerDetails = @($l.spielerDetails | Where-Object { $_ }); version = $l.version; karte = $l.karte; webUrl = $(if ($s.spiel -eq "fs25") { Get-FsWebUrl $s } else { $null }); updateLaeuft = [bool]($l.updateProz -and -not $l.updateProz.HasExited); updateFortschritt = $l.updateFortschritt
         backupLaeuft = [bool](($script:SpielBackupJob -and $script:SpielBackupJob.id -eq $s.id) -or $SpielBackupSchlange -contains $s.id); java = $s.java; startArgs = $s.startArgs
         installStatus = $l.installStatus; loader = (Get-McLoaderInfo $s).loader; mcVersion = (Get-McLoaderInfo $s).mc; port = $s.port; neustartZeit2 = $s.neustartZeit2; neustartTage = @($s.neustartTage | Where-Object { $null -ne $_ }); warnMinuten = $(if ($null -ne $s.warnMinuten) { $s.warnMinuten } else { 15 }); updateVorNeustart = [bool]$s.updateVorNeustart
-        umzug = (Get-UmzugStatus $s.id); steamUpdate = [bool]$SpielAppIds[$s.spiel]; datenPfad = $s.datenPfad; neuEinrichten = [bool]$s.neuEinrichten }
+        umzug = (Get-UmzugStatus $s.id); steamUpdate = [bool]$SpielAppIds[$s.spiel]; datenPfad = $s.datenPfad; neuEinrichten = [bool]$s.neuEinrichten
+        extra = (Get-SdStatusExtra $s); befehle = @($s.befehle | Where-Object { $_ }) }
 }
 function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
     $post = $ctx.Request.HttpMethod -eq "POST"
@@ -467,6 +481,7 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
     $s = Get-SpielServer $id; if (-not $s) { Send-Text $ctx 404 "Server nicht gefunden"; return }
     if (-not $darf[$s.spiel]) { Send-Text $ctx 403 "Keine Berechtigung für $($s.spiel)"; return }
     $l = Get-SpielLauf $s.id
+    if ($pfad -in "/api/spiel/befehle", "/api/spiel/wipe", "/api/spiel/workshop") { try { Invoke-SpielZusatzApi $ctx $pfad $s $b $post $ich $darf } catch { Send-Text $ctx 400 $_.Exception.Message }; return }
     switch ($pfad) {
         "/api/spiel/steuerung" {
             if (-not $darf.steuern) { Send-Text $ctx 403 "Keine Berechtigung"; return }
@@ -477,7 +492,7 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
                 "stop" { Request-SpielStopp $s $min "von $ich" }
                 "restart" { if (Get-SpielProzess $s) { Request-SpielStopp $s $min "Neustart von $ich" -danachStart } else { Start-Spiel $s "von $ich" } }
                 "kill" { $pr = Get-SpielProzess $s; Set-Wert $s "soll" "aus"; Save-Spiele; $l.phase = ""; if ($pr) { Stop-Process -Id $pr.ProcessId -Force; "hart beendet" } else { "lief nicht" } }
-                "save" { if ($s.spiel -eq "subnautica") { Send-NxBefehl $s "save" } elseif ($s.spiel -eq "7d2d") { [void](Invoke-7dTelnet $s "saveworld" 4000) } elseif ($s.spiel -eq "palworld") { [void](Invoke-PalRest $s "save" $null "POST") } else { [void](Invoke-SpielRcon $s "save-all" 30000) }; "Welt gespeichert" }
+                "save" { if (Test-SdSpiel $s.spiel) { Save-SdWelt $s; break }; if ($s.spiel -eq "subnautica") { Send-NxBefehl $s "save" } elseif ($s.spiel -eq "7d2d") { [void](Invoke-7dTelnet $s "saveworld" 4000) } elseif ($s.spiel -eq "palworld") { [void](Invoke-PalRest $s "save" $null "POST") } else { [void](Invoke-SpielRcon $s "save-all" 30000) }; "Welt gespeichert" }
                 "update" { Start-SpielUpdate $s "von $ich" }
                 "webstart" { Start-FsDedi $s; "Weboberfläche läuft" }
                 "webstop" { if (Get-SpielProzess $s) { throw "Erst das Spiel stoppen" }; Get-Process dedicatedServer -ErrorAction SilentlyContinue | Stop-Process -Force; "Weboberfläche beendet" }
@@ -503,10 +518,16 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
             if (-not ($darf.servermanager -and $darf.steuern)) { Send-Text $ctx 403 "Keine Berechtigung"; return }
             $cmd = ([string]$b.befehl).Trim().TrimStart('/'); if (-not $cmd) { Send-Text $ctx 400 "Befehl fehlt"; return }
             Write-Log "Spiel-Befehl $($s.name) von ${ich}: $cmd"
-            try { $a = if ($s.spiel -eq "subnautica") { [string](Invoke-NxBefehl $s $cmd) } elseif ($s.spiel -eq "7d2d") { [string](Invoke-7dTelnet $s $cmd 3000) } else { [string](Invoke-SpielRcon $s $cmd 15000) }; Send-Json $ctx @{ antwort = ($a -replace '§.', '') } } catch { Send-Text $ctx 400 "Befehl nicht gesendet: $($_.Exception.Message)" }
+            try { $a = if (Test-SdSpiel $s.spiel) { Invoke-SdBefehl $s $cmd } elseif ($s.spiel -eq "subnautica") { [string](Invoke-NxBefehl $s $cmd) } elseif ($s.spiel -eq "7d2d") { [string](Invoke-7dTelnet $s $cmd 3000) } else { [string](Invoke-SpielRcon $s $cmd 15000) }; Send-Json $ctx @{ antwort = ($a -replace '§.', '') } } catch { Send-Text $ctx 400 "Befehl nicht gesendet: $($_.Exception.Message)" }
             return }
         "/api/spiel/spieler" {
             if (-not $darf.spieler) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if (Test-SdSpiel $s.spiel) {
+                if (-not $post) { Send-Json $ctx @{ online = @($l.spielerDetails | Where-Object { $_ }); namen = @($l.spieler); bans = @(Get-SdBans $s) }; return }
+                if (-not $darf.steuern) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+                try { $a = Invoke-SdSpieler $s ([string]$b.aktion) ([string]$b.userId); Write-Log "Spieler $($s.name) von ${ich}: $($b.aktion) $($b.userId)"; Send-Json $ctx @{ meldung = $(if ($a) { $a } else { "erledigt" }) } } catch { Send-Text $ctx 400 $_.Exception.Message }
+                return
+            }
             if ($s.spiel -eq "7d2d") {
                 if (-not $post) { $bans = @(); try { if (Get-SpielProzess $s) { $bans = @(([string](Invoke-7dTelnet $s "ban list" 1500) -split "`n" | Where-Object { $_ -match "^\s*\d{4}-" } | ForEach-Object { $_.Trim() })) } } catch {}
                     Send-Json $ctx @{ online = @($l.spielerDetails | Where-Object { $_ }); bans = $bans }; return }
@@ -543,6 +564,16 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
             return }
         "/api/spiel/properties" {
             if (-not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+            if (Test-SdSpiel $s.spiel) {
+                if (-not $post) { Send-Json $ctx @{ werte = (Get-SdWerte $s $darf.admin); startArgs = $s.startArgs }; return }
+                if ((Get-SpielProzess $s) -and $s.spiel -ne "satisfactory") { Send-Text $ctx 409 "Bitte den Server zuerst stoppen. Viele Spiele überschreiben ihre Einstellungen beim Beenden."; return }
+                try { $w = [ordered]@{}; foreach ($e in $b.werte.PSObject.Properties) { $w[$e.Name] = [string]$e.Value }
+                    $g = @(); if ($w.Count) { $g = @(Set-SdWerte $s $w $darf.admin) }
+                    if ($null -ne $b.startArgs) { if ([string]$b.startArgs -match "[\r\n]") { throw "Ungültige Startparameter" }; Set-Wert $s "startArgs" ([string]$b.startArgs).Trim(); Save-Spiele; $g += "Startparameter" }
+                    Write-Log "Einstellungen $($s.name) geaendert von ${ich}: $(($g | ForEach-Object { if ($_ -match $SdGeheim) { ($_ -split ' / ')[0] + ' / (Passwort)' } else { $_ } }) -join ', ')"
+                    Send-Json $ctx @{ meldung = "Gespeichert. Gilt beim nächsten Start." } } catch { Send-Text $ctx 400 $_.Exception.Message }
+                return
+            }
             if ($s.spiel -eq "subnautica") {
                 if (-not $post) { $w0 = Get-NxWerte $s; $w0.Remove("ServerPassword"); $w0.Remove("AdminPassword"); Send-Json $ctx @{ werte = $w0 }; return }
                 if (Get-SpielProzess $s) { Send-Text $ctx 409 "Bitte den Server zuerst stoppen"; return }

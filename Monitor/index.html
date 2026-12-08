@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="de">
 <head>
 <script src="/i18n.js"></script>
@@ -139,7 +139,7 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
     <div><b id="kSpitze">–</b><span>Spitze 24 h</span></div>
     <div><b id="kZeit">–</b><span>Stand</span></div>
   </div>
-  <div class="nutzer"><span id="ichName"></span><select id="spracheWahl" class="kein-i18n" title="Sprache / Language" style="padding:4px 6px"><option value="de">DE</option><option value="en">EN</option></select><button class="b" id="pwAendern">Passwort</button><button class="b" id="abmelden">Abmelden</button></div>
+  <div class="nutzer"><span id="ichName"></span><select id="spracheWahl" class="kein-i18n" title="Sprache / Language" style="padding:4px 6px"><option value="de">DE</option><option value="en">EN</option></select><button class="b" id="zweiFaktor" title="Zwei-Faktor-Anmeldung">2FA</button><button class="b" id="pwAendern">Passwort</button><button class="b" id="abmelden">Abmelden</button></div>
 </header>
 <nav>
   <button data-seite="dashboard" class="aktiv">Dashboard</button>
@@ -149,7 +149,15 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
   <button data-seite="spiel-fs25" data-recht="fs25">FS25</button>
   <button data-seite="spiel-7d2d" data-recht="7d2d">7 Days to Die</button>
   <button data-seite="spiel-subnautica" data-recht="subnautica">Subnautica</button>
-  <button data-seite="benutzer" data-recht="admin">Benutzer <span id="offen" class="badge rot versteckt"></span></button>
+  <button data-seite="spiel-valheim" data-recht="valheim">Valheim</button>
+  <button data-seite="spiel-enshrouded" data-recht="enshrouded">Enshrouded</button>
+  <button data-seite="spiel-satisfactory" data-recht="satisfactory">Satisfactory</button>
+  <button data-seite="spiel-pz" data-recht="pz">Project Zomboid</button>
+  <button data-seite="spiel-vrising" data-recht="vrising">V Rising</button>
+  <button data-seite="spiel-conan" data-recht="conan">Conan Exiles</button>
+  <button data-seite="spiel-rust" data-recht="rust">Rust</button>
+  <button data-seite="rechner" data-recht="admin" data-pro="1">Rechner</button>
+  <button data-seite="benutzer" data-recht="admin">Einstellungen <span id="offen" class="badge rot versteckt"></span></button>
   <div class="ark-sub versteckt" id="arkSub">
     <button data-seite="uebersicht" data-recht="ark">Übersicht</button>
     <button data-seite="verlauf" data-recht="ark">Verlauf</button>
@@ -171,6 +179,14 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
   <section id="spiel-fs25" class="versteckt"></section>
   <section id="spiel-7d2d" class="versteckt"></section>
   <section id="spiel-subnautica" class="versteckt"></section>
+  <section id="spiel-valheim" class="versteckt"></section>
+  <section id="spiel-enshrouded" class="versteckt"></section>
+  <section id="spiel-satisfactory" class="versteckt"></section>
+  <section id="spiel-pz" class="versteckt"></section>
+  <section id="spiel-vrising" class="versteckt"></section>
+  <section id="spiel-conan" class="versteckt"></section>
+  <section id="spiel-rust" class="versteckt"></section>
+  <section id="rechner" class="versteckt"></section>
 
   <section id="verlauf" class="versteckt">
     <div class="panel">
@@ -230,6 +246,12 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
         <div class="sm-zeile" style="align-items:center"><span>Warnen ab weniger als … GB frei</span><input id="dcGB" style="width:80px"></div>
         <div class="bn-chips" id="dcEreignisse" style="margin:8px 0"></div>
         <div style="display:flex;gap:8px"><button class="b primaer" id="dcSpeichern">Speichern</button><button class="b" id="dcTest">Test-Nachricht senden</button><button class="b rot" id="dcAus">Webhook entfernen</button></div></div>
+      <div class="sm-grp nur-pro" style="margin-bottom:14px" id="botBox"><h4>Discord-Bot</h4><div class="klein">wird geladen…</div></div>
+      <div class="sm-grp nur-pro" style="margin-bottom:14px" id="externBox"><h4>Externe Backups</h4><div class="klein">wird geladen…</div></div>
+      <div class="sm-grp nur-pro" style="margin-bottom:14px" id="fernBox"><h4>Fernzugriff für andere Servermanager</h4><div class="klein">wird geladen…</div></div>
+      <div class="sm-grp" style="margin-bottom:14px" id="statusBox"><h4>Öffentliche Statusseite</h4><div class="klein">wird geladen…</div></div>
+      <div class="sm-grp" style="margin-bottom:14px" id="portBox"><h4>Port-Prüfung</h4><div class="klein">wird geladen…</div></div>
+      <div class="sm-grp" style="margin-bottom:14px" id="aktionBox"><h4>Aktionsprotokoll</h4><div class="klein">wird geladen…</div></div>
       <div class="werkzeug nur-pro"><button class="b primaer" id="bNeu">Neuer Benutzer</button></div>
       <p class="klein nur-pro" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken setzen und speichern, um sie freizuschalten.
         Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Ein Spiel-Recht (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gibt vollen Zugriff auf dieses Spiel: Spieler, Nachrichten, Starten/Stoppen, Einstellungen, Backups, Mods und Dateien. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.<br>
@@ -286,9 +308,9 @@ async function ladeIch() {
   $("#ichName").textContent = ich.name;
   if (ich.sprache && window.nwSprache && ich.sprache !== nwSprache()) { nwSetzeSprache(ich.sprache); return; }
   $("#spracheWahl").value = window.nwSprache ? nwSprache() : "de";
-  document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul))));
+  document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul)) || (!!b.dataset.pro && !ich.pro)));
   document.querySelectorAll(".nur-pro").forEach(x => x.classList.toggle("versteckt", !ich.pro));
-  if (darf("admin")) { ladeModule(); ladePro(); if (ich.pro) { ladeBenutzer(); ladeDiscord(); } }
+  if (darf("admin")) { ladeModule(); ladePro(); ladeEinstellungen(); if (ich.pro) { ladeBenutzer(); ladeDiscord(); } }
   $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin"));
 }
 $("#spracheWahl").onchange = async e => { const s = e.target.value; try { await post("api/sprache", { sprache: s }); } catch (err) {} nwSetzeSprache(s); };
@@ -301,12 +323,13 @@ $("#pwAendern").onclick = async () => {
 };
 
 // ---------- Benutzerverwaltung (Admin) ----------
-const RECHTE = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "admin"];   // nur noch Spiele + Admin
-const NAMEN = { ark: "ARK", minecraft: "Minecraft", palworld: "Palworld", fs25: "FS25", "7d2d": "7 Days to Die", subnautica: "Subnautica", admin: "Admin" };
+const SD_SPIELE = ["valheim", "enshrouded", "satisfactory", "pz", "vrising", "conan", "rust"];
+const RECHTE = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", ...SD_SPIELE, "admin"];   // nur noch Spiele + Admin
+const NAMEN = { ark: "ARK", minecraft: "Minecraft", palworld: "Palworld", fs25: "FS25", "7d2d": "7 Days to Die", subnautica: "Subnautica", valheim: "Valheim", enshrouded: "Enshrouded", satisfactory: "Satisfactory", pz: "Project Zomboid", vrising: "V Rising", conan: "Conan Exiles", rust: "Rust", admin: "Admin" };
 async function ladeModule() {
   try { const mo = await api("api/module"); $("#modulListe").innerHTML = mo.alle.map(m => `<label class="bn-chip ${mo.an.includes(m) ? "an" : ""}"><input type="checkbox" data-modul-an="${m}" ${mo.an.includes(m) ? "checked" : ""}>${NAMEN[m] || m}</label>`).join(""); } catch (e) {} }
 // ---------- Pro-Version: Lizenz (Pro-Ausgabe) bzw. Hinweis (kostenlose Ausgabe) ----------
-const PRO_TEXT = "Pro bringt Discord-Benachrichtigungen, den geplanten Root-Neustart, die Mod-Suche (Modrinth, CurseForge) und mehrere Benutzer mit eigenen Rechten. Alle Spiele lassen sich auch in der kostenlosen Version voll verwalten.";
+const PRO_TEXT = "Pro bringt Discord-Benachrichtigungen und einen Discord-Bot, externe Backups (NAS, SFTP, S3/Backblaze), mehrere Rechner in einer Oberfläche, automatische Workshop-Mod-Updates, den geplanten Root-Neustart, die Mod-Suche (Modrinth, CurseForge) und mehrere Benutzer mit eigenen Rechten. Alle Spiele lassen sich auch in der kostenlosen Version voll verwalten.";
 async function ladePro() { const el = $("#proInhalt");
   const link = ich.proLink ? ` <a href="${esc(ich.proLink)}" target="_blank" rel="noopener">Lizenz holen</a>` : "";
   if (ich.edition !== "pro") { el.innerHTML = `Du nutzt die kostenlose Version. ${PRO_TEXT}${link ? "<br>Die Pro-Version gibt es mit Lizenz:" + link : ""}`; return; }
@@ -325,15 +348,15 @@ async function ladeBenutzer() {
   const liste = await api("api/benutzer");
   const offen = liste.filter(b => !b.aktiv).length;
   $("#offen").textContent = offen; $("#offen").classList.toggle("versteckt", !offen);
-  const SPIELR = ["ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica"].filter(modulAn);
+  const SPIELR = RECHTE.filter(r => r !== "admin").filter(modulAn);
   const chip = (b, r) => `<label class="bn-chip ${b.rechte.includes(r) ? "an" : ""}"><input type="checkbox" data-f="${r}" ${b.rechte.includes(r) ? "checked" : ""}>${NAMEN[r] || r}</label>`;
   $("#bTabelle").innerHTML = liste.map(b => `<div class="bn-karte" data-b="${esc(b.name)}">
-    <div class="bn-kopf"><b style="font-size:15px">${esc(b.name)}</b>${b.name === ich.name ? ` <span class="klein">(du)</span>` : ""}${!b.aktiv ? ` <span class="badge rot">wartet</span>` : ""}
+    <div class="bn-kopf"><b style="font-size:15px">${esc(b.name)}</b>${b.name === ich.name ? ` <span class="klein">(du)</span>` : ""}${!b.aktiv ? ` <span class="badge rot">wartet</span>` : ""}${b.zweiFaktor ? ` <span class="badge gruen" title="Zwei-Faktor-Anmeldung ist an">2FA</span>` : ""}
       <label class="bn-chip ${b.aktiv ? "an" : ""}" style="margin-left:auto"><input type="checkbox" data-f="aktiv" ${b.aktiv ? "checked" : ""}>freigeschaltet</label></div>
     <div class="bn-zeile"><span class="klein">Spiele</span><div class="bn-chips">${SPIELR.map(r => chip(b, r)).join("")}</div></div>
     <div class="bn-zeile"><span class="klein">Admin</span><div class="bn-chips">${chip(b, "admin")}<span class="klein" style="align-self:center">Root-Neustart, Benutzer, Server anlegen/umziehen/entfernen</span></div></div>
     <div class="bn-fuss"><span class="klein">Erstellt ${zeit(b.erstellt)} · Letzter Login ${zeit(b.letzterLogin)}${b.startPw ? ` · Start-Passwort <code title="Wird ausgeblendet, sobald ${esc(b.name)} das Passwort selbst ändert">${esc(b.startPw)}</code>` : ""}</span>
-      <span class="bn-knoepfe"><button class="b primaer" data-ba="speichern">Speichern</button><button class="b" data-ba="passwort">Passwort</button>${b.name === ich.name ? "" : `<button class="b rot" data-ba="loeschen">Löschen</button>`}</span></div></div>`).join("");
+      <span class="bn-knoepfe"><button class="b primaer" data-ba="speichern">Speichern</button><button class="b" data-ba="passwort">Passwort</button>${b.zweiFaktor && b.name !== ich.name ? `<button class="b" data-ba="2fa-aus" title="Zwei-Faktor-Anmeldung zurücksetzen, z. B. bei verlorenem Handy">2FA zurücksetzen</button>` : ""}${b.name === ich.name ? "" : `<button class="b rot" data-ba="loeschen">Löschen</button>`}</span></div></div>`).join("");
 }
 document.addEventListener("change", e => { const c = e.target.closest(".bn-chip"); if (c) c.classList.toggle("an", e.target.checked); });
 document.addEventListener("click", async e => {
@@ -345,8 +368,9 @@ document.addEventListener("click", async e => {
     daten.rechte = RECHTE.filter(r => zeile.querySelector(`[data-f="${r}"]`).checked);
   } else if (aktion === "passwort") {
     daten.passwort = await eingabe(`Neues Passwort für ${name} (mindestens 8 Zeichen):`); if (!daten.passwort) return;
+  } else if (aktion === "2fa-aus") { if (!await frage(`Zwei-Faktor-Anmeldung von ${name} ausschalten? ${name} meldet sich danach nur mit Passwort an und kann 2FA neu einrichten.`)) return;
   } else if (!await frage(`Benutzer ${name} wirklich löschen?`)) return;
-  try { await post("api/benutzer", daten); meldung(`${name}: ${aktion === "loeschen" ? "gelöscht" : "gespeichert"}`); ladeBenutzer(); }
+  try { await post("api/benutzer", daten); meldung(`${name}: ${aktion === "loeschen" ? "gelöscht" : aktion === "2fa-aus" ? "2FA ist aus" : "gespeichert"}`); ladeBenutzer(); }
   catch (err) { meldung(err.message, true); }
 });
 async function ladeDiscord() { try { const d = await api("api/discord"); $("#dcUrl").value = ""; $("#dcUrl").placeholder = d.gesetzt ? d.urlKurz : "https://discord.com/api/webhooks/…"; $("#dcName").value = d.name; $("#dcGB").value = d.speicherGB;
@@ -368,6 +392,128 @@ $("#bNeu").onclick = async () => {
 };
 function meldung(text, fehler) { const m = $("#meldung"); m.textContent = text; m.style.borderColor = fehler ? "var(--red)" : "var(--line)";
   m.style.display = "block"; clearTimeout(meldung.t); meldung.t = setTimeout(() => m.style.display = "none", 6000); }
+
+// ---------- Einstellungen: Statusseite, Port-Prüfung, Aktionsprotokoll, (Pro) Discord-Bot, externe Backups, Fernzugriff ----------
+const zeileFeld = (id, l, wert = "", extra = "") => `<div class="sm-zeile" style="align-items:center"><span>${l}</span><input id="${id}" value="${esc(wert)}" style="width:62%" ${extra}></div>`;
+let aktionFilter = "";
+async function ladeEinstellungen() { if (!darf("admin")) return; ladeStatusSeite(); ladePorts(); ladeAktionen(); if (ich.pro) { ladeBot(); ladeExtern(); ladeFern(); } }
+async function ladeStatusSeite() { const el = $("#statusBox"); let d; try { d = await api("api/statusseite"); } catch (e) { el.innerHTML = `<h4>Öffentliche Statusseite</h4><div class="fehler">${esc(e.message)}</div>`; return; }
+  const c = d.konfig, url = location.origin + "/status";
+  el.innerHTML = `<h4>Öffentliche Statusseite</h4><div class="klein" style="margin-bottom:6px">Eine Seite ohne Anmeldung, die zeigt, welche Server laufen und wie viele Spieler online sind. Gut zum Verlinken auf Discord oder einer Webseite. Steuern kann man dort nichts.</div>
+    <label class="sm-chk"><input type="checkbox" id="ssAn" ${c.an ? "checked" : ""}> Statusseite einschalten${c.an ? ` · <a href="/status" target="_blank" rel="noopener" style="color:var(--accent)">${esc(url)}</a>` : ""}</label>
+    ${zeileFeld("ssTitel", "Überschrift", c.titel)}${zeileFeld("ssText", "Text darunter (optional)", c.text, 'placeholder="z. B. Discord: discord.gg/…"')}
+    <label class="sm-chk"><input type="checkbox" id="ssNamen" ${c.namen ? "checked" : ""}> Spielernamen anzeigen (sonst nur die Anzahl)</label>
+    <div class="klein" style="margin:6px 0 4px">Angezeigte Server:</div><div class="bn-chips">${d.server.map(x => `<label class="bn-chip ${(c.aus || []).includes(x.id) ? "" : "an"}"><input type="checkbox" data-ssserver="${esc(x.id)}" ${(c.aus || []).includes(x.id) ? "" : "checked"}>${esc(x.name)}</label>`).join("") || `<span class="klein">keine Server</span>`}</div>
+    <div style="margin-top:8px"><button class="b primaer" id="ssSpeichern">Speichern</button></div>`; }
+async function ladePorts(neu) { const el = $("#portBox"); let d; try { d = await api("api/ports" + (neu ? "?neu=1" : "")); } catch (e) { el.innerHTML = `<h4>Port-Prüfung</h4><div class="fehler">${esc(e.message)}</div>`; return; }
+  const ok = (v, ja, nein) => v === null || v === undefined ? `<span class="klein">–</span>` : v ? `<span style="color:var(--green)">${ja}</span>` : `<span style="color:var(--red)">${nein}</span>`;
+  el.innerHTML = `<h4>Port-Prüfung</h4><div class="klein" style="margin-bottom:6px">Zeigt für jeden Server, ob er auf seinen Ports lauscht (nur wenn er läuft) und ob die Windows-Firewall sie durchlässt. Die Weiterleitung am Router kann der Servermanager nicht sehen.${d.oeffentlicheIp ? ` Öffentliche IP: <b>${esc(d.oeffentlicheIp)}</b>` : ""}</div>
+    <div style="max-height:360px;overflow:auto"><table><thead><tr><th>Server</th><th>Port</th><th>Zweck</th><th>lauscht</th><th>Firewall</th><th></th></tr></thead><tbody>
+    ${d.zeilen.map(z => `<tr><td>${esc(z.server)} <span class="klein">${esc(z.spiel)}</span></td><td>${z.port} ${z.proto}</td><td class="klein">${esc(z.zweck)}</td><td>${ok(z.lauscht, "ja", "nein")}</td><td>${z.extern || z.firewall !== null ? ok(z.firewall, "offen", "zu") : `<span class="klein">nur lokal</span>`}</td>
+      <td style="text-align:right">${z.extern && z.firewall === false ? `<button class="b" style="padding:2px 8px;font-size:12px" data-fwregel="${z.port}" data-fwproto="${z.proto}" data-fwname="${esc(z.server)}">Regel anlegen</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
+    <div style="margin-top:8px"><button class="b" id="portNeu">Neu prüfen</button></div>`; }
+async function ladeAktionen() { const el = $("#aktionBox"); let d; try { d = await api(`api/aktionen?n=300&filter=${encodeURIComponent(aktionFilter)}`); } catch (e) { el.innerHTML = `<h4>Aktionsprotokoll</h4><div class="fehler">${esc(e.message)}</div>`; return; }
+  const fokus = document.activeElement && document.activeElement.id === "akFilter";
+  el.innerHTML = `<h4>Aktionsprotokoll</h4><div class="klein" style="margin-bottom:6px">Wer hat wann was ausgelöst (Anmeldungen, Starten, Stoppen, Einstellungen, Dateien, Discord-Bot). Passwörter und Schlüssel werden nicht gespeichert.</div>
+    <div class="werkzeug" style="gap:8px;margin-bottom:6px"><input id="akFilter" placeholder="Filtern nach Benutzer, Server, Aktion…" value="${esc(aktionFilter)}" style="flex:1"><button class="b" id="akNeu">Aktualisieren</button></div>
+    <div style="max-height:420px;overflow:auto"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Aktion</th><th>Details</th></tr></thead><tbody>
+    ${d.liste.map(a => `<tr><td class="klein" style="white-space:nowrap">${new Date(a.zeit).toLocaleString("de-DE")}</td><td>${esc(a.wer)}<div class="klein">${esc(a.ip)}</div></td><td>${esc(String(a.pfad).replace(/^\/api\//, ""))}</td><td class="klein" style="word-break:break-all">${esc(a.details)}</td></tr>`).join("")}</tbody></table>${d.liste.length ? "" : `<div class="klein" style="padding:8px">Noch keine Einträge.</div>`}</div>`;
+  if (fokus) { const i = $("#akFilter"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+async function ladeBot() { const el = $("#botBox"); let d; try { d = await api("api/discordbot"); } catch (e) { el.innerHTML = `<h4>Discord-Bot</h4><div class="fehler">${esc(e.message)}</div>`; return; }
+  const zustand = !d.an ? "aus" : d.verbunden ? `<span style="color:var(--green)">verbunden als ${esc(d.name)}</span>` : d.fehler ? `<span style="color:var(--red)">${esc(d.fehler)}</span>` : `<span style="color:var(--amber)">verbindet…</span>`;
+  el.innerHTML = `<h4>Discord-Bot</h4><div class="klein" style="margin-bottom:6px">Slash-Befehle in Discord: /status, /spieler, /start, /stop, /neustart. Status und Spieler darf jeder auf dem Discord sehen, Starten und Stoppen nur die eingetragenen Rollen oder Benutzer.<br>
+    Einrichten: <a href="https://discord.com/developers/applications" target="_blank" rel="noopener" style="color:var(--accent)">Discord Developer Portal</a> → New Application → Bot → Reset Token → Token kopieren. Dann unter OAuth2 → URL Generator „bot“ und „applications.commands“ anhaken und den Bot mit dem Link auf deinen Server einladen. Rollen- und Benutzer-IDs bekommst du mit Rechtsklick → ID kopieren (Entwicklermodus in Discord einschalten).</div>
+    ${smZ("Zustand", zustand)}
+    <label class="sm-chk"><input type="checkbox" id="botAn" ${d.an ? "checked" : ""}> Bot einschalten</label>
+    ${zeileFeld("botToken", "Bot-Token", "", `type="password" autocomplete="off" placeholder="${d.tokenGesetzt ? "gespeichert (leer lassen = unverändert)" : "Token einfügen"}"`)}
+    ${zeileFeld("botRollen", "Rollen-IDs, die steuern dürfen", (d.rollen || []).join(", "), 'placeholder="z. B. 123456789012345678"')}
+    ${zeileFeld("botAdmins", "Benutzer-IDs, die steuern dürfen", (d.admins || []).join(", "))}
+    <div style="margin-top:8px"><button class="b primaer" id="botSpeichern">Speichern</button></div>`; }
+async function ladeExtern() { const el = $("#externBox"); let d; try { d = await api("api/extern"); } catch (e) { el.innerHTML = `<h4>Externe Backups</h4><div class="fehler">${esc(e.message)}</div>`; return; }
+  const c = d.konfig, z = d.zustand, art = c.art || "ordner";
+  el.innerHTML = `<h4>Externe Backups</h4><div class="klein" style="margin-bottom:6px">Kopiert regelmäßig das jeweils neueste Backup jedes Servers auf ein zweites Ziel: einen Ordner oder ein NAS, einen SFTP-Server (Anmeldung mit Schlüssel) oder einen S3-kompatiblen Speicher (AWS S3, Backblaze B2, Wasabi, MinIO). Dort bleiben je Server die letzten ${esc(c.behalten || 7)} Stück.</div>
+    ${smZ("Zustand", z.laeuft ? `<span style="color:var(--amber)">läuft: ${esc(z.aktuell)}</span>` : z.fehler ? `<span style="color:var(--red)">${esc(z.fehler)}</span>` : esc(z.letzte || (z.letzterLauf ? "zuletzt " + zeit(z.letzterLauf) : "noch nicht gelaufen")))}
+    <label class="sm-chk"><input type="checkbox" id="exAn" ${c.an ? "checked" : ""}> einschalten</label>
+    <div class="sm-zeile" style="align-items:center"><span>Ziel</span><select id="exArt" style="width:62%"><option value="ordner" ${art === "ordner" ? "selected" : ""}>Ordner / NAS-Freigabe</option><option value="sftp" ${art === "sftp" ? "selected" : ""}>SFTP (SSH-Schlüssel)</option><option value="s3" ${art === "s3" ? "selected" : ""}>S3 / Backblaze B2 / Wasabi</option></select></div>
+    <div id="exOrdner" ${art === "ordner" ? "" : 'style="display:none"'}>${zeileFeld("exZiel", "Ordner", art === "ordner" ? c.ziel : "", 'placeholder="E:\\Backups oder \\\\NAS\\Freigabe\\Backups"')}${zeileFeld("exBenutzer", "NAS-Benutzer (optional)", c.benutzer)}${zeileFeld("exPasswort", "NAS-Passwort", "", `type="password" autocomplete="off" placeholder="${c.passwortGesetzt ? "gespeichert" : ""}"`)}</div>
+    <div id="exSftp" ${art === "sftp" ? "" : 'style="display:none"'}>${zeileFeld("exHost", "Server", c.host)}${zeileFeld("exPort", "Port", c.port || 22)}${zeileFeld("exSBenutzer", "Benutzer", c.benutzer)}${zeileFeld("exSZiel", "Zielordner", art === "sftp" ? c.ziel : "", 'placeholder="/backups/nightwish"')}
+      ${zeileFeld("exSchluessel", "Privater Schlüssel (Pfad auf diesem Rechner)", "", `placeholder="${d.konfig.schluesselDa ? "hinterlegt (leer lassen = unverändert)" : "z. B. C:\\Users\\Administrator\\.ssh\\id_ed25519"}"`)}<div class="klein">Der Schlüssel wird in den Datenordner kopiert und nur für SYSTEM und Administratoren lesbar gemacht. Er darf kein Passwort haben.</div></div>
+    <div id="exS3" ${art === "s3" ? "" : 'style="display:none"'}>${zeileFeld("exEndpoint", "Endpunkt", c.endpoint, 'placeholder="z. B. s3.eu-central-003.backblazeb2.com"')}${zeileFeld("exRegion", "Region", c.region, 'placeholder="z. B. eu-central-003"')}${zeileFeld("exBucket", "Bucket", c.bucket)}${zeileFeld("exPraefix", "Ordner im Bucket (optional)", c.praefix)}
+      ${zeileFeld("exAccess", "Access Key / keyID", c.accessKey)}${zeileFeld("exSecret", "Secret Key / applicationKey", "", `type="password" autocomplete="off" placeholder="${c.secretGesetzt ? "gespeichert" : ""}"`)}</div>
+    <div class="sm-zeile" style="align-items:center"><span>Alle … Stunden</span><input id="exStunden" value="${esc(c.stunden || 24)}" style="width:70px"></div>
+    <div class="sm-zeile" style="align-items:center"><span>Je Server behalten</span><input id="exBehalten" value="${esc(c.behalten || 7)}" style="width:70px"></div>
+    <div class="klein">Quellen: ${d.quellen.map(esc).join(", ") || "keine"}</div>
+    <div style="margin-top:8px;display:flex;gap:8px"><button class="b primaer" id="exSpeichern">Speichern</button><button class="b" id="exJetzt" ${c.an && !z.laeuft ? "" : "disabled"}>Jetzt hochladen</button></div>`; }
+async function ladeFern() { const el = $("#fernBox"); let d; try { d = await api("api/fernzugang"); } catch (e) { el.innerHTML = `<h4>Fernzugriff</h4><div class="fehler">${esc(e.message)}</div>`; return; }
+  el.innerHTML = `<h4>Fernzugriff für andere Servermanager</h4><div class="klein" style="margin-bottom:6px">Hast du mehrere Rechner mit dem Servermanager, legst du hier ein Token an und trägst es auf dem Haupt-Rechner unter „Rechner“ ein. Der Haupt-Rechner zeigt dann auch die Server dieses Rechners und kann sie starten und stoppen. Ein Token hat volle Rechte, also nur an eigene Rechner geben.</div>
+    ${d.liste.length ? d.liste.map(x => `<div class="sm-zeile"><span>${esc(x.name)} <span class="klein">seit ${zeit(x.erstellt)}</span></span><button class="b rot" style="padding:2px 8px;font-size:12px" data-fernweg="${esc(x.name)}">Entfernen</button></div>`).join("") : `<div class="klein">Noch kein Token.</div>`}
+    <div style="margin-top:8px"><button class="b" id="fernNeu">Neues Token</button></div>`; }
+document.addEventListener("change", e => { if (e.target.id === "exArt") { const a = e.target.value; $("#exOrdner").style.display = a === "ordner" ? "" : "none"; $("#exSftp").style.display = a === "sftp" ? "" : "none"; $("#exS3").style.display = a === "s3" ? "" : "none"; } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "akFilter") { aktionFilter = e.target.value.trim(); ladeAktionen(); } });
+document.addEventListener("click", async e => { const t = e.target;
+  if (t.id === "ssSpeichern") { const b = { an: $("#ssAn").checked, titel: $("#ssTitel").value, text: $("#ssText").value, namen: $("#ssNamen").checked, aus: [...document.querySelectorAll("[data-ssserver]")].filter(c => !c.checked).map(c => c.dataset.ssserver) };
+    try { meldung((await post("api/statusseite", b)).meldung); } catch (err) { meldung(err.message, true); } ladeStatusSeite(); return; }
+  if (t.id === "portNeu") { ladePorts(true); return; }
+  if (t.dataset.fwregel) { if (!(await frage(`Windows-Firewall: eingehend ${t.dataset.fwproto} ${t.dataset.fwregel} für ${t.dataset.fwname} erlauben?\n\nDamit ist der Port von außen erreichbar, sofern der Router ihn weiterleitet.`))) return;
+    try { meldung((await post("api/ports", { port: Number(t.dataset.fwregel), proto: t.dataset.fwproto, name: t.dataset.fwname })).meldung); } catch (err) { meldung(err.message, true); } ladePorts(true); return; }
+  if (t.id === "akNeu") { aktionFilter = $("#akFilter").value.trim(); ladeAktionen(); return; }
+  if (t.id === "botSpeichern") { const b = { an: $("#botAn").checked, rollen: $("#botRollen").value, admins: $("#botAdmins").value }; if ($("#botToken").value.trim()) b.token = $("#botToken").value.trim();
+    try { meldung((await post("api/discordbot", b)).meldung); } catch (err) { meldung(err.message, true); } setTimeout(ladeBot, 4000); ladeBot(); return; }
+  if (t.id === "exSpeichern") { const a = $("#exArt").value; const b = { an: $("#exAn").checked, art: a, stunden: Number($("#exStunden").value) || 24, behalten: Number($("#exBehalten").value) || 7,
+      ziel: a === "sftp" ? $("#exSZiel").value : $("#exZiel").value, benutzer: a === "sftp" ? $("#exSBenutzer").value : $("#exBenutzer").value, host: $("#exHost").value, port: Number($("#exPort").value) || 22,
+      endpoint: $("#exEndpoint").value, region: $("#exRegion").value, bucket: $("#exBucket").value, praefix: $("#exPraefix").value, accessKey: $("#exAccess").value };
+    if ($("#exPasswort").value) b.passwort = $("#exPasswort").value; if ($("#exSecret").value) b.secretKey = $("#exSecret").value; if ($("#exSchluessel").value.trim()) b.schluesselPfad = $("#exSchluessel").value.trim();
+    try { meldung((await post("api/extern", b)).meldung); } catch (err) { meldung(err.message, true); } ladeExtern(); return; }
+  if (t.id === "exJetzt") { try { meldung((await post("api/extern", { aktion: "jetzt" })).meldung); } catch (err) { meldung(err.message, true); } setTimeout(ladeExtern, 1500); return; }
+  if (t.id === "fernNeu") { const n = await eingabe("Name für das Token (z. B. der Name des Haupt-Rechners):"); if (!n) return;
+    try { const r = await post("api/fernzugang", { aktion: "anlegen", name: n.trim() }); await eingabe(`${r.meldung}\n\nAuf dem Haupt-Rechner unter „Rechner“ eintragen:`, r.token); } catch (err) { meldung(err.message, true); } ladeFern(); return; }
+  if (t.dataset.fernweg) { if (!(await frage(`Token „${t.dataset.fernweg}“ entfernen? Der andere Rechner hat dann keinen Zugriff mehr.`))) return;
+    try { meldung((await post("api/fernzugang", { aktion: "entfernen", name: t.dataset.fernweg })).meldung); } catch (err) { meldung(err.message, true); } ladeFern(); return; }
+});
+setInterval(() => { if (!darf("admin") || $("#benutzer").classList.contains("versteckt")) return; if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#benutzer") && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (ich.pro) { ladeBot(); ladeExtern(); } }, 20000);
+
+// ---------- Mehrere Rechner (Pro) ----------
+async function ladeRechner() { const el = $("#rechner"); let d; try { d = await api("api/rechner"); } catch (e) { el.innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
+  const zeilen = (rid, l) => l.length ? `<table><thead><tr><th>Server</th><th>Spiel</th><th>Status</th><th>Spieler</th><th></th></tr></thead>${l.map(x => `<tr><td>${esc(x.name)}</td><td class="klein">${esc(NAMEN[x.spiel] || x.spiel)}</td>
+      <td>${x.online ? `<span style="color:var(--green)">läuft</span>` : `<span style="color:var(--red)">aus</span>`}${x.phase ? ` <span class="klein">${esc(x.phase)}</span>` : ""}</td><td>${x.online ? x.spieler + (x.max ? " / " + x.max : "") : "–"}</td>
+      <td style="text-align:right;white-space:nowrap">${rid && x.steuerbar && darf("steuern") ? ["start", "restart", "stop"].map(a => `<button class="b" style="padding:2px 8px;font-size:12px" data-rak="${a}" data-rid="${esc(rid)}" data-sid="${esc(x.id)}" data-sname="${esc(x.name)}" ${(a === "start") === !!x.online || x.phase ? "disabled" : ""}>${{ start: "Start", restart: "Neustart", stop: "Stopp" }[a]}</button>`).join(" ") : ""}</td></tr>`).join("")}</table>` : `<div class="klein">keine Server</div>`;
+  el.innerHTML = `<div class="panel"><div class="werkzeug"><b style="font-size:15px;margin-right:auto">Rechner</b>${darf("admin") ? `<button class="b primaer" id="rNeu">Rechner hinzufügen</button>` : ""}</div>
+    <div class="klein" style="margin-bottom:10px">Weitere Rechner mit dem Nightwish Servermanager hier eintragen. Auf dem anderen Rechner unter Einstellungen → Fernzugriff ein Token anlegen. Die Liste aktualisiert sich alle 20 Sekunden.</div>
+    <div class="sm-raster">${smGrp(`${esc(d.hier.rechner)} <span class="klein">(dieser Rechner)</span>`, zeilen(null, d.hier.server))}
+    ${d.rechner.map(r => smGrp(`${esc(r.name)} ${r.ok ? `<span class="klein">${esc(r.daten.rechner)}${r.daten.system ? ` · CPU ${r.daten.system.cpu} % · RAM ${r.daten.system.ramProzent} %` : ""}</span>` : `<span class="badge rot">nicht erreichbar</span>`}${darf("admin") ? ` <button class="b rot" style="padding:1px 6px;font-size:11px;float:right" data-rweg="${esc(r.id)}" data-rname="${esc(r.name)}">Entfernen</button>` : ""}`,
+      r.ok ? zeilen(r.id, r.daten.server) : `<div class="klein">${esc(r.fehler || "wird abgefragt…")}${r.url ? `<br>${esc(r.url)}` : ""}</div>`)).join("")}</div></div>`; }
+document.addEventListener("click", async e => { const t = e.target;
+  if (t.id === "rNeu") { const name = await eingabe("Name des Rechners:"); if (!name) return; const url = await eingabe("Adresse des Servermanagers (z. B. http://10.0.0.5:8090 oder https://server2.example.de):"); if (!url) return;
+    const token = await eingabe("Fernzugriff-Token vom anderen Rechner:", "", "password"); if (!token) return;
+    try { meldung((await post("api/rechner", { aktion: "anlegen", name, url, token })).meldung); } catch (err) { meldung(err.message, true); } ladeRechner(); return; }
+  if (t.dataset.rweg) { if (!(await frage(`${t.dataset.rname} entfernen?`))) return; try { meldung((await post("api/rechner", { aktion: "entfernen", id: t.dataset.rweg })).meldung); } catch (err) { meldung(err.message, true); } ladeRechner(); return; }
+  if (t.dataset.rak) { const a = t.dataset.rak; let min = 0;
+    if (a !== "start") { const m = await eingabe(`${t.dataset.sname} ${a === "stop" ? "stoppen" : "neu starten"}. Wie viele Minuten Vorwarnung? (0 bis 30)`, "5"); if (m === null) return; min = Number(m) || 0; }
+    try { meldung((await post("api/rechner", { aktion: "steuerung", rid: t.dataset.rid, sid: t.dataset.sid, aktion2: a, minuten: min })).meldung); } catch (err) { meldung(err.message, true); } setTimeout(ladeRechner, 2000); return; }
+});
+setInterval(() => { if (!$("#rechner").classList.contains("versteckt")) ladeRechner(); }, 20000);
+
+// ---------- Zwei-Faktor-Anmeldung (für jeden Benutzer) ----------
+$("#zweiFaktor").onclick = async () => {
+  let st; try { st = await api("api/2fa"); } catch (e) { meldung(e.message, true); return; }
+  if (st.an) { if (!(await frage("Die Zwei-Faktor-Anmeldung ist an. Ausschalten?"))) return;
+    const pw = await eingabe("Dein Passwort:", "", "password"); if (!pw) return; const code = await eingabe("Aktueller 6-stelliger Code aus der App:"); if (!code) return;
+    try { meldung((await post("api/2fa", { aktion: "aus", passwort: pw, code })).meldung); } catch (e) { meldung(e.message, true); } return; }
+  let r; try { r = await post("api/2fa", { aktion: "start" }); } catch (e) { meldung(e.message, true); return; }
+  const m = document.createElement("div"); m.className = "modal"; m.style.zIndex = 55;
+  m.innerHTML = `<div class="panel" style="width:min(520px,94vw)"><h3 style="margin-top:0">Zwei-Faktor-Anmeldung einrichten</h3>
+    <div class="klein" style="margin-bottom:8px">1. Eine Authenticator-App öffnen (Google Authenticator, Microsoft Authenticator, Aegis, 1Password, Bitwarden …) und ein neues Konto hinzufügen.<br>
+      2. Diesen Schlüssel eintippen (Typ: zeitbasiert) oder auf dem Handy <a href="${esc(r.link)}" style="color:var(--accent)">diesen Link</a> öffnen:</div>
+    <code class="sm-befehl" style="font-size:16px;letter-spacing:.08em;text-align:center">${esc(r.geheim)}</code>
+    <div class="klein" style="margin:8px 0">3. Den 6-stelligen Code aus der App eingeben:</div>
+    <input id="tfCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" style="width:100%;font-size:18px;letter-spacing:.2em;text-align:center">
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="b" id="tfAbbruch">Abbrechen</button><button class="b primaer" id="tfOk">Einschalten</button></div></div>`;
+  document.body.appendChild(m); $("#tfCode").focus();
+  const ok = async () => { try { meldung((await post("api/2fa", { aktion: "bestaetigen", code: $("#tfCode").value })).meldung); m.remove(); } catch (e) { meldung(e.message, true); } };
+  m.onclick = e => { if (e.target === m || e.target.id === "tfAbbruch") m.remove(); else if (e.target.id === "tfOk") ok(); };
+  $("#tfCode").onkeydown = e => { if (e.key === "Enter") ok(); };
+};
 
 // ---------- Root-Auslastung ----------
 function balken(p) { return `<div class="balken"><i class="${p >= 90 ? "krit" : p >= 75 ? "warn" : ""}" style="width:${Math.min(100, p)}%"></i></div>`; }
@@ -427,7 +573,8 @@ document.querySelectorAll("nav button[data-seite]").forEach(b => b.onclick = () 
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("versteckt", s.id !== b.dataset.seite));
   if (b.dataset.seite === "verlauf") ladeVerlauf();
   if (b.dataset.seite === "spieler") ladeSpieler();
-  if (b.dataset.seite === "benutzer" && ich.pro) ladeBenutzer();
+  if (b.dataset.seite === "benutzer") { if (ich.pro) ladeBenutzer(); ladeEinstellungen(); }
+  if (b.dataset.seite === "rechner") ladeRechner();
   if (b.dataset.seite === "servereinst") ladeServerEinst();
   if (b.dataset.seite === "dashboard") ladeDashboard();
   if (b.dataset.seite.startsWith("spiel-")) ladeSpiel(b.dataset.seite.slice(6));
@@ -892,7 +1039,10 @@ const SPIELE = [
   { id: "palworld", name: "Palworld", seite: "spiel-palworld", ort: "" },
   { id: "fs25", name: "Farming Simulator 25", seite: "spiel-fs25", ort: "" },
   { id: "7d2d", name: "7 Days to Die", seite: "spiel-7d2d", ort: "" },
-  { id: "subnautica", name: "Subnautica (Nitrox)", seite: "spiel-subnautica", ort: "Nitrox 1.8.0.1" }
+  { id: "subnautica", name: "Subnautica (Nitrox)", seite: "spiel-subnautica", ort: "Nitrox 1.8.0.1" },
+  { id: "valheim", name: "Valheim", seite: "spiel-valheim" }, { id: "enshrouded", name: "Enshrouded", seite: "spiel-enshrouded" },
+  { id: "satisfactory", name: "Satisfactory", seite: "spiel-satisfactory" }, { id: "pz", name: "Project Zomboid", seite: "spiel-pz" },
+  { id: "vrising", name: "V Rising", seite: "spiel-vrising" }, { id: "conan", name: "Conan Exiles", seite: "spiel-conan" }, { id: "rust", name: "Rust", seite: "spiel-rust" }
 ];
 let dashLayout = null, dashBearbeiten = false, dashSystem = null;
 function dashVerfuegbar() {   // alle Kacheln, die dieser Benutzer haben kann
@@ -1026,6 +1176,15 @@ const GS_REITER = {
   "7d2d": [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"],["mods","Mods"],["dateien","Dateien"],["logs","Logs"]],
   subnautica: [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"],["dateien","Dateien"],["logs","Logs"]],
   fs25: [["konsole","Log"],["spieler","Spieler"],["einstellungen","Einstellungen & Weboberfläche"],["zeitplan","Server Management"],["backups","Backups"],["mods","Mods"],["dateien","Dateien"],["logs","Logs"]] };
+// neue Steam-Spiele: gleiche Reiter, Mods (Steam-Workshop) nur bei Conan und Project Zomboid, Wipe-Planer bei Rust
+for (const sp of SD_SPIELE) GS_REITER[sp] = [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"]]
+  .concat(["conan", "pz"].includes(sp) ? [["mods","Mods (Workshop)"]] : []).concat(sp === "rust" ? [["wipe","Wipe-Planer"]] : []).concat([["dateien","Dateien"],["logs","Logs"]]);
+// Befehls-Konsole: welche Spiele Befehle annehmen (RCON bzw. HTTPS-API) und was als Beispiel im Feld steht
+const SD_KONSOLE = { rust: "RCON-Befehl, z. B. status, say Hallo, server.save, oxide.reload *", pz: "RCON-Befehl, z. B. players, servermsg \"Hallo\", save, help", conan: "RCON-Befehl, z. B. listplayers, broadcast Hallo, help",
+  vrising: "RCON-Befehl, z. B. help, announce Hallo", satisfactory: "Server-Befehl über die API, z. B. FG.NetworkQuality 3" };
+// Kick/Ban je Spiel (Valheim: Bann über die Steam-ID in der bannedlist.txt)
+const SD_SPIELERAKT = { rust: ["kick", "ban"], pz: ["kick", "ban"], conan: ["kick", "ban"], valheim: ["ban"] };
+const istSd = sp => SD_SPIELE.includes(sp);
 async function ladeSpiel(spiel) {
   const el = $("#spiel-" + spiel); if (!el) return;
   if (!GS_REITER[spiel]) { zeigeSpielPlatzhalter(spiel); return; }
@@ -1056,13 +1215,13 @@ function zeigeSpiel(spiel) {
         <button class="b" data-gs="backup" ${s.backupLaeuft ? "disabled" : ""}>${s.backupLaeuft ? "Backup läuft…" : "Backup jetzt"}</button>
         <button class="b" data-gs="nachricht" ${an && s.rcon ? "" : "disabled"}>Nachricht an alle</button>
         ${spiel === "fs25" ? `<button class="b" data-gs="webstart" ${s.webUrl ? "disabled" : ""}>Weboberfläche starten</button><button class="b" data-gs="webstop" ${s.webUrl && !an ? "" : "disabled"} title="${an ? "Erst das Spiel stoppen" : ""}">Weboberfläche stoppen</button>${s.webUrl ? `<a class="b" href="/fs25web/" target="_blank" rel="noopener" style="text-decoration:none">Weboberfläche öffnen</a>` : ""}` : ""}
-        ${["palworld", "7d2d"].includes(spiel) ? `<button class="b" data-gs="update" ${an || s.updateLaeuft ? "disabled" : ""} title="${an ? "Server zuerst stoppen" : "SteamCMD-Update"}">${s.updateLaeuft ? "Update läuft…" : "Update"}</button>` : ""}</div>` : ""}
+        ${["palworld", "7d2d"].includes(spiel) || istSd(spiel) ? `<button class="b" data-gs="update" ${an || s.updateLaeuft ? "disabled" : ""} title="${an ? "Server zuerst stoppen" : "SteamCMD-Update"}">${s.updateLaeuft ? "Update läuft…" : "Update"}</button>` : ""}</div>` : ""}
       ${s.updateLaeuft ? `<div class="klein" style="color:var(--amber)">SteamCMD: ${esc(s.updateFortschritt || "läuft…")}</div>` : ""}
       ${smZ("Absturzerkennung", s.soll === "an" ? "an (startet neu)" : "aus (Server soll aus sein)")}
       ${smZ("Autostart nach Root-Neustart", s.autostart ? "an" : "aus")}
       ${smZ("Täglicher Neustart", s.neustartAn ? esc(s.neustartZeit) + " Uhr" : "aus")}
       ${s.meldung ? `<div class="fehler">${esc(s.meldung)}</div>` : ""}</div>
-    <div class="panel sm-box"><h4>Server Status</h4>${smZ("Status", zustand)}${s.version ? smZ("Version", esc(s.version)) : ""}${s.karte ? smZ("Karte", esc(s.karte)) : ""}${spiel === "fs25" ? smZ("Weboberfläche", s.webUrl ? `<span style="color:var(--green)">läuft</span>` : "aus") : ""}${smZ("Spieler", an ? `${s.spieler.length}${s.max ? " / " + s.max : ""}` : "–")}
+    <div class="panel sm-box"><h4>Server Status</h4>${smZ("Status", zustand)}${s.version ? smZ("Version", esc(s.version)) : ""}${s.karte ? smZ("Karte", esc(s.karte)) : ""}${spiel === "fs25" ? smZ("Weboberfläche", s.webUrl ? `<span style="color:var(--green)">läuft</span>` : "aus") : ""}${smZ("Spieler", an ? `${s.spieler.length}${s.max ? " / " + s.max : ""}` : "–")}${s.extra && s.extra.queryPort ? smZ("Abfrage-Port", esc(s.extra.queryPort)) : ""}${s.extra && s.extra.naechsterWipe ? smZ("Nächster Wipe", zeit(s.extra.naechsterWipe)) : ""}
       ${smZ("RAM", s.ramGB != null && an ? s.ramGB + " GB" : "–")}${smZ("Laufzeit", an && s.seit ? dauer(s.seit) : "–")}${smZ("PID", s.pid || "–")}${smZ("Letztes Backup", zeit(s.letztesBackup))}</div>
   </div>
   <div class="panel"><div class="sm-sub">${GS_REITER[spiel].filter(([k]) => k !== "modsuche" || ich.pro).map(([k, t]) => `<button data-gsreiter="${k}" data-gsspiel="${spiel}" class="${k === gsReiter[spiel] ? "aktiv" : ""}">${t}</button>`).join("")}</div><div id="gsInhalt-${spiel}"></div></div>`;
@@ -1074,12 +1233,23 @@ async function ladeGsReiter(spiel) {
     if (GS_NEU[r]) { await GS_NEU[r](spiel, el, s); return; }
     if (r === "konsole") {
       el.innerHTML = darf("servermanager") ? `<pre class="sm-log" id="gsLog-${spiel}" style="max-height:480px">wird geladen…</pre>
-        ${darf("steuern") && spiel !== "fs25" ? `<div class="werkzeug" style="margin-top:8px"><input id="gsBefehl-${spiel}" placeholder="${!s.online ? "Server ist aus" : spiel === "subnautica" ? "Nitrox-Befehl, z. B. list, say Hallo, save, help" : spiel === "7d2d" ? "Telnet-Befehl, z. B. lp, say \"Hallo\", gettime, help" : spiel === "palworld" ? "RCON-Befehl, z. B. ShowPlayers, Save, Info" : "Befehl ohne /, z. B. say Hallo, time set day, list"}" style="flex:1" ${s.online ? "" : "disabled"}><button class="b primaer" data-gsbefehl="${spiel}" ${s.online ? "" : "disabled"}>Senden</button></div><div class="klein" id="gsAntwort-${spiel}"></div>` : ""}` : `<div class="klein">Die Konsole braucht das Recht „Verwalten“.</div>`;
+        ${istSd(spiel) && !SD_KONSOLE[spiel] ? `<div class="klein" style="margin-top:8px">${esc(NAMEN[spiel])} hat keine Befehls-Schnittstelle für dedizierte Server. Admin-Befehle gibst du im Spiel ein, hier siehst du die Server-Ausgabe.</div>` : ""}
+        ${darf("steuern") && spiel !== "fs25" && (!istSd(spiel) || SD_KONSOLE[spiel]) ? `<div class="werkzeug" style="margin-top:8px"><input id="gsBefehl-${spiel}" placeholder="${!s.online ? "Server ist aus" : SD_KONSOLE[spiel] ? SD_KONSOLE[spiel] : spiel === "subnautica" ? "Nitrox-Befehl, z. B. list, say Hallo, save, help" : spiel === "7d2d" ? "Telnet-Befehl, z. B. lp, say \"Hallo\", gettime, help" : spiel === "palworld" ? "RCON-Befehl, z. B. ShowPlayers, Save, Info" : "Befehl ohne /, z. B. say Hallo, time set day, list"}" style="flex:1" ${s.online ? "" : "disabled"}><button class="b primaer" data-gsbefehl="${spiel}" ${s.online ? "" : "disabled"}>Senden</button></div><div class="klein" id="gsAntwort-${spiel}"></div>` : ""}` : `<div class="klein">Die Konsole braucht das Recht „Verwalten“.</div>`;
       if (darf("servermanager")) ladeGsKonsole(spiel, true);
     } else if (r === "spieler") {
       if (!darf("spieler")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Spieler“.</div>`; return; }
       const p = await api(`api/spiel/spieler?id=${encodeURIComponent(s.id)}`), st = darf("steuern") && s.online;
       if (spiel === "fs25" || spiel === "subnautica") { el.innerHTML = smGrp(`Online (${p.online.length})`, p.online.length ? p.online.map(n => `<div class="sm-zeile"><span>${esc(n)}</span></div>`).join("") : `<div class="klein">${s.online ? "Niemand online." : "Server läuft nicht."}</div>`) + `<div class="klein" style="margin-top:8px">${spiel === "subnautica" ? "Kick und Ban gehen über die Konsole, z. B. kick Name. Die Liste wird jede Minute aktualisiert." : "Kick, Ban und Admin-Rechte gehen im Spiel selbst über das Admin-Passwort."}</div>`; return; }
+      if (istSd(spiel)) {
+        const akt = SD_SPIELERAKT[spiel] || [], kn = (a, u, t, rot) => st && akt.includes(a) ? `<button class="b${rot ? " rot" : ""}" data-gspal="${a}" data-uid="${esc(u)}" style="padding:2px 8px;font-size:12px">${t}</button>` : "";
+        const unban = u => darf("steuern") ? `<button class="b" data-gspal="unban" data-uid="${esc(u)}" style="padding:2px 8px;font-size:12px">Entbannen</button>` : "";
+        el.innerHTML = `<div class="sm-raster">${smGrp(`Online (${p.online.length || p.namen.length})`, p.online.length ? `<table><thead><tr><th>Name</th><th>ID</th><th></th></tr></thead>${p.online.map(x => `<tr><td>${esc(x.name)}</td><td class="klein">${esc(x.steam || (x.userId !== x.name ? x.userId : ""))}</td><td style="text-align:right;white-space:nowrap">${kn("kick", x.userId, "Kick")} ${kn("ban", x.steam || x.userId, "Ban", 1)}</td></tr>`).join("")}</table>`
+            : p.namen.length ? p.namen.map(n => `<div class="sm-zeile"><span>${esc(n)}</span></div>`).join("") : `<div class="klein">${s.online ? "Niemand online." : "Server ist aus."}</div>`)}
+          ${akt.includes("ban") ? smGrp("Gebannt", (p.bans.length ? p.bans.map(u => `<div class="sm-zeile"><span>${esc(u)}</span><span>${unban(u)}</span></div>`).join("") : `<div class="klein">niemand</div>`)
+            + (darf("steuern") ? `<div class="werkzeug" style="margin-top:6px"><input id="gsBanId" placeholder="${spiel === "valheim" ? "Steam-ID (Zahl)" : "Name oder Steam-ID"}" style="flex:1"><button class="b rot" data-gsbanid="1">Bannen</button></div>` : "")) : ""}</div>
+          <div class="klein" style="margin-top:8px">${{ valheim: "Valheim zeigt online nur die Anzahl (Steam-Abfrage). Gebannt wird über die Steam-ID, das gilt ab dem nächsten Verbinden.", enshrouded: "Enshrouded zeigt nur die Anzahl der Spieler. Kick und Ban gehen im Spiel.", satisfactory: "Satisfactory zeigt nur die Anzahl der Spieler. Kick und Ban gehen im Spiel.", vrising: "V Rising zeigt nur die Anzahl der Spieler. Kick und Ban gehen im Spiel über die Admin-Konsole." }[spiel] || "Kick und Ban gehen über RCON, der Server muss laufen."}</div>`;
+        return;
+      }
       if (spiel === "palworld" || spiel === "7d2d") {
         const kn = (a, u, t, rot) => st ? `<button class="b${rot ? " rot" : ""}" data-gspal="${a}" data-uid="${esc(u)}" style="padding:2px 8px;font-size:12px">${t}</button>` : "";
         el.innerHTML = `<div class="sm-raster">${smGrp(`Online (${p.online.length})`, p.online.length ? `<table><thead><tr><th>Name</th><th>Level</th><th>Ping</th><th></th></tr></thead>${p.online.map(x => `<tr><td>${esc(x.name)}<div class="klein">${esc(x.userId)}</div></td><td>${esc(x.level ?? "")}</td><td>${esc(x.ping ?? "")} ms</td><td style="text-align:right;white-space:nowrap">${kn("kick", x.userId, "Kick")} ${kn("ban", x.userId, "Ban", 1)}</td></tr>`).join("")}</table>` : `<div class="klein">${s.online ? "Niemand online." : "Server ist aus."}</div>`)}
@@ -1103,6 +1273,17 @@ async function ladeGsReiter(spiel) {
           ${smGrp("Aktuelle Konfiguration", Object.entries(p.werte).map(([k, v]) => smZ(esc(k), esc(v))).join(""))}</div>
           <div style="height:12px"></div>${smGrp(`Aktive Mods (${p.mods.length})`, `<div style="max-height:300px;overflow:auto">${p.mods.map(m => `<div class="sm-zeile"><span>${esc(m)}</span></div>`).join("")}</div>`)}`;
         return;
+      }
+      if (istSd(spiel)) {
+        const zeile = ([k, v]) => `<tr><td style="width:40%">${esc(k)}</td><td>${/^(true|false)$/i.test(v) ? `<input type="checkbox" data-gsprop="${esc(k)}" data-bool="${v === "True" || v === "False" ? "T" : "t"}" ${/^true$/i.test(v) ? "checked" : ""}>` : `<input data-gsprop="${esc(k)}" value="${esc(v)}" style="width:100%;padding:3px 6px">`}</td></tr>`;
+        const intern = Object.entries(p.werte).filter(([k]) => !k.includes(" / ")), datei = Object.entries(p.werte).filter(([k]) => k.includes(" / "));
+        const sperre = s.online && spiel !== "satisfactory";
+        el.innerHTML = `<div class="sm-hinweis" style="border-left-color:${sperre ? "var(--amber)" : "var(--green)"}">${sperre ? "Der Server läuft. Speichern geht erst nach dem Stoppen, weil viele Spiele ihre Einstellungen beim Beenden überschreiben." : "Änderungen gelten beim nächsten Start."} ${datei.length ? "" : "Weitere Einstellungsdateien erscheinen hier, sobald der Server einmal gestartet wurde."}${darf("admin") ? "" : " Passwörter sieht und ändert nur ein Admin."}</div>
+          <div class="sm-zeile" style="align-items:center"><span>Zusätzliche Startparameter</span><input id="gsStartArgs" value="${esc(p.startArgs || "")}" style="width:60%"></div>
+          <input id="gsPropSuche" placeholder="Einstellung suchen…" style="width:100%;margin:8px 0 6px">
+          <div style="max-height:520px;overflow:auto"><table id="gsProps">${intern.length ? `<tr><td colspan="2"><b>Servermanager</b></td></tr>` + intern.map(zeile).join("") : ""}${datei.length ? `<tr><td colspan="2"><b>Dateien</b> <span class="klein">(Datei / [Abschnitt] Schlüssel)</span></td></tr>` + datei.map(zeile).join("") : ""}</table></div>
+          <div style="text-align:right;margin-top:10px"><button class="b primaer" data-gsprops="${spiel}" ${sperre ? "disabled" : ""}>Speichern</button></div>`;
+        gsReiter[spiel + "_alt"] = p; return;
       }
       if (spiel === "palworld" || spiel === "7d2d" || spiel === "subnautica") {
         const zeile = ([k, v]) => `<tr><td style="width:40%">${esc(k)}</td><td>${/^(true|false)$/i.test(v) ? `<input type="checkbox" data-gsprop="${esc(k)}" data-bool="${v === "True" || v === "False" ? "T" : "t"}" ${/^true$/i.test(v) ? "checked" : ""}>` : `<input data-gsprop="${esc(k)}" value="${esc(v)}" style="width:100%;padding:3px 6px">`}</td></tr>`;
@@ -1183,7 +1364,9 @@ document.addEventListener("click", async e => {
   const pl = t.closest("[data-gsspieler]"); if (pl) { if (["ban"].includes(pl.dataset.gsspieler) && !(await frage(`${pl.dataset.name} bannen?`))) return;
     try { meldung((await post("api/spiel/spieler", { id: s.id, aktion: pl.dataset.gsspieler, name: pl.dataset.name })).meldung || "erledigt"); } catch (err) { meldung(err.message, true); } setTimeout(() => ladeGsReiter(sp), 800); return; }
   if (t.dataset.gswl) { const n = $("#gsWl-" + sp).value.trim(); if (!n) return; try { meldung((await post("api/spiel/spieler", { id: s.id, aktion: "whitelist-add", name: n })).meldung || "hinzugefügt"); } catch (err) { meldung(err.message, true); } setTimeout(() => ladeGsReiter(sp), 800); return; }
-  if (t.dataset.gsprops && (sp === "palworld" || sp === "7d2d" || sp === "subnautica")) { const alt = gsReiter[sp + "_alt"], werte = {};
+  if (t.dataset.gsbanid) { const id = $("#gsBanId").value.trim(); if (!id || !(await frage(`${id} bannen?`))) return;
+    try { meldung((await post("api/spiel/spieler", { id: s.id, aktion: "ban", userId: id })).meldung); } catch (err) { meldung(err.message, true); } setTimeout(() => ladeGsReiter(sp), 800); return; }
+  if (t.dataset.gsprops && (sp === "palworld" || sp === "7d2d" || sp === "subnautica" || istSd(sp))) { const alt = gsReiter[sp + "_alt"], werte = {};
     document.querySelectorAll("[data-gsprop]").forEach(el => { const k = el.dataset.gsprop, v = el.dataset.bool ? (el.dataset.bool === "T" ? (el.checked ? "True" : "False") : (el.checked ? "true" : "false")) : el.value; if (String(alt.werte[k]) !== v) werte[k] = v; });
     const d = { id: s.id, werte }; if ($("#gsStartArgs") && $("#gsStartArgs").value !== (alt.startArgs || "")) d.startArgs = $("#gsStartArgs").value;
     if (!Object.keys(werte).length && d.startArgs === undefined) { meldung("Keine Änderungen"); return; }
@@ -1215,7 +1398,14 @@ setInterval(async () => { for (const sp of Object.keys(gsDaten)) { const sec = $
 const GS_NEU = {};
 let gsDatei = {}, gsLog = {}, gsMods = {};
 const encU = encodeURIComponent;
-const GS_STANDARD = { minecraft: { ordner: "Minecraft\\", port: 25566 }, palworld: { ordner: "Palworld\\", port: 8221 }, "7d2d": { ordner: "7DaysToDie_", port: 26910 }, subnautica: { ordner: "", port: 11000 }, fs25: { ordner: "C:\\Program Files (x86)\\Farming Simulator 2025", port: 10823 } };
+const GS_STANDARD = { minecraft: { ordner: "Minecraft\\", port: 25566 }, palworld: { ordner: "Palworld\\", port: 8221 }, "7d2d": { ordner: "7DaysToDie_", port: 26910 }, subnautica: { ordner: "", port: 11000 }, fs25: { ordner: "C:\\Program Files (x86)\\Farming Simulator 2025", port: 10823 },
+  valheim: { ordner: "Valheim_", port: 2456, hinweis: "Valheim wird über SteamCMD installiert (rund 2 GB). Spiel-Port und Port+1 (UDP) müssen in Firewall und Router frei sein. Welt-Name und Passwort (mindestens 5 Zeichen) stellst du danach unter Einstellungen ein." },
+  enshrouded: { ordner: "Enshrouded_", port: 15636, hinweis: "Enshrouded wird über SteamCMD installiert (rund 3 GB). Spiel- und Abfrage-Port (UDP) bitte in Firewall und Router freigeben. Die enshrouded_server.json wird automatisch angelegt." },
+  satisfactory: { ordner: "Satisfactory_", port: 7777, hinweis: "Satisfactory wird über SteamCMD installiert (rund 8 GB). Freigeben: Spiel-Port UDP und TCP sowie der zuverlässige Port (TCP, ab 8888). Beim ersten Start übernimmt der Servermanager den Server über die HTTPS-API und vergibt ein Admin-Passwort (unter Einstellungen sichtbar)." },
+  pz: { ordner: "ProjectZomboid_", port: 16261, hinweis: "Project Zomboid wird über SteamCMD installiert (rund 4 GB). Freigeben: Spiel-Port und Port+1 (UDP). RCON und Admin-Passwort richtet der Servermanager ein. Workshop-Mods trägst du danach unter Mods ein." },
+  vrising: { ordner: "VRising_", port: 9876, hinweis: "V Rising wird über SteamCMD installiert (rund 2 GB). Spiel- und Abfrage-Port (UDP) bitte freigeben. RCON wird automatisch eingeschaltet (nur lokal)." },
+  conan: { ordner: "ConanExiles_", port: 7777, hinweis: "Conan Exiles wird über SteamCMD installiert (rund 7 GB). Freigeben: Spiel-Port und Port+1 sowie der Abfrage-Port (UDP). RCON und Admin-Passwort richtet der Servermanager ein, Workshop-Mods lädt er per SteamCMD." },
+  rust: { ordner: "Rust_", port: 28015, hinweis: "Rust wird über SteamCMD installiert (rund 12 GB). Freigeben: Spiel-Port und Abfrage-Port (UDP), für die Rust+ App Port+67 (TCP). RCON läuft nur lokal. Der erste Start erzeugt die Karte und dauert einige Minuten." } };
 const gsOrdnerVorschlag = sp => sp === "fs25" ? GS_STANDARD.fs25.ordner : sp === "subnautica" ? "" : ((ich.pfade && ich.pfade.server) || "C:\\Spieleserver") + "\\" + GS_STANDARD[sp].ordner;
 const MC_LOADER = [["neoforge", "NeoForge"], ["forge", "Forge"], ["fabric", "Fabric"], ["paper", "Paper (Spigot/Bukkit-Plugins)"], ["vanilla", "Vanilla"], ["datei", "Eigene Datei hochladen"]];
 function mcJavaBedarf(mc) { const t = String(mc || "").split(".").map(x => parseInt(x) || 0); if (t[0] >= 26) return 25; const mi = t[1], pa = t[2] || 0;
@@ -1307,13 +1497,69 @@ GS_NEU.zeitplan = async (spiel, el, s) => {
       <div class="sm-zeile" style="align-items:center"><span>Hänger-Erkennung nach</span><span><input id="gsHaenger" value="${esc(s.haenger || 5)}" style="width:50px" ${sp}> min</span></div>
       <div class="sm-zeile" style="align-items:center"><span>CPU-Kerne</span><input id="gsKerne" value="${esc(s.kerne || "")}" placeholder="alle (z. B. 0-7)" style="width:150px" ${sp}></div>
       <div class="sm-zeile" style="align-items:center"><span>Anzeigename</span><input id="gsName" value="${esc(s.name)}" style="width:60%" ${sp}></div>`)}</div>
-    ${darf("servermanager") ? `<div style="text-align:right;margin-top:10px"><button class="b primaer" data-gseinst="zeitplan">Speichern</button></div>` : ""}`;
+    ${darf("servermanager") ? `<div style="text-align:right;margin-top:10px"><button class="b primaer" data-gseinst="zeitplan">Speichern</button></div>` : ""}
+    <div style="height:14px"></div>${gsBefehleHtml(spiel, s)}`;
+};
+// Geplante Befehle und Nachrichten (laufen nur, wenn der Server läuft)
+function gsBefehleHtml(spiel, s) {
+  if (!darf("servermanager")) return "";
+  const kannBefehl = !(istSd(spiel) && !SD_KONSOLE[spiel]) && spiel !== "fs25", kannNachricht = !["valheim", "enshrouded", "fs25"].includes(spiel);
+  if (!kannBefehl && !kannNachricht) return smGrp("Geplante Befehle", `<div class="klein">${esc(NAMEN[spiel] || spiel)} nimmt keine Befehle oder Nachrichten von außen an.</div>`);
+  const TAGE = [[1, "Mo"], [2, "Di"], [3, "Mi"], [4, "Do"], [5, "Fr"], [6, "Sa"], [0, "So"]], tn = n => (TAGE.find(x => x[0] === n) || [, ""])[1];
+  const wann = e => e.modus === "intervall" ? `alle ${e.minuten} min` : `${esc(e.zeit)} Uhr${e.tage && e.tage.length ? " · " + e.tage.map(tn).join(", ") : " · täglich"}`;
+  const st = darf("steuern");
+  return smGrp("Geplante Befehle und Nachrichten", `<div class="klein" style="margin-bottom:6px">Läuft nur, solange der Server an ist, z. B. stündlich eine Discord-Einladung in den Chat oder nachts ein Befehl.</div>
+    ${(s.befehle || []).length ? `<table><thead><tr><th>Art</th><th>Text</th><th>Wann</th><th></th></tr></thead>${s.befehle.map(e => `<tr${e.aus ? ' style="opacity:.5"' : ""}><td>${e.art === "befehl" ? "Befehl" : "Nachricht"}</td><td>${esc(e.text)}</td><td class="klein">${wann(e)}</td>
+      <td style="text-align:right;white-space:nowrap">${st ? `<button class="b" style="padding:2px 8px;font-size:12px" data-gsbef="umschalten" data-eid="${esc(e.id)}">${e.aus ? "Einschalten" : "Pausieren"}</button> <button class="b rot" style="padding:2px 8px;font-size:12px" data-gsbef="entfernen" data-eid="${esc(e.id)}">Löschen</button>` : ""}</td></tr>`).join("")}</table>` : `<div class="klein">Noch nichts geplant.</div>`}
+    ${st ? `<div class="werkzeug" style="margin-top:8px;flex-wrap:wrap;gap:6px"><select id="gsBfArt">${kannNachricht ? `<option value="nachricht">Nachricht an alle</option>` : ""}${kannBefehl ? `<option value="befehl">Konsolenbefehl</option>` : ""}</select>
+      <input id="gsBfText" placeholder="Text bzw. Befehl" style="flex:1;min-width:220px" maxlength="300">
+      <select id="gsBfModus" onchange="document.getElementById('gsBfZeitTeil').style.display=this.value==='zeit'?'':'none';document.getElementById('gsBfMinTeil').style.display=this.value==='zeit'?'none':''"><option value="zeit">zur Uhrzeit</option><option value="intervall">wiederholt</option></select>
+      <span id="gsBfZeitTeil"><input id="gsBfZeit" type="time" value="20:00"> ${TAGE.map(([n, t]) => `<label class="sm-chk" style="display:inline-flex"><input type="checkbox" data-gsbftag="${n}" checked>${t}</label>`).join("")}</span>
+      <span id="gsBfMinTeil" style="display:none">alle <input id="gsBfMin" value="60" style="width:55px"> min</span>
+      <button class="b primaer" data-gsbef="anlegen">Hinzufügen</button></div>` : ""}`);
+}
+
+// ---------- Rust: Wipe-Planer ----------
+GS_NEU.wipe = async (spiel, el, s) => {
+  if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
+  const w = await api(`api/spiel/wipe?id=${encU(s.id)}`), p = w.wipe || {}, dis = darf("steuern") ? "" : "disabled";
+  const TAGE = [[1, "Montag"], [2, "Dienstag"], [3, "Mittwoch"], [4, "Donnerstag"], [5, "Freitag"], [6, "Samstag"], [0, "Sonntag"]], tag = p.tag ?? 4;
+  el.innerHTML = `<div class="sm-raster">${smGrp("Wipe-Plan", `<label class="sm-chk"><input type="checkbox" id="gsWpAn" ${p.an ? "checked" : ""} ${dis}> automatisch wipen</label>
+      <div class="sm-zeile" style="align-items:center"><span>Rhythmus</span><select id="gsWpRh" ${dis}>${[["woche", "jede Woche"], ["zweiwochen", "alle zwei Wochen"], ["monat", "monatlich (erster Wochentag im Monat, wie der Force-Wipe)"]].map(([k, t]) => `<option value="${k}" ${k === (p.rhythmus || "monat") ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="sm-zeile" style="align-items:center"><span>Wochentag</span><select id="gsWpTag" ${dis}>${TAGE.map(([n, t]) => `<option value="${n}" ${n === tag ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="sm-zeile" style="align-items:center"><span>Uhrzeit</span><input id="gsWpZeit" type="time" value="${esc(p.zeit || "20:00")}" ${dis}></div>
+      <label class="sm-chk"><input type="checkbox" id="gsWpBp" ${p.blueprints ? "checked" : ""} ${dis}> Blueprints mit wipen</label>
+      <label class="sm-chk"><input type="checkbox" id="gsWpSeed" ${p.neuerSeed ? "checked" : ""} ${dis}> neuer Karten-Seed (neue Karte)</label>
+      <label class="sm-chk"><input type="checkbox" id="gsWpUpd" ${p.update ? "checked" : ""} ${dis}> vorher SteamCMD-Update (für den monatlichen Force-Wipe)</label>
+      <div class="klein" style="margin-top:6px">Die Spieler werden mit der Vorwarnzeit aus dem Neustartplan gewarnt. Ist „Backup zwischen Stopp und Start“ an, wird vor dem Wipe gesichert. Gelöschte Dateien landen im Papierkorb.</div>
+      ${darf("steuern") ? `<div style="text-align:right;margin-top:6px"><button class="b primaer" data-gswipe="plan">Speichern</button></div>` : ""}`)}
+    ${smGrp("Stand", `${smZ("Nächster Wipe", p.an ? zeit(w.naechster) : "aus")}${smZ("Letzter Wipe", zeit(p.letzter))}${smZ("Seed", esc(w.seed || "–"))}
+      ${darf("steuern") ? `<div style="margin-top:10px"><label class="sm-chk"><input type="checkbox" id="gsWpJetztBp"> mit Blueprints</label><label class="sm-chk"><input type="checkbox" id="gsWpJetztSeed"> neuer Seed</label>
+        <button class="b rot" data-gswipe="jetzt" ${s.online ? "disabled title='Server zuerst stoppen'" : ""}>Jetzt wipen</button></div>` : ""}`)}</div>`;
 };
 
 // ---------- Mods ----------
 GS_NEU.mods = async (spiel, el, s) => {
   if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
   const m = gsMods[spiel] = await api(`api/spiel/mods?id=${encU(s.id)}`); const aus = s.online ? "disabled" : "";
+  if (m.workshop) {   // Conan Exiles / Project Zomboid: Steam-Workshop
+    const kn = (attr, t, rot, dis) => `<button class="b${rot ? " rot" : ""}" style="padding:2px 8px;font-size:12px" ${attr} ${dis || ""}>${t}</button>`;
+    el.innerHTML = `<div class="werkzeug" style="gap:8px;margin-bottom:8px"><input id="gsWsNeu" placeholder="Workshop-ID oder Link, z. B. https://steamcommunity.com/sharedfiles/filedetails/?id=…" style="flex:1"><button class="b primaer" data-gsws="hinzufuegen">Hinzufügen</button>
+        ${m.download ? `<button class="b" data-gsws="laden" ${aus} title="${s.online ? "Server zuerst stoppen" : "Lädt alle Mods per SteamCMD und schreibt die modlist.txt"}">Mods herunterladen / aktualisieren</button>` : ""}</div>
+      <div class="sm-hinweis">${spiel === "conan" ? "Die Reihenfolge der Liste ist die Ladereihenfolge in der modlist.txt. Nach dem Hinzufügen auf „Mods herunterladen“ klicken; danach muss jeder Spieler die gleichen Mods abonniert haben." : "Project Zomboid lädt Workshop-Mods beim Start selbst. Zusätzlich braucht jeder Mod seine Mod-ID (steht in der Workshop-Beschreibung) unten in „Mod-IDs“."}</div>
+      <table><thead><tr><th>#</th><th>Mod</th><th>Workshop-ID</th><th>Stand</th><th>Größe</th><th></th></tr></thead><tbody>
+      ${m.mods.map((x, i) => `<tr><td class="klein">${i + 1}</td><td>${x.titel ? esc(x.titel) : `<span class="klein">unbekannt</span>`}${x.neu ? ` <span class="badge rot">Update</span>` : ""}${x.geladen === false ? ` <span class="klein" style="color:var(--amber)">noch nicht geladen</span>` : ""}</td>
+        <td><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${esc(x.id)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(x.id)}</a></td><td class="klein">${zeit(x.aktualisiert)}</td><td class="klein">${x.mb != null ? x.mb + " MB" : ""}</td>
+        <td style="text-align:right;white-space:nowrap">${i ? kn(`data-gsws="hoch" data-wsid="${esc(x.id)}"`, "▲") : ""} ${kn(`data-gsws="entfernen" data-wsid="${esc(x.id)}"`, "Entfernen", 1)}</td></tr>`).join("")}</tbody></table>
+      ${m.mods.length ? "" : `<div class="klein" style="padding:8px">Noch keine Mods eingetragen.</div>`}
+      ${spiel === "pz" ? `<div style="height:12px"></div>${smGrp("Mod-IDs (Mods= in der Server-ini)", `<div class="werkzeug" style="gap:8px"><input id="gsPzIds" value="${esc(m.modIds || "")}" placeholder="z. B. Brita;Arsenal(26)GunFighter" style="flex:1"><button class="b" data-gsws="modids" ${aus}>Speichern</button></div><div class="klein">Mehrere IDs mit Semikolon trennen. Gilt beim nächsten Start.</div>`)}` : ""}
+      <div style="height:12px"></div>${smGrp("Automatische Mod-Updates" + (ich.pro ? "" : ` <span class="badge">Pro</span>`), ich.pro
+        ? `<label class="sm-chk"><input type="checkbox" id="gsWsAuto" ${m.auto ? "checked" : ""}> alle <input id="gsWsMin" value="${esc(m.minuten)}" style="width:55px;padding:2px 5px"> Minuten im Workshop nachsehen</label>
+           <div class="klein">Gibt es ein Update, werden die Spieler gewarnt (Vorwarnzeit aus dem Neustartplan), der Server stoppt, ${m.download ? "lädt die Mods neu" : "lädt die Mods beim Start neu"} und startet wieder. Eine Discord-Nachricht geht mit raus.</div>
+           <div style="text-align:right;margin-top:6px"><button class="b" data-gsws="auto">Übernehmen</button></div>`
+        : `<div class="klein">Mit Pro prüft der Servermanager den Workshop selbst und startet den Server bei Mod-Updates mit Vorwarnung neu.</div>`)}`;
+    return;
+  }
   const kb = (attr, t, rot) => `<button class="b${rot ? " rot" : ""}" style="padding:2px 8px;font-size:12px" ${attr} ${aus}>${t}</button>`;
   const cfg = l => (l || []).length ? `<div class="klein" style="margin-top:3px">${l.map(f => `<a href="#" data-gsfjump="${esc(f)}" style="color:var(--accent);margin-right:8px">⚙ ${esc(f.split("/").slice(-1)[0])}</a>`).join("")}</div>` : "";
   const kopf = `<div class="werkzeug" style="gap:8px;margin-bottom:8px"><button class="b primaer" data-gsmodhoch="1" ${aus}>Mod hochladen</button><span class="klein" id="gsmFort"></span><span style="flex:1"></span>
@@ -1382,10 +1628,10 @@ async function gsNeuerServer(spiel, bestehend) {
     ${nurVorhanden ? "" : `<div class="sm-zeile" style="align-items:center"><span>Art</span><select id="gnArt" style="width:62%"><option value="neu">neu installieren</option><option value="vorhanden">vorhandenen Server übernehmen</option></select></div>`}
     ${feld("gnPfad", spiel === "subnautica" ? "Nitrox-Ordner" : "Ordner", gsOrdnerVorschlag(spiel))}
     ${spiel === "subnautica" ? feld("gnSave", "Name des Spielstands", "", 'placeholder="neuer oder vorhandener Spielstand"') : ""}
-    ${spiel === "fs25" ? "" : feld("gnPort", spiel === "subnautica" ? "Port (in server.cfg einstellen)" : "Spiel-Port", std.port, spiel === "subnautica" ? "disabled" : "")}
+    ${spiel === "fs25" ? "" : istSd(spiel) ? feld("gnPort", "Spiel-Port", "", `placeholder="leer = nächster freier ab ${std.port}"`) : feld("gnPort", spiel === "subnautica" ? "Port (in server.cfg einstellen)" : "Spiel-Port", std.port, spiel === "subnautica" ? "disabled" : "")}
     ${spiel === "minecraft" ? `<div id="gnStartZeile" style="display:none">${feld("gnStart", "Startparameter", "@user_jvm_args.txt -jar server.jar nogui")}</div>` : ""}`}
     ${spiel === "minecraft" ? mcTeil : ""}
-    <div class="sm-hinweis" style="margin-top:8px">${{ minecraft: "Neue Ports müssen in der Firewall und gegebenenfalls am Router freigegeben werden. RCON wird automatisch eingerichtet.", palworld: "Palworld wird über SteamCMD installiert (rund 6 GB). REST-API und RCON werden danach automatisch eingerichtet (Port+1 und Port+17365). Neue Ports bitte in Firewall und Router freigeben.", "7d2d": "7 Days to Die wird über SteamCMD installiert (rund 15 GB). Telnet wird danach automatisch auf Port−18800 eingerichtet. Neue Ports bitte in Firewall und Router freigeben.", subnautica: "Nitrox muss im Ordner schon entpackt sein. Für jeden Spielstand legt der Manager eine eigene Aufgabe an. Der Port steht in der server.cfg des Spielstands.", fs25: `Es gibt nur einen FS25 Dedicated Server pro Installation. Den Dedicated Server lädst du mit deiner Lizenz bei Giants herunter und installierst ihn vorher: <a href="https://eshop.giants-software.com/downloads.php" target="_blank" rel="noopener" style="color:var(--accent)">eshop.giants-software.com/downloads.php</a>` }[spiel]}</div>
+    <div class="sm-hinweis" style="margin-top:8px">${{ minecraft: "Neue Ports müssen in der Firewall und gegebenenfalls am Router freigegeben werden. RCON wird automatisch eingerichtet.", palworld: "Palworld wird über SteamCMD installiert (rund 6 GB). REST-API und RCON werden danach automatisch eingerichtet (Port+1 und Port+17365). Neue Ports bitte in Firewall und Router freigeben.", "7d2d": "7 Days to Die wird über SteamCMD installiert (rund 15 GB). Telnet wird danach automatisch auf Port−18800 eingerichtet. Neue Ports bitte in Firewall und Router freigeben.", subnautica: "Nitrox muss im Ordner schon entpackt sein. Für jeden Spielstand legt der Manager eine eigene Aufgabe an. Der Port steht in der server.cfg des Spielstands.", fs25: `Es gibt nur einen FS25 Dedicated Server pro Installation. Den Dedicated Server lädst du mit deiner Lizenz bei Giants herunter und installierst ihn vorher: <a href="https://eshop.giants-software.com/downloads.php" target="_blank" rel="noopener" style="color:var(--accent)">eshop.giants-software.com/downloads.php</a>` }[spiel] || esc(std.hinweis || "")}</div>
     <div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><span class="klein" id="gnFort" style="margin-right:auto"></span><button class="b" id="gnAbbruch">Abbrechen</button><button class="b primaer" id="gnLos">${bestehend ? "Installieren" : "Anlegen"}</button></div></div>`;
   document.body.appendChild(m);
   let datei = null, liste = [];
@@ -1414,7 +1660,7 @@ async function gsNeuerServer(spiel, bestehend) {
         if (spiel === "minecraft") { if (art === "vorhanden") { d.startArgs = $("#gnStart").value.trim(); d.java = $("#gnJava").value; } else Object.assign(d, mcDaten()); if (d.loader === "datei") d.loader = "datei"; }
         if (spiel === "minecraft" && art === "vorhanden" && (!d.java || d.java.startsWith("auto"))) { meldung("Für einen vorhandenen Server bitte ein installiertes Java wählen", true); e.target.disabled = false; return; }
         const r = await post("api/spiel/server", d); id = r.id; meldung(r.meldung);
-        if (!(spiel === "minecraft" && art === "neu" && d.loader === "datei")) { m.remove(); gsAktiv[spiel] = id; gsReiter[spiel] = spiel === "minecraft" || ["palworld", "7d2d"].includes(spiel) && art === "neu" ? "logs" : "konsole"; if (gsReiter[spiel] === "logs") gsLog[spiel] = { art: "update", auto: true }; ladeSpiel(spiel); return; } }
+        if (!(spiel === "minecraft" && art === "neu" && d.loader === "datei")) { m.remove(); gsAktiv[spiel] = id; gsReiter[spiel] = spiel === "minecraft" || (["palworld", "7d2d"].includes(spiel) || istSd(spiel)) && art === "neu" ? "logs" : "konsole"; if (gsReiter[spiel] === "logs") gsLog[spiel] = { art: "update", auto: true }; ladeSpiel(spiel); return; } }
       const md = mcDaten();
       if (md.loader === "datei") { fort.textContent = "lädt hoch…"; const up = await gsHochladen(id, datei, { zweck: "mcinstall" }, p => fort.textContent = `lädt hoch… ${p} %`); md.datei = up.datei; }
       const r2 = await post("api/spiel/installieren", { id, ...md }); meldung(r2.meldung); m.remove();
@@ -1450,6 +1696,29 @@ document.addEventListener("click", async e => {
         if (!(await frage(`${w.length} Eintrag/Einträge löschen?\n\n${w.slice(0, 10).join("\n")}${w.length > 10 ? "\n…" : ""}\n\nSie landen im Papierkorb des Root-Servers.`))) return; meldung((await post("api/spiel/dateien", { id: s.id, aktion: "loeschen", wurzel: st.wurzel, pfade: w })).meldung); }
     } catch (err) { meldung(err.message, true); } GS_NEU.dateien(sp, el, s); return; }
   if (t.dataset.gslogneu) { gsLogLaden(sp); return; }
+  // Steam-Workshop (Conan, Project Zomboid)
+  const ws = t.closest("[data-gsws]"); if (ws) { const ak = ws.dataset.gsws, d = { id: s.id, aktion: ak };
+    if (ak === "hinzufuegen") { d.wert = $("#gsWsNeu").value.trim(); if (!d.wert) return; }
+    else if (ak === "entfernen" && !(await frage(`Mod ${ws.dataset.wsid} aus der Liste nehmen?`))) return;
+    else if (ak === "modids") d.wert = $("#gsPzIds").value.trim();
+    else if (ak === "auto") { d.an = $("#gsWsAuto").checked; d.minuten = Number($("#gsWsMin").value) || 30; }
+    if (ws.dataset.wsid) d.mod = ws.dataset.wsid;
+    try { meldung((await post("api/spiel/mods", d)).meldung); } catch (err) { meldung(err.message, true); }
+    if (ak === "laden") { gsReiter[sp] = "logs"; gsLog[sp] = { art: "update", auto: true }; zeigeSpiel(sp); } else GS_NEU.mods(sp, el, s); return; }
+  // Rust-Wipe
+  const wp = t.closest("[data-gswipe]"); if (wp) {
+    if (wp.dataset.gswipe === "jetzt") { const bp = $("#gsWpJetztBp").checked, seed = $("#gsWpJetztSeed").checked;
+      if (!(await frage(`Jetzt wipen${bp ? " (mit Blueprints)" : " (nur Karte)"}?\n\nDer Server muss gestoppt sein. Karte und Spielstand${bp ? " sowie die Blueprints" : ""} landen im Papierkorb.`))) return;
+      try { meldung((await post("api/spiel/wipe", { id: s.id, aktion: "jetzt", blueprints: bp, neuerSeed: seed })).meldung); } catch (err) { meldung(err.message, true); } GS_NEU.wipe(sp, el, s); return; }
+    const d = { id: s.id, an: $("#gsWpAn").checked, rhythmus: $("#gsWpRh").value, tag: Number($("#gsWpTag").value), zeit: $("#gsWpZeit").value, blueprints: $("#gsWpBp").checked, neuerSeed: $("#gsWpSeed").checked, update: $("#gsWpUpd").checked };
+    try { meldung((await post("api/spiel/wipe", d)).meldung); } catch (err) { meldung(err.message, true); } ladeSpiel(sp); return; }
+  // Geplante Befehle und Nachrichten
+  const gb = t.closest("[data-gsbef]"); if (gb) { const ak = gb.dataset.gsbef, d = { id: s.id, aktion: ak };
+    if (ak === "anlegen") { Object.assign(d, { art: $("#gsBfArt").value, text: $("#gsBfText").value.trim(), modus: $("#gsBfModus").value, zeit: $("#gsBfZeit").value, minuten: Number($("#gsBfMin").value),
+      tage: [...document.querySelectorAll("[data-gsbftag]")].filter(c => c.checked).length === 7 ? [] : [...document.querySelectorAll("[data-gsbftag]:checked")].map(c => Number(c.dataset.gsbftag)) }); if (!d.text) { meldung("Text fehlt", true); return; } }
+    else d.eid = gb.dataset.eid;
+    if (ak === "entfernen" && !(await frage("Geplanten Eintrag löschen?"))) return;
+    try { meldung((await post("api/spiel/befehle", d)).meldung); } catch (err) { meldung(err.message, true); } ladeSpiel(sp); return; }
   // Mods
   if (t.closest("[data-gsmodhoch]")) { const ends = { minecraft: ".jar", palworld: ".pak,.zip", "7d2d": ".zip", fs25: ".zip" }[sp]; const fs = await gsDateiWahl(true, ends);
     for (const f of fs) { try { const r = await gsHochladen(s.id, f, { zweck: "mod" }, p => $("#gsmFort").textContent = `${f.name}: ${p} %`); meldung(r.meldung); } catch (err) { meldung(`${f.name}: ${err.message}`, true); } }

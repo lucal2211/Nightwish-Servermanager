@@ -859,7 +859,7 @@ function Send-Json($ctx, $obj) {
 # ---------- Benutzer, Rechte, Sitzungen ----------
 # Rechte: spieler (Spielerliste/IDs), nachricht (Chat senden), steuern (Start/Stopp/...), admin (Benutzer verwalten)
 # Jeder freigeschaltete Benutzer darf die Uebersicht, den Verlauf und die Root-Auslastung sehen.
-$SpielRechte = @("ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica")   # ein Recht pro Spiel-Bereich
+$SpielRechte = @("ark", "minecraft", "palworld", "fs25", "7d2d", "subnautica", "valheim", "enshrouded", "satisfactory", "pz", "vrising", "conan", "rust")   # ein Recht pro Spiel-Bereich
 $AlleRechte = @("spieler", "nachricht", "steuern", "servermanager", "admin") + $SpielRechte
 # Module: welche Spiele der Manager ueberhaupt bedient (config.json "Module"; fehlt der Eintrag, sind alle an)
 function Test-Modul($id) { if ($null -eq $K.Module) { return $true }; @($K.Module) -contains $id }
@@ -896,7 +896,7 @@ if (Test-Path $BenutzerDatei) {
     (Get-Content -LiteralPath $BenutzerDatei -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object {
         $v = $_.Value
         $Benutzer[$_.Name] = [ordered]@{ hash = $v.hash; salz = $v.salz; altHash = $v.altHash; rechte = @($v.rechte | Where-Object { $_ }); aktiv = [bool]$v.aktiv
-                                         erstellt = $v.erstellt; letzterLogin = $v.letzterLogin; startPw = $v.startPw } }
+                                         erstellt = $v.erstellt; letzterLogin = $v.letzterLogin; startPw = $v.startPw; sprache = $v.sprache; totp = $v.totp; totpNeu = $v.totpNeu; totpZaehler = $v.totpZaehler } }
 } else {
     # bisherigen Admin aus config.json uebernehmen (Passwort bleibt gleich, wird beim ersten Login neu verschluesselt)
     $Benutzer[$K.Benutzer] = [ordered]@{ hash = $null; salz = $null; altHash = $K.PasswortHash; rechte = @($AlleRechte); aktiv = $true; erstellt = (Get-Date).ToString("s"); letzterLogin = $null }
@@ -920,7 +920,11 @@ function Get-Angemeldet($ctx) {
     if (-not $b -or -not $b.aktiv) { $Sitzungen.Remove($hk); return $null }
     $s.Name
 }
-function Read-Body($ctx) { (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json }
+# Body einmal lesen und merken (Aktionsprotokoll und Routen brauchen ihn beide)
+function Read-Body($ctx) {
+    if ($script:BodyCtx -ne $ctx) { $script:BodyCtx = $ctx; $script:BodyText = (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() }
+    if ($script:BodyText) { $script:BodyText | ConvertFrom-Json } else { $null }
+}
 function Send-Text($ctx, $code, $text) { Send-Antwort $ctx $code "text/plain; charset=utf-8" $text }
 
 # ---------- Hinter einem Reverse-Proxy (z. B. IIS ARR mit HTTPS) ----------
@@ -969,6 +973,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         else { Send-Text $ctx 404 "Nicht gefunden" }
         return $true
     }
+    if (Invoke-StatusOeffentlich $ctx $pfad) { return $true }
     switch ($pfad) {
         "/login" { Send-Antwort $ctx 200 "text/html; charset=utf-8" ([IO.File]::ReadAllBytes((Join-Path $Basis "login.html"))); return $true }
         "/i18n.js" { Send-Antwort $ctx 200 "application/javascript; charset=utf-8" ([IO.File]::ReadAllBytes((Join-Path $Basis "i18n.js"))); return $true }
@@ -976,7 +981,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
         # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
         "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and -not $K.ProFreigabe) { try { $proBis = ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } catch {} }
-            Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl") }; return $true }
+            Send-Json $ctx @{ produkt = "Nightwish Servermanager"; api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl", "zweifaktor", "geplant", "statusseite", "ports", "aktionen"); spiele = @($SpielRechte) }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()
             if (($sperrIp -and (Test-Gesperrt $Fehlversuche $sperrIp 5)) -or (Test-Gesperrt $FehlNamen $nameKey 10)) {
@@ -984,16 +989,22 @@ function Invoke-Oeffentlich($ctx, $pfad) {
             $e = $Benutzer[$name]
             if (-not $e -or -not (Test-Passwort $e ([string]$b.passwort))) {
                 if ($sperrIp) { Add-Fehlversuch $Fehlversuche $sperrIp }; if ($name) { Add-Fehlversuch $FehlNamen $nameKey }
-                Write-Log "Login fehlgeschlagen: '$name' von $ip"
+                Write-Log "Login fehlgeschlagen: '$name' von $ip"; Add-Aktion $ctx $name "/api/login (fehlgeschlagen)"
                 Start-Sleep -Milliseconds 400; Send-Text $ctx 401 "Benutzername oder Passwort falsch."; return $true }
             if (-not $e.aktiv) { Send-Text $ctx 403 "Dein Konto ist noch nicht freigeschaltet. Bitte warte, bis ein Admin es freigibt."; return $true }
+            if ($e.totp) {   # Zwei-Faktor-Anmeldung: erst Passwort, dann Code
+                if (-not ([string]$b.code).Trim()) { Send-Json $ctx @{ zweiFaktor = $true }; return $true }
+                if (-not (Test-ZweiFaktor $e ([string]$b.code))) {
+                    if ($sperrIp) { Add-Fehlversuch $Fehlversuche $sperrIp }; Add-Fehlversuch $FehlNamen $nameKey
+                    Write-Log "Login: falscher 2FA-Code fuer '$name' von $ip"; Add-Aktion $ctx $name "/api/login (2FA-Code falsch)"
+                    Start-Sleep -Milliseconds 400; Send-Text $ctx 401 "Der Code stimmt nicht."; return $true } }
             if ($e.altHash) { Set-Passwort $e ([string]$b.passwort) }
             if ($sperrIp) { $Fehlversuche.Remove($sperrIp) }; $FehlNamen.Remove($nameKey)
             $tok = -join ((New-Zufall 32) | ForEach-Object { $_.ToString("x2") })
             $Sitzungen[(Get-Hash $tok)] = @{ Name = $name; Ablauf = (Get-Date).AddDays(7) }; Save-Sitzungen
             $e.letzterLogin = (Get-Date).ToString("s"); Save-Benutzer
             $ctx.Response.AddHeader("Set-Cookie", "arkmon=$tok; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800$(Get-CookieZusatz $ctx)")
-            Write-Log "Login: $name von $ip"
+            Write-Log "Login: $name von $ip"; Add-Aktion $ctx $name "/api/login"
             Send-Json $ctx @{ ok = $true }; return $true }
         "/api/registrieren" {
             if (-not (Test-Pro)) { Send-Text $ctx 403 "Die Registrierung gibt es in der Pro-Version."; return $true }
@@ -1022,6 +1033,8 @@ function Invoke-Anfrage($ctx) {
     # eigene Kopfzeile erzwingt beim Browser eine Vorab-Pruefung, die wir nie erlauben.
     # Ausnahme: die durchgereichte FS25-Weboberflaeche (/fs25web/) schickt normale Formulare; das Login-Cookie ist SameSite=Strict.
     if ($ctx.Request.HttpMethod -eq "POST" -and $ctx.Request.Headers["X-ARK-Monitor"] -ne "1" -and $ctx.Request.Url.AbsolutePath -notlike "/fs25web/*") { Send-Text $ctx 403 "Verboten"; return }
+    $script:BodyCtx = $null; $script:BodyText = $null
+    if ($ctx.Request.HttpMethod -eq "POST" -and ([string]$ctx.Request.ContentType) -like "application/json*") { [void](Read-Body $ctx) }   # fuer das Aktionsprotokoll merken
     if (Invoke-Oeffentlich $ctx $pfad) { return }
     $ich = Get-Angemeldet $ctx
     if (-not $ich) {
@@ -1036,7 +1049,9 @@ function Invoke-Anfrage($ctx) {
     $hatSpiel = @($SpielRechte | Where-Object { $darf[$_] }).Count -gt 0
     foreach ($f in "spieler", "nachricht", "steuern", "servermanager") { $darf[$f] = [bool]($hatSpiel -or $darf.admin) }
     # Pro-Funktionen: ohne gueltige Lizenz gesperrt (in der Free-Version fehlen sie ganz)
-    if ($pfad -match '^/api/(discord|rootneustart|modsuche|benutzer)$|^/api/spiel/modsuche$' -and -not (Test-Pro)) { Send-Text $ctx 402 "Diese Funktion gibt es in der Pro-Version."; return }
+    if ($pfad -match '^/api/(discord|discordbot|rootneustart|modsuche|benutzer|extern|rechner|fernzugang)$|^/api/spiel/modsuche$|^/api/fern/' -and -not (Test-Pro)) { Send-Text $ctx 402 "Diese Funktion gibt es in der Pro-Version."; return }
+    if ($ctx.Request.HttpMethod -eq "POST") { Add-Aktion $ctx $ich $pfad }
+    if (Invoke-FunktionenApi $ctx $pfad $ich $darf) { return }
     if ($pfad -like "/api/spiel/*") { Invoke-SpielApi $ctx $pfad $ich $darf $q; return }
     if ($ctx.Request.Url.AbsolutePath -like "/fs25web*") { if (-not ($darf.fs25 -and $darf.servermanager)) { Send-Text $ctx 403 "Dafür brauchst du die Rechte FS25 und Verwalten"; return }; Invoke-FsProxy $ctx $ich; return }
     switch -Regex ($pfad) {
@@ -1428,7 +1443,7 @@ function Invoke-Anfrage($ctx) {
         '^/api/system$' { if (-not $System) { Update-System }; $System.verlauf = $SysVerlauf.ToArray(); Send-Json $ctx $System; return }
         '^/api/steuerung$' {
             if ($ctx.Request.HttpMethod -ne "POST") { Send-Antwort $ctx 405 "text/plain" "POST erwartet"; return }
-            $body = (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json
+            $body = Read-Body $ctx
             $aktion = ([string]$body.aktion).ToLower(); $srv = [string]$body.server
             if ($ErlaubteAktionen -notcontains $aktion) { Send-Antwort $ctx 400 "text/plain; charset=utf-8" "Unbekannte Aktion"; return }
             if (@((Get-ServerListe) | ForEach-Object Name) -notcontains $srv) { Send-Antwort $ctx 400 "text/plain; charset=utf-8" "Unbekannter Server"; return }
@@ -1494,7 +1509,7 @@ function Invoke-Anfrage($ctx) {
         '^/api/sessions$' { Send-Json $ctx (Get-Sessions ([string]$q["id"])); return }
         '^/api/nachricht$' {
             if ($ctx.Request.HttpMethod -ne "POST") { Send-Antwort $ctx 405 "text/plain" "POST erwartet"; return }
-            $body = (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json
+            $body = Read-Body $ctx
             $text = ([string]$body.text).Trim() -replace '[\r\n]+', ' '
             if (-not $text -or $text.Length -gt 300) { Send-Antwort $ctx 400 "text/plain; charset=utf-8" "Nachricht leer oder zu lang"; return }
             $erg = @()
@@ -1513,6 +1528,8 @@ function Invoke-Anfrage($ctx) {
 # ---------- weitere Spiele (Minecraft, ...) ----------
 . (Join-Path $Basis "spiele.ps1")
 . (Join-Path $Basis "werkzeuge.ps1")
+. (Join-Path $Basis "steamspiele.ps1")
+. (Join-Path $Basis "funktionen.ps1")
 
 # ---------- Hauptschleife ----------
 # Nach einem Neustart des Root-Servers sind VPN-/LAN-Adressen oft noch nicht da -> Start scheitert.

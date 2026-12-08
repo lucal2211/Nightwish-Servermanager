@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serverstatus</title>
+<link rel="icon" href="/favicon.ico?v=2">
+<style>
+  :root { --bg:#0f1318; --panel:#171d24; --panel2:#1e252e; --line:#2a333d; --text:#e6edf3; --muted:#8b98a5; --red:#f85149; --green:#3fb950; --amber:#d29922; --accent:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  .seite { width:min(980px, 94vw); margin:28px auto; }
+  header { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
+  header img { height:46px; border-radius:6px; }
+  h1 { font-size:22px; margin:0; }
+  .text { color:var(--muted); margin:4px 0 18px; white-space:pre-line; }
+  .kpi { display:flex; gap:18px; margin-bottom:16px; color:var(--muted); font-size:13px; } .kpi b { color:var(--text); font-size:18px; margin-right:4px; }
+  .raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
+  .karte { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .karte h2 { font-size:15px; margin:0; display:flex; align-items:center; gap:8px; }
+  .spiel { color:var(--muted); font-size:12px; margin-bottom:8px; }
+  .punkt { width:10px; height:10px; border-radius:50%; flex:none; background:var(--red); } .punkt.an { background:var(--green); box-shadow:0 0 6px var(--green); }
+  .zeile { display:flex; justify-content:space-between; font-size:13px; padding:2px 0; } .zeile span:first-child { color:var(--muted); }
+  .balken { height:6px; background:var(--panel2); border-radius:3px; overflow:hidden; margin:6px 0 2px; } .balken i { display:block; height:100%; background:var(--accent); }
+  .namen { margin-top:8px; font-size:12px; color:var(--muted); }
+  footer { color:var(--muted); font-size:12px; margin-top:18px; text-align:center; }
+  .fehler { color:var(--red); }
+</style>
+</head>
+<body>
+<div class="seite">
+  <header><img src="/bilder/emblem.png?v=2" alt=""><h1 id="titel">Serverstatus</h1></header>
+  <div class="text" id="text"></div>
+  <div class="kpi" id="kpi"></div>
+  <div class="raster" id="liste"><div class="karte">wird geladen…</div></div>
+  <footer id="stand"></footer>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function laden() {
+  try {
+    const r = await fetch("/api/oeffentlich/status", { cache: "no-store" }); if (!r.ok) throw new Error(r.status === 404 ? "Die Statusseite ist ausgeschaltet." : "Status nicht erreichbar");
+    const d = await r.json();
+    $("#titel").textContent = d.titel || "Serverstatus"; document.title = d.titel || "Serverstatus"; $("#text").textContent = d.text || "";
+    const an = d.server.filter(s => s.online), sp = an.reduce((a, s) => a + (s.spieler || 0), 0);
+    $("#kpi").innerHTML = `<span><b>${an.length}</b>von ${d.server.length} Servern online</span><span><b>${sp}</b>Spieler online</span>`;
+    $("#liste").innerHTML = d.server.map(s => `<div class="karte"><h2><span class="punkt ${s.online ? "an" : ""}"></span>${esc(s.name)}</h2><div class="spiel">${esc(s.spiel)}</div>
+      <div class="zeile"><span>Status</span><span>${s.online ? "online" : "offline"}</span></div>
+      ${s.online ? `<div class="zeile"><span>Spieler</span><span>${s.spieler}${s.max ? " / " + s.max : ""}</span></div>${s.max ? `<div class="balken"><i style="width:${Math.min(100, s.spieler / s.max * 100)}%"></i></div>` : ""}` : ""}
+      ${s.karte ? `<div class="zeile"><span>Karte</span><span>${esc(s.karte)}</span></div>` : ""}${s.version ? `<div class="zeile"><span>Version</span><span>${esc(s.version)}</span></div>` : ""}
+      ${s.namen && s.namen.length ? `<div class="namen">${s.namen.map(esc).join(", ")}</div>` : ""}</div>`).join("") || `<div class="karte">Keine Server eingetragen.</div>`;
+    $("#stand").textContent = "Stand " + new Date(d.zeit).toLocaleTimeString("de-DE") + " · aktualisiert sich alle 30 Sekunden · Nightwish Servermanager";
+  } catch (e) { $("#liste").innerHTML = `<div class="karte fehler">${esc(e.message)}</div>`; }
+}
+laden(); setInterval(laden, 30000);
+</script>
+</body>
+</html>

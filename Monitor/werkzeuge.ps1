@@ -118,7 +118,7 @@ function Invoke-SpielHochladen($ctx, $s, $q, $ich) {
 # ---------- Logs + Startbefehl ----------
 function Get-SpielLogArten($s) {
     $a = [ordered]@{ konsole = "Server-Konsole (aktuell)"; vorher = "Server-Konsole (letzter Lauf)"; servermanager = "Servermanager-Log zu diesem Server" }
-    if ($s.spiel -in "palworld", "7d2d") { $a["update"] = "SteamCMD-Update" }
+    if ($SpielAppIds[$s.spiel]) { $a["update"] = "SteamCMD-Update" }
     if ($s.spiel -eq "minecraft") { $a["absturz"] = "Absturzbericht (crash-reports)"; $a["update"] = "Installation" }
     $a
 }
@@ -140,6 +140,7 @@ function Get-SpielLogZeilen($s, $art) {
     @("Unbekannte Log-Art")
 }
 function Get-SpielStartAnzeige($s) {
+    if (Test-SdSpiel $s.spiel) { return (Get-SdStartAnzeige $s) }
     switch ($s.spiel) {
         "minecraft" { "`"$($s.java)`" -Dnightwish.id=$($s.id) $($s.startArgs)" }
         "7d2d" { "`"$(Join-Path $s.pfad "7DaysToDieServer.exe")`" -logfile `"$(Get-SpielKonsoleDatei $s)`" -quit -batchmode -nographics -configfile=serverconfig.xml -dedicated $($s.startArgs)" }
@@ -169,7 +170,7 @@ function Register-FsAufgabe($s) {
 }
 
 # ---------- Server anlegen / entfernen ----------
-function New-SpielId($spiel) { $pre = @{ minecraft = "mc"; palworld = "pal"; fs25 = "fs"; "7d2d" = "7d"; subnautica = "sn" }[$spiel]; $i = 1; while (Get-SpielServer "$pre$i") { $i++ }; "$pre$i" }
+function New-SpielId($spiel) { $pre = @{ minecraft = "mc"; palworld = "pal"; fs25 = "fs"; "7d2d" = "7d"; subnautica = "sn" }[$spiel]; if (Test-SdSpiel $spiel) { $pre = $SpielDefs[$spiel].kurz }; $i = 1; while (Get-SpielServer "$pre$i") { $i++ }; "$pre$i" }
 function New-ZufallsText($n) { -join ((New-Zufall $n) | ForEach-Object { "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[$_ % 55] }) }
 function New-SpielServerEintrag($spiel, $name, $pfad) {
     $s = [pscustomobject][ordered]@{ id = (New-SpielId $spiel); spiel = $spiel; name = $name; pfad = $pfad; startArgs = ""; soll = "aus"; autostart = $false; neustartAn = $false; neustartZeit = "05:00"
@@ -223,7 +224,9 @@ function Invoke-SpielServerApi($ctx, $b, $ich, $darf) {
                     if (@($SpielServer | Where-Object { $_.spiel -eq "fs25" }).Count) { throw "Für FS25 gibt es pro Installation nur einen Dedicated Server, und der ist schon eingetragen." }
                     if (-not (Test-Path -LiteralPath (Join-Path $pfad "dedicatedServer.exe"))) { throw "dedicatedServer.exe nicht in $pfad gefunden. Den FS25 Dedicated Server bitte zuerst bei Giants herunterladen und installieren: https://eshop.giants-software.com/downloads.php" }
                     Set-Wert $s "datenPfad" (Join-Path $WinProfil "Documents\My Games\FarmingSimulator2025"); [void]$SpielServer.Add($s); Save-Spiele }
-                default { throw "Unbekanntes Spiel" }
+                default { if (-not (Test-SdSpiel $spiel)) { throw "Unbekanntes Spiel" }
+                    if ($vorhanden -and -not (Test-Path -LiteralPath (Get-SdExe $s))) { throw "$(Split-Path (Get-SdExe $s) -Leaf) nicht in $pfad gefunden" }
+                    New-SdServer $s $b $vorhanden $ich }
             }
             Write-Log "Spiel-Server angelegt: $name ($($s.id), $spiel, $pfad, $(if ($vorhanden) { 'vorhanden' } else { 'neu' })) von $ich"
             Send-Json $ctx @{ id = $s.id; meldung = $(if ($vorhanden) { "$name übernommen" } else { "$name angelegt, Installation läuft" }) }; return }
@@ -232,6 +235,7 @@ function Invoke-SpielServerApi($ctx, $b, $ich, $darf) {
 }
 # Nach der ersten SteamCMD-Installation: Ports, Namen, RCON/REST bzw. Telnet einrichten
 function Initialize-NeuerSpielServer($s) {
+    if (Test-SdSpiel $s.spiel) { Initialize-SdServer $s; return }
     $port = [int]$s.port
     switch ($s.spiel) {
         "palworld" {
@@ -357,6 +361,7 @@ function Get-PalModOrte($s) {
     @{ pak = (Join-Path $s.pfad "Pal\Content\Paks\~mods"); logic = (Join-Path $s.pfad "Pal\Content\Paks\LogicMods"); lua = (Join-Path $ue "Mods"); ue4ss = $ue; w64 = $w64 }
 }
 function Get-SpielModListe($s) {
+    if ($s.spiel -in "conan", "pz") { return (Get-SdModListe $s) }
     switch ($s.spiel) {
         "minecraft" { $info = Get-McLoaderInfo $s
             $l = @(foreach ($o in "mods", "plugins") { Get-ChildItem -LiteralPath (Join-Path $s.pfad $o) -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.jar(\.disabled)?$' } | Sort-Object Name | ForEach-Object {
@@ -433,6 +438,7 @@ function Invoke-SpielMods($ctx, $s, $b, $post, $ich) {
     if (-not $post) { Send-Json $ctx (Get-SpielModListe $s); return }
     $ak = [string]$b.aktion
     if ($ak -eq "ue4ss") { Send-Json $ctx @{ meldung = (Install-PalUe4ss $s $ich) }; return }
+    if ($s.spiel -in "conan", "pz") { Send-Json $ctx @{ meldung = (Invoke-SdMods $ctx $s $b $ich) }; return }
     if (Get-SpielProzess $s) { Send-Text $ctx 409 "Bitte den Server zuerst stoppen"; return }
     $d = Get-SichererName ([string]$b.datei); if (-not $d) { throw "Mod fehlt" }
     switch ($s.spiel) {
@@ -533,6 +539,7 @@ function Invoke-UmzugAufsicht {
             $s = Get-SpielServer $schl
             if ($s) { if ($s.spiel -eq "7d2d") { try { $ud = (Get-7dWerte $s)["UserDataFolder"]; Set-Wert $s "pfad" $j.neu; if ($ud -and $ud.StartsWith($j.alt, [StringComparison]::OrdinalIgnoreCase)) { Set-7dWerte $s ([ordered]@{ UserDataFolder = ($j.neu + $ud.Substring($j.alt.Length)) }) } } catch { Write-Log "Umzug 7D2D UserDataFolder: $($_.Exception.Message)" } }
                 if ($s.spiel -eq "fs25") { Update-FsInstallPfad $j.alt $j.neu }
+                if ($s.datenPfad -and ([string]$s.datenPfad).StartsWith($j.alt, [StringComparison]::OrdinalIgnoreCase)) { Set-Wert $s "datenPfad" ($j.neu + ([string]$s.datenPfad).Substring($j.alt.Length)) }
                 Set-Wert $s "pfad" $j.neu; Save-Spiele; (Get-SpielLauf $schl).meldung = "" }
         }
         Write-Log "Umzug fertig: $($j.name) liegt jetzt in $($j.neu)$(if ($erg.altBleibt) { ", alter Ordner: $($erg.altBleibt)" })"

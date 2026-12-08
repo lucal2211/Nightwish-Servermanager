@@ -17,6 +17,13 @@ by Lucania
 | 7 Days to Die | SteamCMD (from the manager) | Telnet, mods |
 | Farming Simulator 25 | Giants dedicated server – requires your own license, [download from Giants](https://eshop.giants-software.com/downloads.php) | Giants web interface, proxied with automatic login |
 | Subnautica (Nitrox) | Extract [Nitrox](https://nitrox.rux.gg/download), Subnautica installed via Steam | Console via wrapper |
+| Valheim | SteamCMD (from the manager) | world, password, crossplay and presets, ban list, Steam query |
+| Enshrouded | SteamCMD (from the manager) | settings editor (enshrouded_server.json), Steam query |
+| Satisfactory | SteamCMD (from the manager) | official HTTPS server API: save, commands, clean shutdown |
+| Project Zomboid | SteamCMD (from the manager) | RCON, kick / ban, Steam Workshop mods |
+| V Rising | SteamCMD (from the manager) | RCON, settings editor |
+| Conan Exiles | SteamCMD (from the manager) | RCON, kick / ban, Steam Workshop mods downloaded via SteamCMD |
+| Rust | SteamCMD (from the manager) | RCON, kick / ban, wipe planner (map or map + blueprints, new seed) |
 
 ## Features
 
@@ -29,6 +36,11 @@ by Lucania
 - Logs, start command view, version and update status
 - Move servers to another drive
 - Turn whole game modules on or off
+- Scheduled commands and chat messages per server (fixed times or intervals)
+- Public status page at `/status` (optional, read-only, choose which servers are shown)
+- Action log: who started, stopped or changed what and when
+- Two-factor sign-in (TOTP, any authenticator app)
+- Port check: is the server listening, is the Windows firewall open, create the rule with one click
 
 ## Free and Pro
 
@@ -42,34 +54,40 @@ The **Pro version** is a separate download that comes with a license key and add
 | Host restart | planned restart of the Windows host; all servers are warned, saved and stopped, and everything that was running comes back up afterwards |
 | Mod search | search and install mods from Modrinth (Minecraft) and look up ARK mods by ID |
 | Multiple users | more accounts with per-game permissions, optional invite-code registration |
+| Discord bot | slash commands /status, /spieler, /start, /stop, /neustart; control limited to chosen roles or users |
+| Off-site backups | copies the newest backup of every server to a folder / NAS, an SFTP server or S3-compatible storage (AWS, Backblaze B2, Wasabi) |
+| Multiple machines | see and control the servers of other machines running the manager from one interface |
+| Workshop auto-update | checks Steam Workshop mods (Conan Exiles, Project Zomboid), warns players, restarts and updates |
 
-Licenses are sold through our Discord server. Activate the key in the manager under *Users → Pro version*. The key is checked once a day and keeps working for 14 days without internet. Installing the Pro Setup.exe over the free version keeps all settings and data.
+Licenses are sold through our Discord server. Activate the key in the manager under *Settings → Pro version*. The key is checked once a day and keeps working for 14 days without internet. Installing the Pro Setup.exe over the free version keeps all settings and data.
 
 ## Roadmap
 
 Planned, roughly in this order. Ideas and votes are welcome in the issues.
 
 **More games**
-- [ ] Valheim (BepInEx / Thunderstore mods)
-- [ ] Enshrouded
-- [ ] Satisfactory (official server API)
-- [ ] Project Zomboid (RCON, Steam Workshop mods)
-- [ ] V Rising and Conan Exiles (RCON)
-- [ ] Rust (WebSocket RCON, uMod plugins, wipe scheduler)
+- [x] Valheim
+- [x] Enshrouded
+- [x] Satisfactory (official server API)
+- [x] Project Zomboid (RCON, Steam Workshop mods)
+- [x] V Rising and Conan Exiles (RCON)
+- [x] Rust (RCON, wipe scheduler)
+- [ ] Valheim mods (BepInEx / Thunderstore) and Rust plugins (uMod / Oxide)
 - [ ] Later: Soulmask, Terraria (TShock), Factorio, Core Keeper, Arma Reforger
 
 **Free features**
-- [ ] Public status page: servers, players and online status to share or embed on a website
-- [ ] Scheduled commands and messages
-- [ ] Action log: who started, stopped or changed what and when
-- [ ] Two-factor sign-in
-- [ ] Port check: tests whether the game ports are reachable from outside
+- [x] Public status page: servers, players and online status to share or embed on a website
+- [x] Scheduled commands and messages
+- [x] Action log: who started, stopped or changed what and when
+- [x] Two-factor sign-in
+- [x] Port check: listening ports and Windows firewall (router forwarding cannot be seen from inside)
 
 **Pro features**
-- [ ] Automatic Steam Workshop mod updates with player warning and restart
-- [ ] Discord bot: start, stop and check servers from Discord
-- [ ] Off-site backups (NAS, SFTP, S3 / Backblaze)
-- [ ] Multiple machines: manage several Windows hosts from one manager
+- [x] Automatic Steam Workshop mod updates with player warning and restart
+- [x] Discord bot: start, stop and check servers from Discord
+- [x] Off-site backups (NAS, SFTP, S3 / Backblaze)
+- [x] Multiple machines: manage several Windows hosts from one manager
+
 ## Requirements
 
 - Windows 10/11 or Windows Server 2019/2022
@@ -112,7 +130,7 @@ See `Monitor\config.example.json`.
 | --- | --- |
 | `Port` | Web interface port |
 | `ZusatzAdressen` | IP addresses of this machine the web interface also listens on (besides localhost) |
-| `Module` | Enabled games (also in the UI under *Users → Modules*) |
+| `Module` | Enabled games (also in the UI under *Settings → Modules*) |
 | `BackupOrdner`, `ServerOrdner`, `ArkOrdner` | Default folders for backups and new servers |
 | `WindowsBenutzer` | Windows account used for FS25 and Nitrox (they need a user session) |
 | `OeffentlicheIP` | Optional; e.g. written to Palworld's `PublicIP` |
@@ -127,8 +145,10 @@ setup\               Inno Setup script and build script for the Setup.exe
 Monitor\             the application (PowerShell + HTML)
   monitor.ps1        web server, ARK management, users
   spiele.ps1         control of the other games
+  steamspiele.ps1    Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust
+  funktionen.ps1     scheduled commands, action log, two-factor sign-in, port check, status page
   werkzeuge.ps1      files, mods, installers, moving servers
-  index.html, login.html, i18n.js, bilder\, vorlagen\
+  index.html, login.html, status.html, i18n.js, bilder\, vorlagen\
   daten\             (created at runtime) users, sessions, server lists – never committed
 ```
 
@@ -138,4 +158,4 @@ Building the Setup.exe: install [Inno Setup 6](https://jrsoftware.org/isdl.php) 
 
 ## Deutsch (Kurzfassung)
 
-Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox). Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein.
+Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust). Dazu kostenlos: geplante Befehle, öffentliche Statusseite, Aktionsprotokoll, Zwei-Faktor-Anmeldung und Port-Prüfung. Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen und Discord-Bot, externe Backups, mehrere Rechner, automatische Workshop-Updates, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein.

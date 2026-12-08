@@ -45,6 +45,31 @@ The **Pro version** is a separate download that comes with a license key and add
 
 Licenses are sold through our Discord server. Activate the key in the manager under *Users → Pro version*. The key is checked once a day and keeps working for 14 days without internet. Installing the Pro Setup.exe over the free version keeps all settings and data.
 
+## Roadmap
+
+Planned, roughly in this order. Ideas and votes are welcome in the issues.
+
+**More games**
+- [ ] Valheim (BepInEx / Thunderstore mods)
+- [ ] Enshrouded
+- [ ] Satisfactory (official server API)
+- [ ] Project Zomboid (RCON, Steam Workshop mods)
+- [ ] V Rising and Conan Exiles (RCON)
+- [ ] Rust (WebSocket RCON, uMod plugins, wipe scheduler)
+- [ ] Later: Soulmask, Terraria (TShock), Factorio, Core Keeper, Arma Reforger
+
+**Free features**
+- [ ] Public status page: servers, players and online status to share or embed on a website
+- [ ] Scheduled commands and messages
+- [ ] Action log: who started, stopped or changed what and when
+- [ ] Two-factor sign-in
+- [ ] Port check: tests whether the game ports are reachable from outside
+
+**Pro features**
+- [ ] Automatic Steam Workshop mod updates with player warning and restart
+- [ ] Discord bot: start, stop and check servers from Discord
+- [ ] Off-site backups (NAS, SFTP, S3 / Backblaze)
+- [ ] Multiple machines: manage several Windows hosts from one manager
 ## Requirements
 
 - Windows 10/11 or Windows Server 2019/2022

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="de">
 <head>
 <script src="/i18n.js"></script>
@@ -119,7 +119,8 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
   .sm-sub { display:flex; gap:2px; flex-wrap:wrap; border-bottom:1px solid var(--line); margin-bottom:12px; }
   .sm-sub button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); padding:8px 12px; cursor:pointer; font:inherit; }
   .sm-sub button.aktiv { color:var(--text); border-bottom-color:var(--amber); }
-  .sm-raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
+  .rechner-liste { display:flex; flex-direction:column; gap:12px; } .rechner-tab { width:100%; table-layout:fixed; } .rechner-tab td { overflow:hidden; text-overflow:ellipsis; }
+.sm-raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
   .sm-grp { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:12px; }
   .sm-chk { display:flex; gap:8px; align-items:center; font-size:13px; padding:2px 0; }
   .sm-chk i { width:14px; height:14px; border-radius:3px; border:1px solid var(--line); display:inline-block; flex:none; }
@@ -475,22 +476,26 @@ setInterval(() => { if (!darf("admin") || $("#benutzer").classList.contains("ver
 
 // ---------- Mehrere Rechner (Pro) ----------
 async function ladeRechner() { const el = $("#rechner"); let d; try { d = await api("api/rechner"); } catch (e) { el.innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
-  const zeilen = (rid, l) => l.length ? `<table><thead><tr><th>Server</th><th>Spiel</th><th>Status</th><th>Spieler</th><th></th></tr></thead>${l.map(x => `<tr><td>${esc(x.name)}</td><td class="klein">${esc(NAMEN[x.spiel] || x.spiel)}</td>
+  const knopf = (rid, x) => (x.steuerbar && darf("steuern")) ? ["start", "restart", "stop"].map(a => `<button class="b" style="padding:2px 8px;font-size:12px" data-rak="${a}" data-rid="${esc(rid)}" data-sid="${esc(x.id)}" data-sname="${esc(x.name)}" ${(a === "start") === !!x.online || x.phase ? "disabled" : ""}>${{ start: "Start", restart: "Neustart", stop: "Stopp" }[a]}</button>`).join(" ") : `<span class="klein">–</span>`;
+  const zeilen = (rid, l) => l.length ? `<table class="rechner-tab"><colgroup><col><col style="width:16%"><col style="width:13%"><col style="width:11%"><col style="width:240px"></colgroup>
+      <thead><tr><th>Server</th><th>Spiel</th><th>Status</th><th>Spieler</th><th style="text-align:right">Steuerung</th></tr></thead>${l.map(x => `<tr><td>${esc(x.name)}</td><td class="klein">${esc(NAMEN[x.spiel] || x.spiel)}</td>
       <td>${x.online ? `<span style="color:var(--green)">läuft</span>` : `<span style="color:var(--red)">aus</span>`}${x.phase ? ` <span class="klein">${esc(x.phase)}</span>` : ""}</td><td>${x.online ? x.spieler + (x.max ? " / " + x.max : "") : "–"}</td>
-      <td style="text-align:right;white-space:nowrap">${rid && x.steuerbar && darf("steuern") ? ["start", "restart", "stop"].map(a => `<button class="b" style="padding:2px 8px;font-size:12px" data-rak="${a}" data-rid="${esc(rid)}" data-sid="${esc(x.id)}" data-sname="${esc(x.name)}" ${(a === "start") === !!x.online || x.phase ? "disabled" : ""}>${{ start: "Start", restart: "Neustart", stop: "Stopp" }[a]}</button>`).join(" ") : ""}</td></tr>`).join("")}</table>` : `<div class="klein">keine Server</div>`;
+      <td style="text-align:right;white-space:nowrap">${knopf(rid, x)}</td></tr>`).join("")}</table>` : `<div class="klein">keine Server</div>`;
+  const kopf = (titel, l) => { const an = l.filter(x => x.online).length, sp = l.reduce((a, x) => a + (x.online ? x.spieler || 0 : 0), 0); return `${titel} <span class="klein" style="font-weight:400;margin-left:8px">${an} von ${l.length} online · ${sp} Spieler</span>`; };
+  const hier = d.hier.server || [];
   el.innerHTML = `<div class="panel"><div class="werkzeug"><b style="font-size:15px;margin-right:auto">Rechner</b>${darf("admin") ? `<button class="b primaer" id="rNeu">Rechner hinzufügen</button>` : ""}</div>
     <div class="klein" style="margin-bottom:10px">Weitere Rechner mit dem Nightwish Servermanager hier eintragen. Auf dem anderen Rechner unter Einstellungen → Fernzugriff ein Token anlegen. Die Liste aktualisiert sich alle 20 Sekunden.</div>
-    <div class="sm-raster">${smGrp(`${esc(d.hier.rechner)} <span class="klein">(dieser Rechner)</span>`, zeilen(null, d.hier.server))}
-    ${d.rechner.map(r => smGrp(`${esc(r.name)} ${r.ok ? `<span class="klein">${esc(r.daten.rechner)}${r.daten.system ? ` · CPU ${r.daten.system.cpu} % · RAM ${r.daten.system.ramProzent} %` : ""}</span>` : `<span class="badge rot">nicht erreichbar</span>`}${darf("admin") ? ` <button class="b rot" style="padding:1px 6px;font-size:11px;float:right" data-rweg="${esc(r.id)}" data-rname="${esc(r.name)}">Entfernen</button>` : ""}`,
-      r.ok ? zeilen(r.id, r.daten.server) : `<div class="klein">${esc(r.fehler || "wird abgefragt…")}${r.url ? `<br>${esc(r.url)}` : ""}</div>`)).join("")}</div></div>`; }
-document.addEventListener("click", async e => { const t = e.target;
+    <div class="rechner-liste">${smGrp(kopf(`${esc(d.hier.rechner)} <span class="klein">(dieser Rechner)</span>`, hier), zeilen("hier", hier))}
+    ${d.rechner.map(r => smGrp((r.ok ? kopf(esc(r.name), r.daten.server || []) + `<span class="klein">${r.daten.system ? ` · CPU ${r.daten.system.cpu} % · RAM ${r.daten.system.ramProzent} %` : ""}</span>` : `${esc(r.name)} <span class="badge rot">nicht erreichbar</span>`)
+        + (darf("admin") ? ` <button class="b rot" style="padding:1px 6px;font-size:11px;float:right" data-rweg="${esc(r.id)}" data-rname="${esc(r.name)}">Entfernen</button>` : ""),
+      r.ok ? zeilen(r.id, r.daten.server || []) : `<div class="klein">${esc(r.fehler || "wird abgefragt…")}${r.url ? `<br>${esc(r.url)}` : ""}</div>`)).join("")}</div></div>`; }document.addEventListener("click", async e => { const t = e.target;
   if (t.id === "rNeu") { const name = await eingabe("Name des Rechners:"); if (!name) return; const url = await eingabe("Adresse des Servermanagers (z. B. http://10.0.0.5:8090 oder https://server2.example.de):"); if (!url) return;
     const token = await eingabe("Fernzugriff-Token vom anderen Rechner:", "", "password"); if (!token) return;
     try { meldung((await post("api/rechner", { aktion: "anlegen", name, url, token })).meldung); } catch (err) { meldung(err.message, true); } ladeRechner(); return; }
   if (t.dataset.rweg) { if (!(await frage(`${t.dataset.rname} entfernen?`))) return; try { meldung((await post("api/rechner", { aktion: "entfernen", id: t.dataset.rweg })).meldung); } catch (err) { meldung(err.message, true); } ladeRechner(); return; }
   if (t.dataset.rak) { const a = t.dataset.rak; let min = 0;
     if (a !== "start") { const m = await eingabe(`${t.dataset.sname} ${a === "stop" ? "stoppen" : "neu starten"}. Wie viele Minuten Vorwarnung? (0 bis 30)`, "5"); if (m === null) return; min = Number(m) || 0; }
-    try { meldung((await post("api/rechner", { aktion: "steuerung", rid: t.dataset.rid, sid: t.dataset.sid, aktion2: a, minuten: min })).meldung); } catch (err) { meldung(err.message, true); } setTimeout(ladeRechner, 2000); return; }
+    try { const sid = t.dataset.sid; meldung((t.dataset.rid === "hier" ? await post(sid.startsWith("ark:") ? "api/steuerung" : "api/spiel/steuerung", sid.startsWith("ark:") ? { server: sid.slice(4), aktion: a, minuten: min } : { id: sid, aktion: a, minuten: min }) : await post("api/rechner", { aktion: "steuerung", rid: t.dataset.rid, sid, aktion2: a, minuten: min })).meldung); } catch (err) { meldung(err.message, true); } setTimeout(ladeRechner, 2000); return; }
 });
 setInterval(() => { if (!$("#rechner").classList.contains("versteckt")) ladeRechner(); }, 20000);
 

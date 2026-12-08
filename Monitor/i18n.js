@@ -92,7 +92,7 @@
     "Weboberfläche läuft": "Web interface running", "Weboberfläche beendet": "Web interface stopped", "war schon aus": "was already off", "wird gespeichert und beendet": "saving and shutting down",
     "lief nicht": "was not running", "hart beendet": "killed", "Abgemeldet": "Logged out", "Anmelden": "Log in", "Benutzername": "Username", "Registrieren": "Register", "Einladungscode": "Invite code",
     // Version 1.2: neue Spiele und Funktionen
-    "Einstellungen": "Settings", "Rechner": "Machines", "Rechner hinzufügen": "Add machine", "Mods (Workshop)": "Mods (Workshop)", "Wipe-Planer": "Wipe planner", "Wipe-Plan": "Wipe plan",
+    "Einstellungen": "Settings", "Rechner": "Machines", "(dieser Rechner)": "(this machine)", "Spiel": "Game", "Steuerung": "Control", "Stopp": "Stop", "Weitere Rechner mit dem Nightwish Servermanager hier eintragen. Auf dem anderen Rechner unter Einstellungen → Fernzugriff ein Token anlegen. Die Liste aktualisiert sich alle 20 Sekunden.": "Add other machines running the Nightwish Servermanager here. On the other machine, create a token under Settings → Remote access. The list refreshes every 20 seconds.", "keine Server": "no servers", "Rechner hinzufügen": "Add machine", "Mods (Workshop)": "Mods (Workshop)", "Wipe-Planer": "Wipe planner", "Wipe-Plan": "Wipe plan",
     "automatisch wipen": "wipe automatically", "Rhythmus": "Schedule", "Wochentag": "Weekday", "Uhrzeit": "Time", "Blueprints mit wipen": "Wipe blueprints too", "neuer Karten-Seed (neue Karte)": "new map seed (new map)",
     "Nächster Wipe": "Next wipe", "Letzter Wipe": "Last wipe", "Jetzt wipen": "Wipe now", "mit Blueprints": "with blueprints", "neuer Seed": "new seed",
     "jede Woche": "every week", "alle zwei Wochen": "every two weeks", "Montag": "Monday", "Dienstag": "Tuesday", "Mittwoch": "Wednesday", "Donnerstag": "Thursday", "Freitag": "Friday", "Samstag": "Saturday", "Sonntag": "Sunday",
@@ -204,7 +204,7 @@
     ["Wie viele Minuten Vorwarnung?", "How many minutes of warning?"], ["Achtung:", "Warning:"], 
     ["eine Ebene hoch", "one level up"], ["Serverordner", "Server folder"], ["Datenordner", "Data folder"], ["Ordner ist leer.", "Folder is empty."]
   ];
-  const MUSTER = [[/(\d\d:\d\d) Uhr/g, "$1"], [/(\d+) Spieler\b/g, "$1 players"], [/(\d+) % von (\d+) GB/g, "$1 % of $2 GB"], [/\bNetzwerk /g, "Network "], [/(\d+) von (\d+) Mods aktiv/g, "$1 of $2 mods active"], [/(\d+) T (\d+) h/g, "$1 d $2 h"], [/(\d+) Tage/g, "$1 days"], [/(\d+) Stunden/g, "$1 hours"], [/(\d+) von (\d+) aktiv/g, "$1 of $2 active"], [/(\d+) Stück/g, "$1 items"]];
+  const MUSTER = [[/(\d\d:\d\d) Uhr/g, "$1"], [/(\d+) Spieler\b/g, "$1 players"], [/(\d+) % von (\d+) GB/g, "$1 % of $2 GB"], [/\bNetzwerk /g, "Network "], [/(\d+) von (\d+) Mods aktiv/g, "$1 of $2 mods active"], [/(\d+) T (\d+) h/g, "$1 d $2 h"], [/(\d+) Tage/g, "$1 days"], [/(\d+) Stunden/g, "$1 hours"], [/(\d+) von (\d+) aktiv/g, "$1 of $2 active"], [/(\d+) Stück/g, "$1 items"], [/(\d+) von (\d+) online/g, "$1 of $2 online"]];
   const NIE = new Set(["SCRIPT", "STYLE", "PRE", "CODE", "TEXTAREA", "INPUT"]);
   let sprache = localStorage.getItem("nw_sprache") || "en";   // Hauptsprache Englisch; Deutsch pro Benutzer umschaltbar
   const teileSort = TEILE.slice().sort((a, b) => b[0].length - a[0].length).filter(([d]) => d.length >= 4);

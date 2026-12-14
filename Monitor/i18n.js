@@ -4,6 +4,11 @@
 // Logs, Konsolen, Editoren und Eingabefelder werden nie angefasst.
 (function () {
   const EXAKT = { "Aktivieren": "Activate",
+    "Design anpassen": "Customize design", "Akzent": "Accent", "Hintergrund": "Background", "Karten": "Cards", "Schrift": "Text", "Logo (https-Adresse)": "Logo (https address)",
+    "Hintergrundbild (https-Adresse)": "Background image (https address)", "Darstellung": "Layout", "Kompakte Liste": "Compact list", "Sprache der Seite": "Page language",
+    "wie Standardsprache": "same as default language", "Fußzeile": "Footer", "Gruppe": "Group", "Pos.": "Pos.", "Info": "Info", "Verbinden": "Connect",
+    "Hinweis „Nightwish Servermanager“ ausblenden": "Hide the \"Nightwish Servermanager\" credit",
+    "Pro Server: Gruppe (Überschrift), Reihenfolge, Info-Text und Verbindungsadresse (wird mit Kopieren-Knopf angezeigt)": "Per server: group (heading), order, info text and connect address (shown with a copy button)",
     "Servermanager-Update": "Server manager update", "Update verfügbar": "Update available", "Jetzt prüfen": "Check now", "Installiert:": "Installed:",
     "Prüfung fehlgeschlagen": "Check failed", "GitHub nicht erreichbar": "GitHub not reachable", "Änderungen ansehen": "View changes",
     "wird heruntergeladen": "downloading", "wird installiert": "installing", "Letztes Update fehlgeschlagen": "Last update failed",

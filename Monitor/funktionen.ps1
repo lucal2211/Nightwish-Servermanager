@@ -208,13 +208,19 @@ function Get-OeffentlicherStatus {
     if ($script:StatusCache -and ((Get-Date) - $script:StatusCache.zeit).TotalSeconds -lt 10) { return $script:StatusCache.daten }
     $c = Get-StatusSeitenKonfig; $aus = @($c.aus | Where-Object { $_ }); $liste = @()
     if (Test-Modul "ark") { foreach ($n in @($Status.Keys | Sort-Object)) { if ($aus -contains "ark:$n") { continue }; $x = $Status[$n]
-        $liste += [ordered]@{ spiel = "ARK: Survival Ascended"; name = $n; online = [bool]$x.online; spieler = [int]$x.anzahl; max = $x.max; karte = $x.map; version = $x.version; namen = $(if ($c.namen) { @($x.spieler | ForEach-Object { $_.name }) } else { @() }) } } }
+        $liste += [ordered]@{ id = "ark:$n"; spiel = "ARK: Survival Ascended"; name = $n; online = [bool]$x.online; spieler = [int]$x.anzahl; max = $x.max; karte = $x.map; version = $x.version; namen = $(if ($c.namen) { @($x.spieler | ForEach-Object { $_.name }) } else { @() }) } } }
     foreach ($s in @($SpielServer)) { if (-not (Test-Modul $s.spiel) -or $aus -contains $s.id) { continue }; $l = Get-SpielLauf $s.id
         $sn = if (Test-SdSpiel $s.spiel) { $SpielDefs[$s.spiel].name } else { @{ minecraft = "Minecraft"; palworld = "Palworld"; fs25 = "Farming Simulator 25"; "7d2d" = "7 Days to Die"; subnautica = "Subnautica (Nitrox)" }[$s.spiel] }
-        $liste += [ordered]@{ spiel = $sn; name = $s.name; online = [bool]$l.online; spieler = @($l.spieler).Count; max = $l.max; karte = $l.karte; version = $l.version; namen = $(if ($c.namen) { @($l.spieler | Where-Object { $_ -notmatch '^Spieler \d+$' }) } else { @() }) } }
-    $d = [ordered]@{ titel = [string]$c.titel; text = [string]$c.text; zeit = (Get-Date).ToString("s"); server = $liste }
+        $liste += [ordered]@{ id = [string]$s.id; spiel = $sn; name = $s.name; online = [bool]$l.online; spieler = @($l.spieler).Count; max = $l.max; karte = $l.karte; version = $l.version; namen = $(if ($c.namen) { @($l.spieler | Where-Object { $_ -notmatch '^Spieler \d+$' }) } else { @() }) } }
+    $liste = @(Get-StatusServerExtras $c $liste); foreach ($s in $liste) { $s.Remove("id") }
+    $design = Get-StatusDesign $c
+    $d = [ordered]@{ titel = [string]$c.titel; text = [string]$c.text; zeit = (Get-Date).ToString("s"); sprache = $(if ($design -and $design.sprache) { [string]$design.sprache } else { [string](Get-KonfigWert "StandardSprache" "en") }); design = $design; server = $liste }
     $script:StatusCache = @{ zeit = Get-Date; daten = $d }; $d
 }
+# Eigenes Design der Statusseite gibt es nur in Pro. Free: Standard-Design, gespeicherte Design-Werte bleiben unangetastet.
+function Get-StatusDesign($c) { $null }
+function Get-StatusServerExtras($c, $liste) { $liste }
+function ConvertTo-StatusDesign($neu, $alt) { $alt }
 function Invoke-StatusOeffentlich($ctx, $pfad) {   # $true = beantwortet
     if ($pfad -notin "/status", "/api/oeffentlich/status") { return $false }
     if (-not (Get-StatusSeitenKonfig).an) { Send-Text $ctx 404 "Nicht gefunden"; return $true }
@@ -228,7 +234,8 @@ function Invoke-StatusSeitenApi($ctx, $ich, $darf) {
         $auswahl += @($SpielServer | Where-Object { Test-Modul $_.spiel } | ForEach-Object { @{ id = $_.id; name = $_.name } })
         Send-Json $ctx @{ konfig = (Get-StatusSeitenKonfig); server = $auswahl }; return }
     $b = Read-Body $ctx; $t = ([string]$b.titel).Trim(); if ($t.Length -gt 80) { $t = $t.Substring(0, 80) }; $tx = ([string]$b.text).Trim(); if ($tx.Length -gt 1000) { $tx = $tx.Substring(0, 1000) }
-    $c = [pscustomobject][ordered]@{ an = [bool]$b.an; titel = $(if ($t) { $t } else { "Nightwish Server" }); text = $tx; namen = [bool]$b.namen; aus = @(@($b.aus) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
+    $alt = Get-StatusSeitenKonfig
+    $c = [pscustomobject][ordered]@{ an = [bool]$b.an; titel = $(if ($t) { $t } else { "Nightwish Server" }); text = $tx; namen = [bool]$b.namen; aus = @(@($b.aus) | Where-Object { $_ } | ForEach-Object { [string]$_ }); design = (ConvertTo-StatusDesign $b.design $alt.design) }
     if ($K.PSObject.Properties["StatusSeite"]) { $K.StatusSeite = $c } else { $K | Add-Member -NotePropertyName StatusSeite -NotePropertyValue $c }
     Save-Konfig; $script:StatusCache = $null; Write-Log "Statusseite geaendert von ${ich}: an=$($c.an)"
     Send-Json $ctx @{ meldung = $(if ($c.an) { "Statusseite ist an: /status" } else { "Statusseite ist aus" }) }

@@ -440,7 +440,35 @@ async function ladeStatusSeite() { const el = $("#statusBox"); let d; try { d = 
     ${zeileFeld("ssTitel", "Überschrift", c.titel)}${zeileFeld("ssText", "Text darunter (optional)", c.text, 'placeholder="z. B. Discord: discord.gg/…"')}
     <label class="sm-chk"><input type="checkbox" id="ssNamen" ${c.namen ? "checked" : ""}> Spielernamen anzeigen (sonst nur die Anzahl)</label>
     <div class="klein" style="margin:6px 0 4px">Angezeigte Server:</div><div class="bn-chips">${d.server.map(x => `<label class="bn-chip ${(c.aus || []).includes(x.id) ? "" : "an"}"><input type="checkbox" data-ssserver="${esc(x.id)}" ${(c.aus || []).includes(x.id) ? "" : "checked"}>${esc(x.name)}</label>`).join("") || `<span class="klein">keine Server</span>`}</div>
+    ${ssDesignHtml(c.design || {}, d.server)}
     <div style="margin-top:8px"><button class="b primaer" id="ssSpeichern">Speichern</button></div>`; }
+// Eigenes Design der Statusseite (Pro): Farben, Logo, Hintergrund, Links, Gruppen, Infos pro Server, eigenes CSS
+function ssDesignHtml(g, server) {
+  if (!ich.pro) return `<div class="klein" style="margin-top:8px">Mit <b>Pro</b> passt du die Statusseite an deine Community an: Logo, Farben, Hintergrundbild, Links (Discord, Webseite), Servergruppen und Reihenfolge, Infos und Verbindungsadresse pro Server, eigenes CSS.</div>`;
+  const farbe = (id, l, v) => `<label class="klein" style="display:flex;align-items:center;gap:6px">${l}<input type="color" id="${id}" value="${esc(v)}" style="width:42px;height:26px;padding:0;border:0;background:none"></label>`;
+  const ex = g.server || {}, links = (g.links || []).map(x => `${x.text} | ${x.url}`).join("\n");
+  return `<details style="margin-top:10px" ${g.akzent ? "open" : ""}><summary style="cursor:pointer"><b>Design anpassen</b> <span class="badge gruen">Pro</span></summary>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;margin:8px 0">${farbe("ssAkzent", "Akzent", g.akzent || "#58a6ff")}${farbe("ssHg", "Hintergrund", g.hintergrund || "#0f1318")}${farbe("ssKarte", "Karten", g.karte || "#171d24")}${farbe("ssSchrift", "Schrift", g.schrift || "#e6edf3")}</div>
+    ${zeileFeld("ssLogo", "Logo (https-Adresse)", g.logo || "", 'placeholder="leer = Nightwish-Logo"')}${zeileFeld("ssBild", "Hintergrundbild (https-Adresse)", g.bild || "", 'placeholder="optional"')}
+    <div class="sm-zeile" style="align-items:center"><span>Darstellung</span><select id="ssLayout" style="width:62%"><option value="karten" ${g.layout !== "liste" ? "selected" : ""}>Karten</option><option value="liste" ${g.layout === "liste" ? "selected" : ""}>Kompakte Liste</option></select></div>
+    <div class="sm-zeile" style="align-items:center"><span>Sprache der Seite</span><select id="ssSprache" style="width:62%"><option value="" ${!g.sprache ? "selected" : ""}>wie Standardsprache</option><option value="de" ${g.sprache === "de" ? "selected" : ""}>Deutsch</option><option value="en" ${g.sprache === "en" ? "selected" : ""}>English</option></select></div>
+    ${zeileFeld("ssFuss", "Fußzeile", g.fuss || "", 'placeholder="optional, z. B. Impressum"')}
+    <label class="sm-chk"><input type="checkbox" id="ssOhneMarke" ${g.ohneMarke ? "checked" : ""}> Hinweis „Nightwish Servermanager“ ausblenden</label>
+    <div class="klein" style="margin:8px 0 4px">Links als Knöpfe, einer pro Zeile: <code>Text | https://…</code></div><textarea id="ssLinks" rows="3" style="width:100%" placeholder="Discord | https://discord.gg/…">${esc(links)}</textarea>
+    <div class="klein" style="margin:8px 0 4px">Pro Server: Gruppe (Überschrift), Reihenfolge, Info-Text und Verbindungsadresse (wird mit Kopieren-Knopf angezeigt)</div>
+    <div style="overflow-x:auto"><table class="rechner-tab" style="width:100%"><thead><tr><th>Server</th><th>Gruppe</th><th style="width:70px">Pos.</th><th>Info</th><th>Verbinden</th></tr></thead><tbody>
+    ${server.map(x => { const e = ex[x.id] || {}; return `<tr data-ssx="${esc(x.id)}"><td>${esc(x.name)}</td><td><input data-k="gruppe" value="${esc(e.gruppe || "")}" style="width:100%" placeholder="z. B. PvE"></td><td><input data-k="pos" type="number" min="0" max="999" value="${e.pos ?? ""}" style="width:100%"></td><td><input data-k="info" value="${esc(e.info || "")}" style="width:100%" placeholder="z. B. 3x Rates, Mods"></td><td><input data-k="verbinden" value="${esc(e.verbinden || "")}" style="width:100%" placeholder="IP:Port"></td></tr>`; }).join("")}</tbody></table></div>
+    <div class="klein" style="margin:8px 0 4px">Eigenes CSS (für Fortgeschrittene, z. B. <code>.karte { border-radius: 0 }</code>)</div><textarea id="ssCss" rows="4" style="width:100%;font-family:Consolas,monospace">${esc(g.css || "")}</textarea>
+  </details>`;
+}
+function ssDesignDaten() {
+  if (!ich.pro || !$("#ssAkzent")) return undefined;
+  const server = {}; document.querySelectorAll("[data-ssx]").forEach(r => { const v = k => r.querySelector(`[data-k=${k}]`).value.trim();
+    if (v("gruppe") || v("info") || v("verbinden") || v("pos") !== "") server[r.dataset.ssx] = { gruppe: v("gruppe"), info: v("info"), verbinden: v("verbinden"), pos: v("pos") === "" ? 999 : +v("pos") }; });
+  const links = $("#ssLinks").value.split("\n").map(z => z.split("|")).filter(t => t.length >= 2).map(t => ({ text: t[0].trim(), url: t.slice(1).join("|").trim() }));
+  return { akzent: $("#ssAkzent").value, hintergrund: $("#ssHg").value, karte: $("#ssKarte").value, schrift: $("#ssSchrift").value, logo: $("#ssLogo").value.trim(), bild: $("#ssBild").value.trim(),
+    layout: $("#ssLayout").value, sprache: $("#ssSprache").value, fuss: $("#ssFuss").value, ohneMarke: $("#ssOhneMarke").checked, links, css: $("#ssCss").value, server };
+}
 async function ladePorts(neu) { const el = $("#portBox"); let d; try { d = await api("api/ports" + (neu ? "?neu=1" : "")); } catch (e) { el.innerHTML = `<h4>Port-Prüfung</h4><div class="fehler">${esc(e.message)}</div>`; return; }
   const ok = (v, ja, nein) => v === null || v === undefined ? `<span class="klein">–</span>` : v ? `<span style="color:var(--green)">${ja}</span>` : `<span style="color:var(--red)">${nein}</span>`;
   el.innerHTML = `<h4>Port-Prüfung</h4><div class="klein" style="margin-bottom:6px">Zeigt für jeden Server, ob er auf seinen Ports lauscht (nur wenn er läuft) und ob die Windows-Firewall sie durchlässt. Die Weiterleitung am Router kann der Servermanager nicht sehen.${d.oeffentlicheIp ? ` Öffentliche IP: <b>${esc(d.oeffentlicheIp)}</b>` : ""}</div>
@@ -487,7 +515,7 @@ async function ladeFern() { const el = $("#fernBox"); let d; try { d = await api
 document.addEventListener("change", e => { if (e.target.id === "exArt") { const a = e.target.value; $("#exOrdner").style.display = a === "ordner" ? "" : "none"; $("#exSftp").style.display = a === "sftp" ? "" : "none"; $("#exS3").style.display = a === "s3" ? "" : "none"; } });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "akFilter") { aktionFilter = e.target.value.trim(); ladeAktionen(); } });
 document.addEventListener("click", async e => { const t = e.target;
-  if (t.id === "ssSpeichern") { const b = { an: $("#ssAn").checked, titel: $("#ssTitel").value, text: $("#ssText").value, namen: $("#ssNamen").checked, aus: [...document.querySelectorAll("[data-ssserver]")].filter(c => !c.checked).map(c => c.dataset.ssserver) };
+  if (t.id === "ssSpeichern") { const b = { an: $("#ssAn").checked, titel: $("#ssTitel").value, text: $("#ssText").value, namen: $("#ssNamen").checked, aus: [...document.querySelectorAll("[data-ssserver]")].filter(c => !c.checked).map(c => c.dataset.ssserver), design: ssDesignDaten() };
     try { meldung((await post("api/statusseite", b)).meldung); } catch (err) { meldung(err.message, true); } ladeStatusSeite(); return; }
   if (t.id === "portNeu") { ladePorts(true); return; }
   if (t.dataset.fwregel) { if (!(await frage(`Windows-Firewall: eingehend ${t.dataset.fwproto} ${t.dataset.fwregel} für ${t.dataset.fwname} erlauben?\n\nDamit ist der Port von außen erreichbar, sofern der Router ihn weiterleitet.`))) return;

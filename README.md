@@ -58,6 +58,7 @@ The **Pro version** is a separate download that comes with a license key and add
 | Off-site backups | copies the newest backup of every server to a folder / NAS, an SFTP server or S3-compatible storage (AWS, Backblaze B2, Wasabi) |
 | Multiple machines | see and control the servers of other machines running the manager from one interface |
 | Workshop auto-update | checks Steam Workshop mods (Conan Exiles, Project Zomboid), warns players, restarts and updates |
+| Status page design | own logo, colors, background image, link buttons (Discord, website), server groups and order, info and copyable connect address per server, compact list layout, page language, custom CSS |
 
 Licenses are sold through our Discord server. Activate the key in the manager under *Settings → Pro version*. The key is checked once a day and keeps working for 14 days without internet. Installing the Pro Setup.exe over the free version keeps all settings and data.
 
@@ -88,7 +89,7 @@ Planned, roughly in this order. Ideas and votes are welcome in the issues.
 - [x] Discord bot: start, stop and check servers from Discord
 - [x] Off-site backups (NAS, SFTP, S3 / Backblaze)
 - [x] Multiple machines: manage several Windows hosts from one manager
-- [ ] Customizable status page for large communities: own logo, colors, background and texts, server groups and order, extra info per server (mods, rules, connect button), custom CSS
+- [x] Customizable status page for large communities: own logo, colors, background, link buttons, server groups and order, info and connect address per server, custom CSS
 
 ## Requirements
 

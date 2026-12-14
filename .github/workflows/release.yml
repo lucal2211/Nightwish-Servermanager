@@ -1,0 +1,85 @@
+name: Release
+
+# Builds the free Setup.exe and publishes a GitHub release.
+# Start it by pushing a version tag (git tag v1.5.0 && git push origin v1.5.0)
+# or by hand under Actions -> Release -> Run workflow (enter the version, the tag is created from main).
+# Release notes come from release-notes/<version>.md; without that file GitHub writes them from the commits.
+# Only the free edition is built here. The Pro edition is never part of this repository.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without v, e.g. 1.5.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        shell: pwsh
+        env:
+          EINGABE: ${{ inputs.version }}
+        run: |
+          $v = if ("${{ github.event_name }}" -eq "workflow_dispatch") { $env:EINGABE.Trim() } else { "${{ github.ref_name }}".TrimStart("v") }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version: $v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v"
+
+      - name: Check PowerShell syntax and that no Pro code is included
+        shell: pwsh
+        run: |
+          $fehler = 0
+          foreach ($f in Get-ChildItem Monitor, . -Filter *.ps1 -File) {
+            $err = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$err)
+            foreach ($e in $err) { Write-Host "::error file=$($f.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $fehler++ }
+          }
+          $pro = Select-String -Path Monitor\*.ps1 -Pattern 'PRO-START|Invoke-LemonLizenz|Invoke-DiscordApi|profunktionen' -List
+          if ($pro) { $pro | ForEach-Object { Write-Host "::error file=$($_.Filename),line=$($_.LineNumber)::Pro code in the free edition" }; $fehler++ }
+          if ($fehler) { throw "$fehler problem(s)" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+
+      - name: Build Setup.exe
+        shell: pwsh
+        run: ./setup/build_setup.ps1 -Version ${{ steps.v.outputs.version }} -Edition Free
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.v.outputs.version }}"; $tag = "v$v"
+          $exe = "release/NightwishServermanager-Setup-$v.exe"
+          if (-not (Test-Path $exe)) { throw "$exe missing" }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA-256 $hash"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag exists, replacing the setup"
+            gh release upload $tag $exe --clobber
+          } else {
+            $notes = "release-notes/$v.md"
+            $ga = @($tag, $exe, "--title", "Nightwish Servermanager $v", "--target", "${{ github.sha }}", "--latest")
+            if (Test-Path $notes) { $ga += @("--notes-file", $notes) } else { $ga += "--generate-notes" }
+            gh release create @ga
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh failed" }
+          "### Nightwish Servermanager $v`n`nSetup: ``NightwishServermanager-Setup-$v.exe```nSHA-256: ``$hash``" >> $env:GITHUB_STEP_SUMMARY

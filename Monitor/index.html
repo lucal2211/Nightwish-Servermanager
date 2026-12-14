@@ -682,7 +682,7 @@ function zeigeServerEinst() {
 }
 let smW = {}, smEdit = false, smDirty = false;
 // offizielle ASA-Maps (wie die Auswahl im Manager) + alles, was in den SavedArks-Ordnern liegt
-const SM_MAPS = ["TheIsland_WP","ScorchedEarth_WP","TheCenter_WP","Aberration_WP","Extinction_WP","Astraeos_WP","Ragnarok_WP","Valguero_WP","LostColony_WP","Genesis_WP","BobsMissions"];
+const SM_MAPS = ["TheIsland_WP","ScorchedEarth_WP","TheCenter_WP","Aberration_WP","Extinction_WP","Astraeos_WP","Ragnarok_WP","Valguero_WP","LostColony_WP","Genesis_WP","Dragontopia_WP","BobsMissions"];
 const smMapDatei = (s, ordner) => { const l = (s.arkDateien || {})[ordner] || []; return l.length ? l : [(ordner.endsWith("_WP") ? ordner : ordner + "_WP") + ".ark"]; };
 function smMapAuswahl(s) {
   const w = s.werte || {};

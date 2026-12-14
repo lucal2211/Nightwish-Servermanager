@@ -1246,7 +1246,7 @@ const GS_REITER = {
   fs25: [["konsole","Log"],["spieler","Spieler"],["einstellungen","Einstellungen & Weboberfläche"],["zeitplan","Server Management"],["backups","Backups"],["mods","Mods"],["dateien","Dateien"],["logs","Logs"]] };
 // neue Steam-Spiele: gleiche Reiter, Mods (Steam-Workshop) nur bei Conan und Project Zomboid, Wipe-Planer bei Rust
 for (const sp of SD_SPIELE) GS_REITER[sp] = [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"]]
-  .concat(["conan", "pz"].includes(sp) ? [["mods","Mods (Workshop)"]] : []).concat(sp === "rust" ? [["wipe","Wipe-Planer"]] : []).concat([["dateien","Dateien"],["logs","Logs"]]);
+  .concat(["conan", "pz"].includes(sp) ? [["mods","Mods (Workshop)"]] : []).concat(sp === "valheim" ? [["mods","Mods (BepInEx)"]] : sp === "rust" ? [["mods","Plugins (Oxide)"]] : []).concat(sp === "rust" ? [["wipe","Wipe-Planer"]] : []).concat([["dateien","Dateien"],["logs","Logs"]]);
 // Befehls-Konsole: welche Spiele Befehle annehmen (RCON bzw. HTTPS-API) und was als Beispiel im Feld steht
 const SD_KONSOLE = { rust: "RCON-Befehl, z. B. status, say Hallo, server.save, oxide.reload *", pz: "RCON-Befehl, z. B. players, servermsg \"Hallo\", save, help", conan: "RCON-Befehl, z. B. listplayers, broadcast Hallo, help",
   vrising: "RCON-Befehl, z. B. help, announce Hallo", satisfactory: "Server-Befehl über die API, z. B. FG.NetworkQuality 3" };
@@ -1606,10 +1606,37 @@ GS_NEU.wipe = async (spiel, el, s) => {
         <button class="b rot" data-gswipe="jetzt" ${s.online ? "disabled title='Server zuerst stoppen'" : ""}>Jetzt wipen</button></div>` : ""}`)}</div>`;
 };
 
+// ---------- Mod-Loader: Valheim (BepInEx + Thunderstore) und Rust (Oxide + uMod) ----------
+function gsMlZeigen(spiel, el, s, m) {
+  const bep = m.loader === "bepinex", st = m.status || {}, aus = bep && s.online ? "disabled title='Server zuerst stoppen'" : "", stopp = s.online ? "disabled title='Server zuerst stoppen'" : "";
+  const kn = (attr, t, rot, dis) => `<button class="b${rot ? " rot" : ""}" style="padding:2px 8px;font-size:12px" ${attr} ${dis || ""}>${t}</button>`;
+  const name = bep ? "BepInEx" : "Oxide", quelle = bep ? "Thunderstore" : "uMod";
+  let h = smGrp(`Mod-Loader: ${name}`, st.installiert
+    ? `${smZ("Status", (bep ? st.an : true) ? `<span style="color:var(--green)">installiert${st.version ? " · " + esc(st.version) : ""}</span>` : `<span style="color:var(--amber)">installiert, aber ausgeschaltet</span>`)}
+       ${bep ? `<div class="klein" style="margin:4px 0">Ausgeschaltet startet Valheim ohne Mods, die Dateien bleiben liegen.</div>` : `<label class="sm-chk"><input type="checkbox" data-gsml="loaderan" data-an="${st.an ? "0" : "1"}" ${st.an ? "checked" : ""}> nach jedem Rust-Update automatisch neu einspielen (sonst sind die Plugins nach dem Update aus)</label>`}
+       <div style="display:flex;gap:8px;margin-top:6px">${bep ? kn(`data-gsml="loaderan" data-an="${st.an ? "0" : "1"}"`, st.an ? "Ausschalten" : "Einschalten", 0, aus) : ""}${kn(`data-gsml="loaderinstallieren"`, "Neu installieren / aktualisieren", 0, stopp)}</div>`
+    : `<div class="klein" style="margin-bottom:6px">${bep ? "BepInEx ist der Mod-Loader für Valheim. Mods kommen von Thunderstore. Wichtig: Die meisten Mods müssen auch die Spieler installieren (z. B. mit r2modman), reine Server-Mods nicht." : "Oxide (uMod) ist das Plugin-System für Rust. Plugins kommen von umod.org und laufen nur auf dem Server, die Spieler brauchen nichts. Oxide ersetzt einige Rust-Dateien und wird nach jedem Rust-Update automatisch neu eingespielt."}</div>
+       ${kn(`data-gsml="loaderinstallieren"`, `${name} installieren`, 0, stopp)}`);
+  if (st.installiert) {
+    h += `<div style="height:12px"></div>` + smGrp(bep ? "Mods" : "Plugins", `<div class="werkzeug" style="gap:8px;margin-bottom:8px"><input id="gsMlNeu" placeholder="${bep ? "Thunderstore-Link oder Namespace-Name, z. B. ValheimModding-Jotunn" : "uMod-Link oder Plugin-Name, z. B. https://umod.org/plugins/gather-manager"}${m.suche ? " – oder Suchbegriff" : ""}" style="flex:1">
+        ${m.suche ? kn(`data-gsml="suche"`, "Suchen") : ""}${kn(`data-gsml="hinzufuegen"`, "Installieren", 0, aus)}${kn(`data-gsml="updatespruefen"`, "Auf Updates prüfen")}${m.mods.some(x => x.neu) ? kn(`data-gsml="aktualisieren"`, "Alle aktualisieren", 0, aus) : ""}</div>
+      ${m.suche ? "" : `<div class="klein" style="margin-bottom:6px">Mit Pro kannst du ${quelle} direkt hier durchsuchen.</div>`}<div id="gsMlTreffer"></div>
+      <table><thead><tr><th>${bep ? "Mod" : "Plugin"}</th><th>Version</th>${bep ? "" : "<th>Konfiguration</th>"}<th></th></tr></thead><tbody>
+      ${m.mods.map(x => `<tr><td><a href="${esc(x.link)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(x.titel || x.name)}</a>${x.abh ? ` <span class="klein">(Abhängigkeit)</span>` : ""}${x.da === false ? ` <span class="klein" style="color:var(--amber)">Dateien fehlen</span>` : ""}${x.beschreibung ? `<div class="klein">${esc(x.beschreibung)}</div>` : ""}</td>
+        <td class="klein">${esc(x.version || "–")}${x.neu ? ` <span class="badge rot">neu: ${esc(x.neu)}</span>` : ""}</td>
+        ${bep ? "" : `<td>${x.konfig ? `<a href="#" data-gsfjump="${esc(x.konfig)}" style="color:var(--accent)">⚙ ${esc(x.name)}.json</a>` : `<span class="klein">–</span>`}</td>`}
+        <td style="text-align:right">${kn(`data-gsml="entfernen" data-mod="${esc(bep ? x.id : x.name)}"`, "Entfernen", 1, aus)}</td></tr>`).join("")}</tbody></table>
+      ${m.mods.length ? "" : `<div class="klein" style="padding:8px">Noch keine ${bep ? "Mods" : "Plugins"} installiert.</div>`}
+      <div class="klein" style="margin-top:6px">${bep ? "Installieren und Entfernen geht nur bei gestopptem Server. Abhängigkeiten werden mitinstalliert. Die Einstellungen der Mods liegen unter Dateien → BepInEx/config." : "Plugins werden sofort geladen, auch bei laufendem Server. Ihre Einstellungen liegen unter oxide/config."}</div>`);
+  }
+  el.innerHTML = h;
+}
+
 // ---------- Mods ----------
 GS_NEU.mods = async (spiel, el, s) => {
   if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
   const m = gsMods[spiel] = await api(`api/spiel/mods?id=${encU(s.id)}`); const aus = s.online ? "disabled" : "";
+  if (m.loader) { gsMlZeigen(spiel, el, s, m); return; }   // Valheim (BepInEx) / Rust (Oxide)
   if (m.workshop) {   // Conan Exiles / Project Zomboid: Steam-Workshop
     const kn = (attr, t, rot, dis) => `<button class="b${rot ? " rot" : ""}" style="padding:2px 8px;font-size:12px" ${attr} ${dis || ""}>${t}</button>`;
     el.innerHTML = `<div class="werkzeug" style="gap:8px;margin-bottom:8px"><input id="gsWsNeu" placeholder="Workshop-ID oder Link, z. B. https://steamcommunity.com/sharedfiles/filedetails/?id=…" style="flex:1"><button class="b primaer" data-gsws="hinzufuegen">Hinzufügen</button>
@@ -1764,6 +1791,17 @@ document.addEventListener("click", async e => {
         if (!(await frage(`${w.length} Eintrag/Einträge löschen?\n\n${w.slice(0, 10).join("\n")}${w.length > 10 ? "\n…" : ""}\n\nSie landen im Papierkorb des Root-Servers.`))) return; meldung((await post("api/spiel/dateien", { id: s.id, aktion: "loeschen", wurzel: st.wurzel, pfade: w })).meldung); }
     } catch (err) { meldung(err.message, true); } GS_NEU.dateien(sp, el, s); return; }
   if (t.dataset.gslogneu) { gsLogLaden(sp); return; }
+  // Mod-Loader (Valheim BepInEx, Rust Oxide)
+  const ml = t.closest("[data-gsml]"); if (ml) { const ak = ml.dataset.gsml, d = { id: s.id, aktion: ak }, bep = sp === "valheim";
+    if (ak === "suche") { const q = $("#gsMlNeu").value.trim(); if (q.length < 2) return; $("#gsMlTreffer").innerHTML = `<div class="klein">sucht…</div>`;
+      try { const r = await post("api/spiel/mods", { id: s.id, aktion: "suche", q }); $("#gsMlTreffer").innerHTML = r.treffer.length ? `<table><tbody>${r.treffer.map(x => `<tr><td style="width:40px">${x.icon ? `<img src="${esc(x.icon)}" style="width:32px;height:32px;border-radius:4px" alt="">` : ""}</td><td><b>${esc(x.name)}</b> <span class="klein">von ${esc(x.autor)} · ${Number(x.downloads).toLocaleString("de-DE")} Downloads</span><div class="klein">${esc(x.text)}</div></td><td style="text-align:right"><button class="b" style="padding:2px 8px;font-size:12px" data-gsml="hinzufuegen" data-mlwert="${esc(x.id)}">Installieren</button></td></tr>`).join("")}</tbody></table>` : `<div class="klein">Nichts gefunden.</div>`; } catch (err) { $("#gsMlTreffer").innerHTML = `<div class="fehler">${esc(err.message)}</div>`; } return; }
+    if (ak === "updatespruefen") { ml.disabled = true; ml.textContent = "prüft…"; try { gsMlZeigen(sp, el, s, await post("api/spiel/mods", d)); } catch (err) { meldung(err.message, true); ml.disabled = false; } return; }
+    if (ak === "hinzufuegen") { d.wert = ml.dataset.mlwert || $("#gsMlNeu").value.trim(); if (!d.wert) return; }
+    if (ak === "loaderinstallieren" && !(await frage(bep ? "BepInEx (BepInExPack_Valheim von Thunderstore) herunterladen und in den Serverordner installieren?" : "Oxide (Oxide.Rust von GitHub) herunterladen und installieren? Oxide ersetzt einige Rust-Dateien und wird nach jedem Rust-Update automatisch neu eingespielt."))) return;
+    if (ak === "loaderan") d.an = ml.dataset.an === "1";
+    if (ak === "entfernen") { d.mod = ml.dataset.mod; if (!(await frage(`${d.mod} entfernen?`))) return; }
+    ml.disabled = true; meldung(ak === "hinzufuegen" || ak === "loaderinstallieren" || ak === "aktualisieren" ? "wird geladen…" : "…");
+    try { meldung((await post("api/spiel/mods", d)).meldung); } catch (err) { meldung(err.message, true); } GS_NEU.mods(sp, el, s); return; }
   // Steam-Workshop (Conan, Project Zomboid)
   const ws = t.closest("[data-gsws]"); if (ws) { const ak = ws.dataset.gsws, d = { id: s.id, aktion: ak };
     if (ak === "hinzufuegen") { d.wert = $("#gsWsNeu").value.trim(); if (!d.wert) return; }

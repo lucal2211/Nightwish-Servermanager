@@ -362,6 +362,7 @@ function Get-PalModOrte($s) {
 }
 function Get-SpielModListe($s) {
     if ($s.spiel -in "conan", "pz") { return (Get-SdModListe $s) }
+    if (Get-MlArt $s) { return (Get-MlModListe $s) }
     switch ($s.spiel) {
         "minecraft" { $info = Get-McLoaderInfo $s
             $l = @(foreach ($o in "mods", "plugins") { Get-ChildItem -LiteralPath (Join-Path $s.pfad $o) -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.jar(\.disabled)?$' } | Sort-Object Name | ForEach-Object {
@@ -439,6 +440,9 @@ function Invoke-SpielMods($ctx, $s, $b, $post, $ich) {
     $ak = [string]$b.aktion
     if ($ak -eq "ue4ss") { Send-Json $ctx @{ meldung = (Install-PalUe4ss $s $ich) }; return }
     if ($s.spiel -in "conan", "pz") { Send-Json $ctx @{ meldung = (Invoke-SdMods $ctx $s $b $ich) }; return }
+    if (Get-MlArt $s) {
+        if ($ak -eq "updatespruefen") { Send-Json $ctx (Get-MlModListe $s -mitUpdates); return }
+        Send-Json $ctx @{ meldung = (Invoke-MlMods $s $b $ich) }; return }
     if (Get-SpielProzess $s) { Send-Text $ctx 409 "Bitte den Server zuerst stoppen"; return }
     $d = Get-SichererName ([string]$b.datei); if (-not $d) { throw "Mod fehlt" }
     switch ($s.spiel) {

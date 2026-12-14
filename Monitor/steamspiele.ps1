@@ -577,6 +577,180 @@ function Invoke-SdMods($ctx, $s, $b, $ich) {
     throw "Unbekannte Aktion"
 }
 
+# ---------- Mod-Loader: Valheim (BepInEx + Thunderstore-Mods) und Rust (Oxide + uMod-Plugins) ----------
+# Nichts wird von selbst geladen: BepInEx bzw. Oxide installiert der Manager erst, wenn ein Admin auf „Installieren“ klickt.
+$MlArt = @{ valheim = "bepinex"; rust = "oxide" }
+$MlTsPack = "denikson-BepInExPack_Valheim"
+function Get-MlArt($s) { $MlArt[[string]$s.spiel] }
+function Invoke-MlJson([string]$url) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-RestMethod $url -Headers @{ "User-Agent" = "Nightwish-Servermanager" } -TimeoutSec 20 -UseBasicParsing
+}
+function Save-MlDatei([string]$url, [string]$ziel) {
+    if ($url -notmatch '^https://(thunderstore\.io|gcdn\.thunderstore\.io|github\.com|objects\.githubusercontent\.com|umod\.org)/') { throw "Unerwartete Download-Adresse: $url" }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $alt = $ProgressPreference; $ProgressPreference = "SilentlyContinue"
+    try { Invoke-WebRequest $url -OutFile $ziel -Headers @{ "User-Agent" = "Nightwish-Servermanager" } -TimeoutSec 300 -UseBasicParsing } finally { $ProgressPreference = $alt }
+}
+# Entpackt ausgewaehlte Eintraege eines ZIPs. $abbild: Scriptblock, der aus dem Eintragspfad den Zielpfad (relativ zu $basis) macht oder $null (ueberspringen).
+function Expand-MlZip([string]$zip, [string]$basis, [scriptblock]$abbild, [switch]$ohneUeberschreiben) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $voll = [IO.Path]::GetFullPath($basis).TrimEnd('\') + '\'; $n = 0
+    $a = [IO.Compression.ZipFile]::OpenRead($zip)
+    try { foreach ($e in $a.Entries) { if (-not $e.Name) { continue }
+            $rel = & $abbild ($e.FullName -replace '\\', '/'); if (-not $rel) { continue }
+            $ziel = [IO.Path]::GetFullPath((Join-Path $basis ($rel -replace '/', '\')))
+            if (-not $ziel.StartsWith($voll, [StringComparison]::OrdinalIgnoreCase)) { throw "Ungültiger Pfad im Archiv: $($e.FullName)" }
+            if ($ohneUeberschreiben -and (Test-Path -LiteralPath $ziel)) { continue }
+            New-Item -ItemType Directory -Force -Path (Split-Path $ziel) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $ziel, $true); $n++ } }
+    finally { $a.Dispose() }
+    $n
+}
+function Assert-MlGestoppt($s) { if (Get-SdProzess $s) { throw "Bitte den Server zuerst stoppen" } }
+
+# --- Valheim: BepInEx ---
+function Get-BepInExStatus($s) {
+    $ini = Join-Path $s.pfad "doorstop_config.ini"
+    $da = (Test-Path -LiteralPath (Join-Path $s.pfad "winhttp.dll")) -and (Test-Path -LiteralPath (Join-Path $s.pfad "BepInEx\core\BepInEx.dll"))
+    $an = $da -and (Test-Path -LiteralPath $ini) -and ([IO.File]::ReadAllText($ini) -match '(?m)^\s*enabled\s*=\s*true')
+    @{ installiert = $da; an = $an; version = [string]$s.modloaderVersion }
+}
+function Install-BepInEx($s, $ich) {
+    Assert-MlGestoppt $s
+    $p = Invoke-MlJson "https://thunderstore.io/api/experimental/package/denikson/BepInExPack_Valheim/"
+    $zip = Join-Path $env:TEMP "nw_bepinex_$($s.id).zip"; Save-MlDatei ([string]$p.latest.download_url) $zip
+    try { $n = Expand-MlZip $zip $s.pfad { param($f) if ($f -like "BepInExPack_Valheim/*") { $r = $f.Substring(20); if ($r -like "BepInEx/config/*") { $null } else { $r } } }
+        [void](Expand-MlZip $zip $s.pfad { param($f) if ($f -like "BepInExPack_Valheim/BepInEx/config/*") { $f.Substring(20) } } -ohneUeberschreiben) }
+    finally { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
+    Set-BepInExAn $s $true; Set-Wert $s "modloaderVersion" ([string]$p.latest.version_number); Save-Spiele
+    Write-Log "BepInEx $($p.latest.version_number) in $($s.name) installiert von $ich ($n Dateien)"
+    "BepInEx $($p.latest.version_number) installiert. Mods trägst du jetzt unten ein."
+}
+function Set-BepInExAn($s, [bool]$an) {
+    $ini = Join-Path $s.pfad "doorstop_config.ini"; if (-not (Test-Path -LiteralPath $ini)) { throw "BepInEx ist nicht installiert" }
+    $t = [IO.File]::ReadAllText($ini) -replace '(?m)^(\s*enabled\s*=\s*)(true|false)', "`${1}$($an.ToString().ToLower())"
+    [IO.File]::WriteAllText($ini, $t, $SdUtf8)
+}
+function Get-TsPaket([string]$id) {   # "Namespace-Name"
+    if ($id -notmatch '^([\w]+)-([\w]+)$') { throw "Ungültige Thunderstore-ID: $id" }
+    Invoke-MlJson "https://thunderstore.io/api/experimental/package/$($Matches[1])/$($Matches[2])/"
+}
+function ConvertTo-TsId([string]$wert) {
+    $w = $wert.Trim()
+    if ($w -match 'thunderstore\.io/(?:c/valheim/)?(?:p|package)/([\w]+)/([\w]+)') { return "$($Matches[1])-$($Matches[2])" }
+    if ($w -match '^([\w]+)-([\w]+?)(-\d+\.\d+\.\d+)?$') { return "$($Matches[1])-$($Matches[2])" }
+    throw "Bitte einen Thunderstore-Link (thunderstore.io/c/valheim/p/…) oder Namespace-Name angeben, z. B. ValheimModding-Jotunn"
+}
+function Get-TsMods($s) { @($s.thunderstore | Where-Object { $_ -and $_.id }) }
+function Install-TsMod($s, [string]$id, $ich, [bool]$alsAbh = $false, $schon = $null) {
+    if (-not $schon) { $schon = @{} }; if ($schon[$id] -or $id -eq $MlTsPack) { return @() }; $schon[$id] = $true
+    $p = Get-TsPaket $id; $v = $p.latest; $fertig = @()
+    foreach ($d in @($v.dependencies)) { $did = ([string]$d -replace '-\d+\.\d+\.\d+$', ''); if ($did -and $did -ne $MlTsPack -and -not (Get-TsMods $s | Where-Object { $_.id -eq $did })) { $fertig += Install-TsMod $s $did $ich $true $schon } }
+    $zip = Join-Path $env:TEMP ("nw_ts_" + ($id -replace '\W', '_') + ".zip"); Save-MlDatei ([string]$v.download_url) $zip
+    $pl = "BepInEx/plugins/$id/"; $pa = "BepInEx/patchers/$id/"
+    try { $n = Expand-MlZip $zip $s.pfad {
+            param($f)
+            if ($f -match '^(?i)BepInEx/(plugins|patchers)/(.+)$') { return $(if ($Matches[1] -ieq "plugins") { $pl } else { $pa }) + $Matches[2] }
+            if ($f -match '^(?i)BepInEx/config/(.+)$') { return $null }
+            if ($f -match '^(?i)BepInEx/(.+)$') { return "BepInEx/" + $Matches[1] }
+            if ($f -match '^(?i)plugins/(.+)$') { return $pl + $Matches[1] }
+            if ($f -match '^(?i)patchers/(.+)$') { return $pa + $Matches[1] }
+            if ($f -match '^(?i)config/(.+)$') { return $null }
+            if ($f -match '^(?i)(icon\.png|readme\.md|changelog\.md|license(\.txt|\.md)?)$') { return $null }
+            if ($f -ieq "manifest.json") { return $pl + "manifest.json" }
+            $pl + $f }
+        [void](Expand-MlZip $zip $s.pfad { param($f) if ($f -match '^(?i)(?:BepInEx/)?config/(.+)$') { "BepInEx/config/" + $Matches[1] } } -ohneUeberschreiben) }
+    finally { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
+    $liste = @(Get-TsMods $s | Where-Object { $_.id -ne $id }); $alt = Get-TsMods $s | Where-Object { $_.id -eq $id } | Select-Object -First 1
+    $liste += [pscustomobject][ordered]@{ id = $id; name = [string]$p.name; version = [string]$v.version_number; abh = $(if ($alt) { [bool]$alt.abh -and $alsAbh } else { $alsAbh }); beschreibung = [string]$v.description; stand = (Get-Date).ToString("s") }
+    Set-Wert $s "thunderstore" @($liste); Save-Spiele
+    Write-Log "Valheim-Mod $id $($v.version_number) in $($s.name) installiert von $ich ($n Dateien)"
+    @("$id $($v.version_number)") + $fertig
+}
+function Remove-TsMod($s, [string]$id, $ich) {
+    foreach ($o in "BepInEx\plugins\$id", "BepInEx\patchers\$id") { $p = Join-Path $s.pfad $o; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Set-Wert $s "thunderstore" @(Get-TsMods $s | Where-Object { $_.id -ne $id }); Save-Spiele; Write-Log "Valheim-Mod $id aus $($s.name) entfernt von $ich"
+    "$id entfernt. Die Konfiguration unter BepInEx\config bleibt liegen."
+}
+# --- Rust: Oxide ---
+function Get-OxideStatus($s) { @{ installiert = (Test-Path -LiteralPath (Join-Path $s.pfad "RustDedicated_Data\Managed\Oxide.Rust.dll")); an = [bool]$s.modloader; version = [string]$s.modloaderVersion } }
+function Install-Oxide($s, $ich, [string]$grund = "") {
+    Assert-MlGestoppt $s
+    $ver = ""; try { $ver = ([string](Invoke-MlJson "https://api.github.com/repos/OxideMod/Oxide.Rust/releases/latest").tag_name).TrimStart("v") } catch {}
+    $zip = Join-Path $env:TEMP "nw_oxide_$($s.id).zip"; Save-MlDatei "https://github.com/OxideMod/Oxide.Rust/releases/latest/download/Oxide.Rust.zip" $zip
+    try { $n = Expand-MlZip $zip $s.pfad { param($f) if ($f -like "RustDedicated_Data/*") { $f } } } finally { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
+    foreach ($o in "oxide\plugins", "oxide\config", "oxide\data") { New-Item -ItemType Directory -Force -Path (Join-Path $s.pfad $o) | Out-Null }
+    Set-Wert $s "modloader" $true; if ($ver) { Set-Wert $s "modloaderVersion" $ver }; Save-Spiele
+    Write-Log "Oxide $ver in $($s.name) installiert$(if ($grund) { " ($grund)" }) von $ich ($n Dateien)"
+    "Oxide $ver installiert. Plugins trägst du jetzt unten ein."
+}
+function Get-OxidePlugins($s) {
+    $o = Join-Path $s.pfad "oxide\plugins"
+    @(Get-ChildItem -LiteralPath $o -Filter *.cs -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+        $kopf = (Get-Content -LiteralPath $_.FullName -TotalCount 80 -ErrorAction SilentlyContinue) -join "`n"
+        $ver = if ($kopf -match '\[Info\(\s*"[^"]*"\s*,\s*"[^"]*"\s*,\s*"([^"]+)"') { $Matches[1] } else { "" }
+        $titel = if ($kopf -match '\[Info\(\s*"([^"]*)"') { $Matches[1] } else { $_.BaseName }
+        $cfg = "oxide/config/$($_.BaseName).json"
+        @{ datei = $_.Name; name = $_.BaseName; titel = $titel; version = $ver; stand = $_.LastWriteTime.ToString("s"); konfig = $(if (Test-Path -LiteralPath (Join-Path $s.pfad ($cfg -replace '/', '\'))) { $cfg } else { $null }) } })
+}
+function Get-UmodPlugin([string]$wert) {   # Slug (gather-manager) oder Plugin-Name (GatherManager)
+    if ($wert -match '-' ) { return (Invoke-MlJson "https://umod.org/plugins/$($wert.ToLower()).json") }
+    $r = Invoke-MlJson "https://umod.org/plugins/search.json?query=$([uri]::EscapeDataString($wert))&page=1&sort=downloads&sortdir=desc&categories%5B%5D=rust"
+    $x = @($r.data) | Where-Object { [string]$_.name -ieq $wert } | Select-Object -First 1
+    if ($x) { return (Invoke-MlJson ([string]$x.json_url)) }
+    Invoke-MlJson ("https://umod.org/plugins/" + (($wert -creplace '(?<=[a-z0-9])([A-Z])', '-$1').ToLower()) + ".json")
+}
+function Install-OxidePlugin($s, [string]$wert, $ich) {
+    $w = $wert.Trim(); $slug = if ($w -match 'umod\.org/plugins/([\w\-]+)') { $Matches[1] } elseif ($w -match '^[\w\-]+$') { $w } else { throw "Bitte einen uMod-Link (umod.org/plugins/…) oder den Plugin-Namen angeben" }
+    $j = Get-UmodPlugin $slug
+    if (-not $j.download_url -or [string]$j.name -notmatch '^\w+$') { throw "Plugin $slug nicht gefunden" }
+    if (@($j.games_detail | Where-Object { $_.slug -eq "rust" }).Count -eq 0 -and $j.games_detail) { throw "$($j.title) ist kein Rust-Plugin" }
+    $o = Join-Path $s.pfad "oxide\plugins"; New-Item -ItemType Directory -Force -Path $o | Out-Null
+    Save-MlDatei ([string]$j.download_url) (Join-Path $o "$($j.name).cs")
+    Write-Log "Rust-Plugin $($j.name) $($j.latest_release_version) in $($s.name) installiert von $ich"
+    "$($j.title) $($j.latest_release_version) installiert. Oxide lädt es sofort, ein Neustart ist nicht nötig."
+}
+function Remove-OxidePlugin($s, [string]$name, $ich) {
+    if ($name -notmatch '^\w+$') { throw "Ungültiger Name" }
+    $f = Join-Path $s.pfad "oxide\plugins\$name.cs"; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
+    Write-Log "Rust-Plugin $name aus $($s.name) entfernt von $ich"; "$name entfernt. Konfiguration und Daten unter oxide\config und oxide\data bleiben liegen."
+}
+# --- gemeinsam: Liste fuer die Oberflaeche und Aktionen ---
+function Get-MlModListe($s, [switch]$mitUpdates) {
+    $art = Get-MlArt $s
+    if ($art -eq "bepinex") { $st = Get-BepInExStatus $s
+        $mods = @(foreach ($m in Get-TsMods $s) { @{ id = $m.id; name = $m.name; version = $m.version; abh = [bool]$m.abh; beschreibung = $m.beschreibung; neu = $null
+            da = (Test-Path -LiteralPath (Join-Path $s.pfad "BepInEx\plugins\$($m.id)")); link = "https://thunderstore.io/c/valheim/p/$($m.id -replace '-', '/')/" } })
+        if ($mitUpdates) { foreach ($m in $mods) { try { $p = Get-TsPaket $m.id; if ([version]$p.latest.version_number -gt [version]$m.version) { $m.neu = [string]$p.latest.version_number } } catch {} } }
+        return @{ loader = "bepinex"; status = $st; mods = $mods; suche = [bool](Test-Pro) } }
+    if ($art -eq "oxide") { $st = Get-OxideStatus $s
+        $mods = @(foreach ($p in Get-OxidePlugins $s) { $p.neu = $null; $p.link = "https://umod.org/plugins/$($p.name)"; $p })
+        if ($mitUpdates) { foreach ($m in $mods) { try { $j = Get-UmodPlugin $m.name; if ($m.version -and [version]$j.latest_release_version -gt [version]$m.version) { $m.neu = [string]$j.latest_release_version } } catch {} } }
+        return @{ loader = "oxide"; status = $st; mods = $mods; suche = [bool](Test-Pro) } }
+}
+function Invoke-MlMods($s, $b, $ich) {
+    $art = Get-MlArt $s; $ak = [string]$b.aktion
+    switch ($ak) {
+        "loaderinstallieren" { if ($art -eq "bepinex") { return (Install-BepInEx $s $ich) } else { return (Install-Oxide $s $ich) } }
+        "loaderan" { if ($art -eq "bepinex") { Assert-MlGestoppt $s; Set-BepInExAn $s ([bool]$b.an) } else { Set-Wert $s "modloader" ([bool]$b.an); Save-Spiele }
+            return $(if ($b.an) { "Mod-Loader eingeschaltet" } else { "Mod-Loader ausgeschaltet" + $(if ($art -eq "oxide") { ". Oxide bleibt bis zum nächsten Rust-Update installiert, wird danach aber nicht mehr neu eingespielt." } else { ", Mods werden beim nächsten Start nicht geladen" }) }) }
+        "hinzufuegen" { if ($art -eq "bepinex") { Assert-MlGestoppt $s; if (-not (Get-BepInExStatus $s).installiert) { throw "Bitte zuerst BepInEx installieren" }
+                $neu = @(Install-TsMod $s (ConvertTo-TsId ([string]$b.wert)) $ich); return "Installiert: $($neu -join ', '). Die meisten Mods müssen auch die Spieler installieren." }
+            if (-not (Get-OxideStatus $s).installiert) { throw "Bitte zuerst Oxide installieren" }
+            return (Install-OxidePlugin $s ([string]$b.wert) $ich) }
+        "entfernen" { if ($art -eq "bepinex") { Assert-MlGestoppt $s; return (Remove-TsMod $s ([string]$b.mod) $ich) } else { return (Remove-OxidePlugin $s ([string]$b.mod) $ich) } }
+        "aktualisieren" { $l = Get-MlModListe $s -mitUpdates; $neu = @($l.mods | Where-Object { $_.neu }); if (-not $neu.Count) { return "Alles aktuell" }
+            if ($art -eq "bepinex") { Assert-MlGestoppt $s; foreach ($m in $neu) { [void](Install-TsMod $s $m.id $ich ([bool]$m.abh)) } } else { foreach ($m in $neu) { [void](Install-OxidePlugin $s $m.name $ich) } }
+            return "Aktualisiert: " + (($neu | ForEach-Object { "$($_.name) $($_.neu)" }) -join ", ") }
+        "updatespruefen" { return $null }
+    }
+    throw "Unbekannte Aktion"
+}
+# Nach einem Rust-Update ueberschreibt SteamCMD die Oxide-Dateien: Oxide neu einspielen, wenn es eingeschaltet ist.
+function Repair-MlNachUpdate($s) {
+    if ($s.spiel -eq "rust" -and $s.modloader) { try { [void](Install-Oxide $s "Servermanager" "nach Rust-Update") } catch { (Get-SpielLauf $s.id).meldung = "Oxide konnte nach dem Update nicht neu installiert werden: $($_.Exception.Message)"; Write-Log "Oxide $($s.name): $($_.Exception.Message)" } }
+}
+
 # ---------- Zusatz-Schritte nach dem Stopp (Kette vor dem Neustart) und Zeitplaene ----------
 function Invoke-SdKette($s, $l) {   # $true = diesmal noch nicht starten
     if ($l.wipeNachStopp) { $l.wipeNachStopp = $false; try { $w = $s.wipe; [void](Invoke-RustWipe $s ([bool]$w.blueprints) ([bool]$w.neuerSeed) "Wipe-Plan") } catch { $l.meldung = "Wipe fehlgeschlagen: $($_.Exception.Message)"; Write-Log "Rust-Wipe $($s.name): $($_.Exception.Message)" }; return $true }

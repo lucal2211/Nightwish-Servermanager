@@ -11,19 +11,19 @@ by Lucania
 
 | Game | Installation | Control |
 | --- | --- | --- |
-| ARK: Survival Ascended | SteamCMD (from the manager) | RCON, CurseForge mods, INI editor, backups, restart schedule |
+| ARK: Survival Ascended | SteamCMD (from the manager) | RCON, CurseForge mods, INI editor, backups, restart schedule; all official maps including Dragontopia |
 | Minecraft | Vanilla, Paper, Fabric, Forge, NeoForge or your own JAR (from the manager); Java is downloaded when needed | RCON, mod search via Modrinth |
 | Palworld | SteamCMD (from the manager) | REST API and RCON, PAK / UE4SS / Lua mods |
 | 7 Days to Die | SteamCMD (from the manager) | Telnet, mods |
 | Farming Simulator 25 | Giants dedicated server – requires your own license, [download from Giants](https://eshop.giants-software.com/downloads.php) | Giants web interface, proxied with automatic login |
 | Subnautica (Nitrox) | Extract [Nitrox](https://nitrox.rux.gg/download), Subnautica installed via Steam | Console via wrapper |
-| Valheim | SteamCMD (from the manager) | world, password, crossplay and presets, ban list, Steam query |
+| Valheim | SteamCMD (from the manager) | world, password, crossplay and presets, ban list, Steam query, BepInEx with Thunderstore mods (dependencies included) |
 | Enshrouded | SteamCMD (from the manager) | settings editor (enshrouded_server.json), Steam query |
 | Satisfactory | SteamCMD (from the manager) | official HTTPS server API: save, commands, clean shutdown |
 | Project Zomboid | SteamCMD (from the manager) | RCON, kick / ban, Steam Workshop mods |
 | V Rising | SteamCMD (from the manager) | RCON, settings editor |
 | Conan Exiles | SteamCMD (from the manager) | RCON, kick / ban, Steam Workshop mods downloaded via SteamCMD |
-| Rust | SteamCMD (from the manager) | RCON, kick / ban, wipe planner (map or map + blueprints, new seed) |
+| Rust | SteamCMD (from the manager) | RCON, kick / ban, wipe planner (map or map + blueprints, new seed), Oxide with uMod plugins (reinstalled after every Rust update) |
 
 ## Features
 
@@ -52,7 +52,7 @@ The **Pro version** is a separate download that comes with a license key and add
 | --- | --- |
 | Discord notifications | crashes, hangs, updates, backups, restarts and low disk space, sent to a Discord channel via webhook |
 | Host restart | planned restart of the Windows host; all servers are warned, saved and stopped, and everything that was running comes back up afterwards |
-| Mod search | search and install mods from Modrinth (Minecraft) and look up ARK mods by ID |
+| Mod search | search and install mods from Modrinth (Minecraft), Thunderstore (Valheim) and uMod (Rust), and look up ARK mods by ID |
 | Multiple users | more accounts with per-game permissions, optional invite-code registration |
 | Discord bot | slash commands /status, /spieler, /start, /stop, /neustart; control limited to chosen roles or users |
 | Off-site backups | copies the newest backup of every server to a folder / NAS, an SFTP server or S3-compatible storage (AWS, Backblaze B2, Wasabi) |
@@ -73,7 +73,7 @@ Planned, roughly in this order. Ideas and votes are welcome in the issues.
 - [x] Project Zomboid (RCON, Steam Workshop mods)
 - [x] V Rising and Conan Exiles (RCON)
 - [x] Rust (RCON, wipe scheduler)
-- [ ] Valheim mods (BepInEx / Thunderstore) and Rust plugins (uMod / Oxide)
+- [x] Valheim mods (BepInEx / Thunderstore) and Rust plugins (uMod / Oxide)
 - [ ] Later: Soulmask, Terraria (TShock), Factorio, Core Keeper, Arma Reforger
 
 **Free features**

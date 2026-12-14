@@ -4,6 +4,18 @@
 // Logs, Konsolen, Editoren und Eingabefelder werden nie angefasst.
 (function () {
   const EXAKT = { "Aktivieren": "Activate",
+    "Mods (BepInEx)": "Mods (BepInEx)", "Plugins (Oxide)": "Plugins (Oxide)", "Mod-Loader: BepInEx": "Mod loader: BepInEx", "Mod-Loader: Oxide": "Mod loader: Oxide",
+    "BepInEx installieren": "Install BepInEx", "Oxide installieren": "Install Oxide", "Neu installieren / aktualisieren": "Reinstall / update", "Ausschalten": "Switch off", "Einschalten": "Switch on",
+    "installiert, aber ausgeschaltet": "installed but switched off", "Installieren": "Install", "Suchen": "Search", "Auf Updates prüfen": "Check for updates", "Alle aktualisieren": "Update all",
+    "(Abhängigkeit)": "(dependency)", "Dateien fehlen": "files missing", "Konfiguration": "Configuration", "Plugins": "Plugins", "Plugin": "Plugin", "Nichts gefunden.": "Nothing found.",
+    "Noch keine Mods installiert.": "No mods installed yet.", "Noch keine Plugins installiert.": "No plugins installed yet.",
+    "Ausgeschaltet startet Valheim ohne Mods, die Dateien bleiben liegen.": "When switched off, Valheim starts without mods; the files stay in place.",
+    "nach jedem Rust-Update automatisch neu einspielen (sonst sind die Plugins nach dem Update aus)": "reinstall automatically after every Rust update (otherwise plugins are off after an update)",
+    "BepInEx ist der Mod-Loader für Valheim. Mods kommen von Thunderstore. Wichtig: Die meisten Mods müssen auch die Spieler installieren (z. B. mit r2modman), reine Server-Mods nicht.": "BepInEx is the mod loader for Valheim. Mods come from Thunderstore. Important: most mods must also be installed by the players (for example with r2modman); server-only mods don't.",
+    "Oxide (uMod) ist das Plugin-System für Rust. Plugins kommen von umod.org und laufen nur auf dem Server, die Spieler brauchen nichts. Oxide ersetzt einige Rust-Dateien und wird nach jedem Rust-Update automatisch neu eingespielt.": "Oxide (uMod) is the plugin system for Rust. Plugins come from umod.org and run only on the server; players need nothing. Oxide replaces some Rust files and is reinstalled automatically after every Rust update.",
+    "Installieren und Entfernen geht nur bei gestopptem Server. Abhängigkeiten werden mitinstalliert. Die Einstellungen der Mods liegen unter Dateien → BepInEx/config.": "Installing and removing only works while the server is stopped. Dependencies are installed too. Mod settings are under Files → BepInEx/config.",
+    "Plugins werden sofort geladen, auch bei laufendem Server. Ihre Einstellungen liegen unter oxide/config.": "Plugins load immediately, even while the server is running. Their settings are under oxide/config.",
+    "Mit Pro kannst du Thunderstore direkt hier durchsuchen.": "With Pro you can search Thunderstore right here.", "Mit Pro kannst du uMod direkt hier durchsuchen.": "With Pro you can search uMod right here.",
     "Design anpassen": "Customize design", "Akzent": "Accent", "Hintergrund": "Background", "Karten": "Cards", "Schrift": "Text", "Logo (https-Adresse)": "Logo (https address)",
     "Hintergrundbild (https-Adresse)": "Background image (https address)", "Darstellung": "Layout", "Kompakte Liste": "Compact list", "Sprache der Seite": "Page language",
     "wie Standardsprache": "same as default language", "Fußzeile": "Footer", "Gruppe": "Group", "Pos.": "Pos.", "Info": "Info", "Verbinden": "Connect",

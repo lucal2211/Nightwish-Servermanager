@@ -35,6 +35,7 @@ by Lucania
 - File manager with text editor, uploads and ZIP extraction
 - Logs, start command view, version and update status
 - Move servers to another drive
+- Import existing ARK servers from other managers (ASA Dedicated Manager is detected automatically) or from any server folder, without reinstalling
 - Turn whole game modules on or off
 - Scheduled commands and chat messages per server (fixed times or intervals)
 - Public status page at `/status` (optional, read-only, choose which servers are shown)

@@ -234,6 +234,75 @@ function Save-Verwaltung {
     $aus = [ordered]@{}; foreach ($n in ($Verwaltet.Keys | Sort-Object)) { $aus[$n] = @{ soll = $Verwaltet[$n].soll; kerne = [string]$Verwaltet[$n].kerne; haenger = [int]$Verwaltet[$n].haenger } }
     (ConvertTo-Json -InputObject $aus -Compress) | Set-Content -LiteralPath $VerwaltungsDatei -Encoding UTF8
 }
+# ---------- ARK-Server importieren (aus anderen Managern oder bestehenden Ordnern) ----------
+# Quellen: Serverlisten des ASA Dedicated Managers (profils.json) und beliebige Ordner mit einer ARK-Server-Installation.
+function Get-ArkImportInfo($name, $pfad, $quelle) {
+    $exe = Join-Path $pfad "ShooterGame\Binaries\Win64\ArkAscendedServer.exe"
+    if (-not (Test-Path -LiteralPath $exe)) { return $null }
+    $gus = Join-Path $pfad "ShooterGame\Saved\Config\WindowsServer\GameUserSettings.ini"
+    $spf = Join-Path $pfad "Profile\serverProfil.json"; $sp = $null
+    if (Test-Path -LiteralPath $spf) { try { $sp = Get-Content -LiteralPath $spf -Raw | ConvertFrom-Json } catch {} }
+    $map = if ($sp -and $sp.MapFolder) { [string]$sp.MapFolder } else {
+        $o = Get-ChildItem -LiteralPath (Join-Path $pfad "ShooterGame\Saved\SavedArks") -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "_*" -and (Get-ChildItem -LiteralPath $_.FullName -Filter *.ark -File -ErrorAction SilentlyContinue) } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($o) { $o.Name } else { "" } }
+    $port = if ($sp -and $sp.ServerPort) { [string]$sp.ServerPort } else { [string](Get-IniWert $gus "Port") }
+    $rcon = if ($sp -and $sp.RCONPort) { [string]$sp.RCONPort } else { [string](Get-IniWert $gus "RCONPort") }
+    [ordered]@{ name = ([string]$name -replace '[^A-Za-z0-9 _\-]', '').Trim(); pfad = $pfad; map = $map; port = $port; rcon = $rcon; sitzung = [string](Get-IniWert $gus "SessionName")
+        profil = [bool]$sp; quelle = $quelle; laeuft = [bool](Get-ServerProzess $exe) }
+}
+function Find-ArkImport($pfad) {
+    $gefunden = @()
+    $listen = @()
+    if ($pfad) {
+        if ($pfad -like "*.json") { $listen += $pfad }
+        elseif (Test-Path -LiteralPath $pfad -PathType Container) {
+            if (Test-Path -LiteralPath (Join-Path $pfad "ShooterGame\Binaries\Win64\ArkAscendedServer.exe")) { $gefunden += Get-ArkImportInfo (Split-Path $pfad -Leaf) $pfad "Ordner" }
+            else { foreach ($u in Get-ChildItem -LiteralPath $pfad -Directory -ErrorAction SilentlyContinue) { $x = Get-ArkImportInfo $u.Name $u.FullName "Ordner"; if ($x) { $gefunden += $x } } }
+        } else { throw "Pfad nicht gefunden: $pfad" }
+    } else {
+        $listen += @(Get-ChildItem "C:\Users\*\AppData\Roaming\ASADedicatedManager\profils.json" -ErrorAction SilentlyContinue | ForEach-Object FullName)
+        $listen += @(Get-ChildItem "$env:WINDIR\System32\config\systemprofile\AppData\Roaming\ASADedicatedManager\profils.json" -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    }
+    foreach ($l in ($listen | Select-Object -Unique)) {
+        try { foreach ($e in @((Get-Content -LiteralPath $l -Raw | ConvertFrom-Json) | Where-Object { $_ -and $_.ServerPath })) { $x = Get-ArkImportInfo $e.Name $e.ServerPath "ASA Dedicated Manager"; if ($x) { $gefunden += $x } } } catch {}
+    }
+    $vorhanden = @(Get-ServerListe | ForEach-Object { $_.ServerPath.TrimEnd("\").ToLower() }); $namen = @(Get-ServerListe | ForEach-Object Name)
+    $gesehen = @{}
+    foreach ($g in $gefunden) { $k0 = $g.pfad.TrimEnd("\").ToLower(); if ($gesehen[$k0]) { continue }; $gesehen[$k0] = $true
+        $g.vorhanden = $vorhanden -contains $k0; $g.nameBelegt = $namen -contains $g.name; [pscustomobject]$g }
+}
+function Import-ArkServer($name, $pfad, $wer) {
+    $name = ([string]$name).Trim(); $pfad = ([string]$pfad).TrimEnd("\")
+    if ($name -notmatch '^[A-Za-z0-9 _\-]{2,30}$') { throw "${name}: Name 2 bis 30 Zeichen, Buchstaben, Zahlen, Leerzeichen, _ und -" }
+    $info = Get-ArkImportInfo $name $pfad "Import"; if (-not $info) { throw "${name}: in $pfad liegt kein ARK-Server (ShooterGame\Binaries\Win64\ArkAscendedServer.exe fehlt)" }
+    $liste = @(Get-ServerListe)
+    if (@($liste | ForEach-Object Name) -contains $name) { throw "${name}: einen Server mit diesem Namen gibt es schon" }
+    if (@($liste | ForEach-Object { $_.ServerPath.TrimEnd("\").ToLower() }) -contains $pfad.ToLower()) { throw "${name}: dieser Ordner ist schon eingetragen" }
+    $ziel = Join-Path $ProfilBasis $name
+    if (Test-Path -LiteralPath $ziel) { $alt = Join-Path $ProfilBasis ("_alt\{0}_{1:yyyy-MM-dd_HH-mm-ss}" -f $name, (Get-Date)); New-Item -ItemType Directory -Force -Path (Split-Path $alt) | Out-Null; Move-Item -LiteralPath $ziel -Destination $alt }
+    New-Item -ItemType Directory -Force -Path $ziel | Out-Null
+    if ($info.profil) {
+        foreach ($f in "serverProfil.json", "modInfos.json") { $q0 = Join-Path $pfad "Profile\$f"; if (Test-Path -LiteralPath $q0) { Copy-Item -LiteralPath $q0 -Destination $ziel -Force } }
+    } else {
+        # kein Profil vorhanden: Standardvorlage, Map und Ports aus dem Serverordner
+        $sp = Get-Content -LiteralPath (Join-Path $Basis "vorlagen\ark\serverProfil.json") -Raw | ConvertFrom-Json
+        if ($info.map) { $sp.MapFolder = $info.map; $ark = Get-ChildItem -LiteralPath (Join-Path $pfad "ShooterGame\Saved\SavedArks\$($info.map)") -Filter *.ark -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch "_\d{2}\.\d{2}\.\d{4}_" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            $sp.MapFile = if ($ark) { $ark.Name } elseif ($info.map -like "*_WP") { "$($info.map).ark" } else { "$($info.map)_WP.ark" } }
+        if ($info.port) { $sp.ServerPort = $info.port }; if ($info.rcon) { $sp.RCONPort = $info.rcon }
+        $sp.BackupPath = Join-Path (Join-Path $BackupBasis "ARK") $name; $sp.ServerVersion = ""; $sp.AutoStartServer = $false
+        (ConvertTo-Json -InputObject $sp -Depth 8) | Set-Content -LiteralPath (Join-Path $ziel "serverProfil.json") -Encoding UTF8
+        "[]" | Set-Content -LiteralPath (Join-Path $ziel "modInfos.json") -Encoding UTF8
+    }
+    $eigene = @(if (Test-Path -LiteralPath $EigeneServerDatei) { (Get-Content -LiteralPath $EigeneServerDatei -Raw | ConvertFrom-Json) | Where-Object { $_ } })
+    $eigene += [pscustomobject]@{ Name = $name; ServerPath = $pfad; IsSelected = $false }
+    (ConvertTo-Json -InputObject @($eigene) -Depth 3) | Set-Content -LiteralPath $EigeneServerDatei -Encoding UTF8
+    $weg = Join-Path $Daten "entfernte_server.json"
+    if (Test-Path -LiteralPath $weg) { $wl = @(Get-Content -LiteralPath $weg -Raw | ConvertFrom-Json | Where-Object { $_ -ne $name }); (ConvertTo-Json -InputObject @($wl)) | Set-Content -LiteralPath $weg -Encoding UTF8 }
+    $Verwaltet[$name] = @{ soll = $(if ($info.laeuft) { "an" } else { "aus" }); phase = ""; neustarts = (New-Object System.Collections.Generic.List[datetime]); meldung = "" }; Save-Verwaltung
+    if ($K.Auslassen -contains $name) { $K.Auslassen = @($K.Auslassen | Where-Object { $_ -ne $name }); Save-Konfig }
+    Write-Log "Server importiert: $name aus $pfad (Map $($info.map), Port $($info.port), von $wer)"
+    "${name}: importiert" + $(if ($info.profil) { " (mit Einstellungen und Mods)" } else { " (Standardeinstellungen, Map $($info.map))" })
+}
 # Einmalige Uebernahme vom alten ASA Dedicated Manager: dessen Serverliste (profils.json) wandert in die eigene Liste,
 # die Profile werden kopiert, alle ARK-Server sind danach vom Servermanager verwaltet. Danach wird nichts mehr vom ASA Manager gelesen.
 function Move-AsaManagerServer {
@@ -1179,7 +1248,7 @@ function Invoke-Anfrage($ctx) {
             try { $a = [string](Invoke-Rcon -Port $s.RconPort -Password $s.RconPw -Command $cmd -TimeoutMs 15000); Send-Json $ctx @{ antwort = $a.Trim() } }
             catch { Send-Text $ctx 400 "Befehl nicht gesendet: $($_.Exception.Message)" }
             return }
-        '^/api/(status|steuerung|serverdaten|alle|verwaltung|serverlog|gamelog|modsuche|mods|profil|backups|ini|neuerserver|verlauf|spieler|sessions|nachricht)$' { if (-not $darf.ark) { Send-Text $ctx 403 "Keine Berechtigung für ARK"; return } }
+        '^/api/(status|steuerung|serverdaten|alle|verwaltung|serverlog|gamelog|modsuche|mods|profil|backups|ini|neuerserver|serverimport|verlauf|spieler|sessions|nachricht)$' { if (-not $darf.ark) { Send-Text $ctx 403 "Keine Berechtigung für ARK"; return } }
         '^/api/(spieler|sessions)$' { if (-not $darf.spieler) { Send-Text $ctx 403 "Keine Berechtigung"; return } }
         '^/api/nachricht$' { if (-not $darf.nachricht) { Send-Text $ctx 403 "Keine Berechtigung"; return } }
         '^/api/steuerung$' { if (-not $darf.steuern) { Send-Text $ctx 403 "Keine Berechtigung"; return } }
@@ -1296,6 +1365,13 @@ function Invoke-Anfrage($ctx) {
             }
             Save-JsonDatei $datei @($liste.ToArray()); Write-Log "Mods $srv geaendert von ${ich}: $($b.aktion) $id"
             Send-Json $ctx @{ meldung = "Mods gespeichert. Gilt beim nächsten Start." }; return }
+        '^/api/serverimport$' {
+            if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
+            if ($ctx.Request.HttpMethod -eq "GET") {
+                try { Send-Json $ctx @{ server = @(Find-ArkImport ([string]$q["pfad"]).Trim()) } } catch { Send-Text $ctx 400 $_.Exception.Message }; return }
+            $b = Read-Body $ctx; $erg = @()
+            foreach ($s in @($b.server)) { try { $erg += Import-ArkServer $s.name $s.pfad $ich } catch { $erg += "Fehler: $($_.Exception.Message)" } }
+            Send-Json $ctx @{ ergebnis = $erg }; return }
         '^/api/neuerserver$' {
             if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
             $liste = @(Get-ServerListe); $alleProfile = @($liste | ForEach-Object { $pf = Join-Path (Get-ProfilOrdner $_.Name $_.ServerPath) "serverProfil.json"; if (Test-Path -LiteralPath $pf) { Get-Content -LiteralPath $pf -Raw | ConvertFrom-Json } })

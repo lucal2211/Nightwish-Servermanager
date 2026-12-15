@@ -229,7 +229,7 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
       <button class="b" data-alle="stop">Alle stoppen</button>
       <button class="b" data-alle="saveworld">Alle speichern</button>
       <button class="b" data-alle="update">Alle updaten</button>
-      <button class="b" id="smNeuKnopf" style="margin-left:auto">Neuer Server</button>
+      <button class="b" id="smImportKnopf" style="margin-left:auto">Server importieren</button><button class="b" id="smNeuKnopf">Neuer Server</button>
       <button class="b" id="smPlanKnopf">Update- und Neustart-Einstellungen</button>
     </div>
     <div class="sm-tabs" id="smTabs"></div>
@@ -313,7 +313,7 @@ async function ladeIch() {
   document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul)) || (!!b.dataset.pro && !ich.pro)));
   document.querySelectorAll(".nur-pro").forEach(x => x.classList.toggle("versteckt", !ich.pro));
   if (darf("admin")) { ladeModule(); ladePro(); ladeUpdate(); ladeEinstellungen(); if (ich.pro) { ladeBenutzer(); ladeDiscord(); } }
-  $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin"));
+  $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin")); $("#smImportKnopf")?.classList.toggle("versteckt", !darf("admin"));
 }
 $("#spracheWahl").onchange = async e => { const s = e.target.value; try { await post("api/sprache", { sprache: s }); } catch (err) {} nwSetzeSprache(s); };
 $("#abmelden").onclick = async () => { try { await post("api/logout", {}); } catch (e) {} location.href = "/login"; };
@@ -982,6 +982,38 @@ async function zeigeNeuerServer() {
     if (!await frage(`Server ${d.name} (${d.map}) in ${d.pfad} anlegen und ARK installieren?`)) return;
     try { const r = await post("api/neuerserver", d); meldung(r.meldung); m.remove(); smServer = d.name; ladeServerEinst(); } catch (err) { meldung(err.message, true); }
   };
+}
+// Bestehende ARK-Server übernehmen: aus anderen Managern (ASA Dedicated Manager) oder aus einem Ordner mit ARK-Server
+async function zeigeServerImport() {
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="panel" style="max-width:860px"><h3 style="margin-top:0">Server importieren</h3>
+    <div class="sm-hinweis">Übernimmt bestehende ARK-Server, ohne etwas neu zu installieren: aus einem anderen Manager (der ASA Dedicated Manager wird automatisch gefunden) oder aus einem Ordner. Gib dafür den Serverordner an oder einen Ordner, in dem mehrere Serverordner liegen. Einstellungen und Mods werden übernommen, wenn der andere Manager sie im Serverordner unter Profile abgelegt hat, sonst gelten Standardeinstellungen mit der gefundenen Map. Spielstände und INI-Dateien bleiben, wo sie sind.</div>
+    <div style="display:flex;gap:8px;margin:8px 0"><input id="imPfad" placeholder="Ordner oder profils.json, leer = automatisch suchen" style="flex:1"><button class="b" id="imSuchen">Suchen</button></div>
+    <div id="imListe" class="klein">Suche läuft…</div>
+    <div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="b" id="imAbbruch">Abbrechen</button><button class="b primaer" id="imLos" disabled>Ausgewählte importieren</button></div></div>`;
+  document.body.appendChild(m);
+  const suche = async () => {
+    const el = $("#imListe"); el.textContent = "Suche läuft…"; $("#imLos").disabled = true;
+    let r; try { r = await api("api/serverimport?pfad=" + encodeURIComponent($("#imPfad").value.trim())); } catch (e) { el.innerHTML = `<span style="color:var(--red)">${esc(e.message)}</span>`; return; }
+    if (!r.server.length) { el.textContent = "Keine ARK-Server gefunden. Gib den Ordner an, in dem der Server liegt (mit ShooterGame darin)."; return; }
+    el.innerHTML = `<table><thead><tr><th></th><th>Name</th><th>Ordner</th><th>Map</th><th>Port</th><th>Quelle</th></tr></thead><tbody>${r.server.map((s, i) => `<tr${s.vorhanden ? ' style="opacity:.5"' : ""}>
+      <td><input type="checkbox" data-imnr="${i}" ${s.vorhanden ? "disabled" : s.nameBelegt ? "" : "checked"}></td>
+      <td><input data-imname="${i}" value="${esc(s.name)}" style="width:140px" ${s.vorhanden ? "disabled" : ""}></td>
+      <td class="klein">${esc(s.pfad)}${s.vorhanden ? " · schon eingetragen" : s.nameBelegt ? " · Name schon vergeben, bitte ändern" : ""}${s.laeuft ? " · läuft gerade" : ""}</td>
+      <td>${esc(s.map || "–")}</td><td>${esc(s.port || "–")}</td><td class="klein">${esc(s.quelle)}${s.profil ? "" : " (ohne Profil)"}</td></tr>`).join("")}</tbody></table>`;
+    el.dataset.liste = JSON.stringify(r.server); $("#imLos").disabled = !r.server.some(s => !s.vorhanden);
+  };
+  m.onclick = async e => {
+    if (e.target === m || e.target.id === "imAbbruch") { m.remove(); return; }
+    if (e.target.id === "imSuchen") { suche(); return; }
+    if (e.target.id !== "imLos") return;
+    const liste = JSON.parse($("#imListe").dataset.liste || "[]");
+    const wahl = [...m.querySelectorAll("[data-imnr]:checked")].map(c => { const i = Number(c.dataset.imnr); return { name: m.querySelector(`[data-imname="${i}"]`).value.trim(), pfad: liste[i].pfad }; });
+    if (!wahl.length) { meldung("Nichts ausgewählt", true); return; }
+    if (!await frage(`${wahl.length} Server importieren?\n\n${wahl.map(w => w.name + " – " + w.pfad).join("\n")}\n\nDanach verwaltet der Servermanager sie. Läuft einer davon noch in einem anderen Manager, dort bitte Autostart, Neustartplan und Auto-Update ausschalten.`)) return;
+    try { const r = await post("api/serverimport", { server: wahl }); meldung(r.ergebnis.join(" · "), r.ergebnis.some(x => x.startsWith("Fehler"))); m.remove(); ladeServerEinst(); } catch (err) { meldung(err.message, true); }
+  };
+  suche();
 }
 function zeigePlan() {
   const darfAendern = darf("servermanager");

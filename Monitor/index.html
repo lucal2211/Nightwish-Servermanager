@@ -1061,7 +1061,7 @@ document.addEventListener("click", async e => {
   const tab = t.closest("[data-sms]"); if (tab) { smServer = tab.dataset.sms; document.querySelectorAll("#smTabs button").forEach(b => b.classList.toggle("aktiv", b === tab)); zeigeServerEinst(); return; }
   const r = t.closest("[data-smr]"); if (r) { smReiter = r.dataset.smr; zeigeServerEinst(); return; }
   if (t.id === "smPlanKnopf") { zeigePlan(); return; }
-  if (t.id === "smNeuKnopf") { zeigeNeuerServer(); return; }
+  if (t.id === "smNeuKnopf") { zeigeNeuerServer(); return; } if (t.id === "smImportKnopf") { zeigeServerImport(); return; }
   if (t.id === "smEntfernen") { if (!(await frage(`${smServer} aus dem Servermanager entfernen?\n\nDie Dateien bleiben liegen, nur der Eintrag verschwindet.`))) return;
     try { meldung((await post("api/serverentfernen", { server: smServer })).meldung); smServer = null; } catch (err) { meldung(err.message, true); } ladeServerEinst(); return; }
   if (t.id === "smLogNeu") { ladeSmLog(); return; }

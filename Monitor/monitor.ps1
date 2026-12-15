@@ -104,7 +104,8 @@ function Get-ServerDefinitionen {
     foreach ($p in $profile) {
         if ($K.Auslassen -contains $p.Name) { continue }
         $gus = Join-Path $p.ServerPath "ShooterGame\Saved\Config\WindowsServer\GameUserSettings.ini"
-        $sp  = $null; $spf = Join-Path $p.ServerPath "Profile\serverProfil.json"
+        # verwaltete Server: eigene Profilkopie des Monitors (dort steht z. B. die im Servermanager gewaehlte Map)
+        $sp  = $null; $spf = Join-Path $(if ($Verwaltet -and $Verwaltet.ContainsKey($p.Name)) { Get-ProfilOrdner $p.Name $p.ServerPath } else { Join-Path $p.ServerPath "Profile" }) "serverProfil.json"
         if (Test-Path -LiteralPath $spf) { try { $sp = Get-Content -LiteralPath $spf -Raw | ConvertFrom-Json } catch {} }
         $liste += [pscustomobject]@{
             Name = $p.Name; Pfad = $p.ServerPath

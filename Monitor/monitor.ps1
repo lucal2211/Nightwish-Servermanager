@@ -31,11 +31,8 @@ if (-not (Test-Path $KonfigDatei)) {
     $pw = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 14 | ForEach-Object { [char]$_ })
     $k = [ordered]@{
         Port = 8090; AbfrageSekunden = 60; Benutzer = "admin"; PasswortHash = (Get-Hash $pw)
-        ProfileListe = (Join-Path $env:APPDATA "ASADedicatedManager\profils.json")
         Auslassen = @("Test"); VerlaufTage = 90
     }
-    # SYSTEM hat ein anderes APPDATA -> Pfad des Administrators fest eintragen
-    $k.ProfileListe = "C:\Users\Administrator\AppData\Roaming\ASADedicatedManager\profils.json"
     $k | ConvertTo-Json | Set-Content -LiteralPath $KonfigDatei -Encoding UTF8
     @"
 Nightwish ARK Monitor - Zugangsdaten
@@ -88,13 +85,10 @@ function Get-IniWert($datei, $schluessel) {
     if ($m) { $m.Matches[0].Groups[1].Value.Trim() }
 }
 
-# Serverliste = Liste des ASA Managers (profils.json) + Server, die nur der Monitor kennt (daten\eigene_server.json).
-# Neue Server legt der Monitor nur in seiner eigenen Liste an, weil der Manager profils.json im Speicher haelt.
+# ARK-Serverliste des Servermanagers (daten\eigene_server.json). Alle ARK-Server werden vom Servermanager selbst verwaltet.
 $EigeneServerDatei = Join-Path $Daten "eigene_server.json"
 function Get-ServerListe {
-    # Serverliste des ASA Dedicated Managers ist optional (gibt es nur, wenn der Manager installiert ist/war)
-    $l = @(if ($K.ProfileListe -and (Test-Path -LiteralPath $K.ProfileListe)) { (Get-Content -LiteralPath $K.ProfileListe -Raw | ConvertFrom-Json) | Where-Object { $_ } })
-    if (Test-Path -LiteralPath $EigeneServerDatei) { $namen = @($l | ForEach-Object Name); $l += @((Get-Content -LiteralPath $EigeneServerDatei -Raw | ConvertFrom-Json) | Where-Object { $_ -and $namen -notcontains $_.Name }) }
+    $l = @(if (Test-Path -LiteralPath $EigeneServerDatei) { (Get-Content -LiteralPath $EigeneServerDatei -Raw | ConvertFrom-Json) | Where-Object { $_ } })
     $weg = Join-Path $Daten "entfernte_server.json"; if (Test-Path -LiteralPath $weg) { $wl = @(Get-Content -LiteralPath $weg -Raw | ConvertFrom-Json); $l = @($l | Where-Object { $wl -notcontains $_.Name }) }
     $l
 }
@@ -104,8 +98,7 @@ function Get-ServerDefinitionen {
     foreach ($p in $profile) {
         if ($K.Auslassen -contains $p.Name) { continue }
         $gus = Join-Path $p.ServerPath "ShooterGame\Saved\Config\WindowsServer\GameUserSettings.ini"
-        # verwaltete Server: eigene Profilkopie des Monitors (dort steht z. B. die im Servermanager gewaehlte Map)
-        $sp  = $null; $spf = Join-Path $(if ($Verwaltet -and $Verwaltet.ContainsKey($p.Name)) { Get-ProfilOrdner $p.Name $p.ServerPath } else { Join-Path $p.ServerPath "Profile" }) "serverProfil.json"
+        $sp  = $null; $spf = Join-Path (Get-ProfilOrdner $p.Name $p.ServerPath) "serverProfil.json"
         if (Test-Path -LiteralPath $spf) { try { $sp = Get-Content -LiteralPath $spf -Raw | ConvertFrom-Json } catch {} }
         $liste += [pscustomobject]@{
             Name = $p.Name; Pfad = $p.ServerPath
@@ -155,7 +148,7 @@ function Get-StartBefehl($sp, $exePfad, $sitzung, $modIds, [switch]$planNeustart
 $ProfilBasis = Join-Path $Daten "profile"
 function Get-ProfilOrdner($name, $serverPfad) {
     $eigen = Join-Path $ProfilBasis $name
-    if ($Verwaltet.ContainsKey($name) -and (Test-Path -LiteralPath (Join-Path $eigen "serverProfil.json"))) { return $eigen }
+    if (Test-Path -LiteralPath (Join-Path $eigen "serverProfil.json")) { return $eigen }
     Join-Path $serverPfad "Profile"
 }
 function Copy-ProfilZumMonitor($name, $serverPfad, [switch]$neu) {
@@ -241,6 +234,35 @@ function Save-Verwaltung {
     $aus = [ordered]@{}; foreach ($n in ($Verwaltet.Keys | Sort-Object)) { $aus[$n] = @{ soll = $Verwaltet[$n].soll; kerne = [string]$Verwaltet[$n].kerne; haenger = [int]$Verwaltet[$n].haenger } }
     (ConvertTo-Json -InputObject $aus -Compress) | Set-Content -LiteralPath $VerwaltungsDatei -Encoding UTF8
 }
+# Einmalige Uebernahme vom alten ASA Dedicated Manager: dessen Serverliste (profils.json) wandert in die eigene Liste,
+# die Profile werden kopiert, alle ARK-Server sind danach vom Servermanager verwaltet. Danach wird nichts mehr vom ASA Manager gelesen.
+function Move-AsaManagerServer {
+    $eigene = @(if (Test-Path -LiteralPath $EigeneServerDatei) { (Get-Content -LiteralPath $EigeneServerDatei -Raw | ConvertFrom-Json) | Where-Object { $_ } })
+    $quelle = [string]$K.ProfileListe
+    if ($quelle -and (Test-Path -LiteralPath $quelle)) {
+        $weg = Join-Path $Daten "entfernte_server.json"; $wl = @(if (Test-Path -LiteralPath $weg) { Get-Content -LiteralPath $weg -Raw | ConvertFrom-Json })
+        $neu = 0
+        foreach ($e in @((Get-Content -LiteralPath $quelle -Raw | ConvertFrom-Json) | Where-Object { $_ })) {
+            if ($wl -contains $e.Name -or $K.Auslassen -contains $e.Name -or @($eigene | Where-Object { $_.Name -eq $e.Name }).Count) { continue }
+            $eigene += [pscustomobject]@{ Name = $e.Name; ServerPath = $e.ServerPath; IsSelected = $false }; $neu++
+        }
+        if ($neu) { (ConvertTo-Json -InputObject @($eigene) -Depth 3) | Set-Content -LiteralPath $EigeneServerDatei -Encoding UTF8 }
+        Write-Log "ASA Manager: $neu Server in die eigene Serverliste uebernommen, profils.json wird nicht mehr gelesen"
+    }
+    $geaendert = $false
+    foreach ($e in $eigene) {
+        Copy-ProfilZumMonitor $e.Name $e.ServerPath
+        if (-not $Verwaltet.ContainsKey($e.Name)) {
+            $Verwaltet[$e.Name] = @{ soll = "aus"; phase = ""; neustarts = (New-Object System.Collections.Generic.List[datetime]); meldung = "" }; $geaendert = $true
+        }
+    }
+    if ($geaendert) { Save-Verwaltung }
+    if ($K.PSObject.Properties["ProfileListe"]) {
+        $K.PSObject.Properties.Remove("ProfileListe")
+        [IO.File]::WriteAllText($KonfigDatei, (ConvertTo-Json -InputObject $K -Depth 6), (New-Object Text.UTF8Encoding $false))
+    }
+}
+try { Move-AsaManagerServer } catch { Write-Log "Uebernahme vom ASA Manager fehlgeschlagen: $($_.Exception.Message)" }
 function Get-ServerInfo($name) {
     $p = (Get-ServerListe) | Where-Object { $_.Name -eq $name } | Select-Object -First 1
     if (-not $p) { return $null }
@@ -609,33 +631,7 @@ function Invoke-Neustartplan {
 # Root-Server gerade erst hochgefahren? Dann gelten fehlende Server als "Autostart" statt "Absturz".
 $BootStart = ((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalMinutes -lt 20
 $script:LetzterAutoStart = $null
-# ---------- Manager-Befehle im Hintergrund + Aufsicht ueber Stopps ----------
-$ManagerJobs = New-Object System.Collections.ArrayList   # @{ ps; handle; text }
-$ManagerStopps = @{}                                      # Server -> Zeitpunkt der Stopp-Anfrage
-function Start-ManagerHintergrund($aktion, $srv) {
-    $ps = [PowerShell]::Create()
-    [void]$ps.AddScript({ param($url, $token, $body) try { $r = Invoke-RestMethod -Uri $url -Method Post -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body -TimeoutSec 1800; "OK: $($r.message)" } catch { "Fehler: $($_.Exception.Message)" } })
-    [void]$ps.AddArgument($ManagerUrl + $aktion).AddArgument((Get-ManagerToken)).AddArgument((ConvertTo-Json @{ profileName = $srv } -Compress))
-    [void]$ManagerJobs.Add(@{ ps = $ps; handle = $ps.BeginInvoke(); text = "$aktion $srv" })
-}
-function Invoke-ManagerAufsicht {
-    foreach ($j in @($ManagerJobs)) { if ($j.handle.IsCompleted) {
-        $erg = try { ($j.ps.EndInvoke($j.handle) | Out-String).Trim() } catch { "Fehler: $($_.Exception.Message)" }
-        $j.ps.Dispose(); $ManagerJobs.Remove($j); Write-Log "Manager-Antwort $($j.text): $erg" } }
-    foreach ($srv in @($ManagerStopps.Keys | Where-Object { $_ -notlike "*|*" })) {
-        $seit = ((Get-Date) - $ManagerStopps[$srv]).TotalMinutes
-        $i = Get-ServerInfo $srv; $proz = if ($i) { Get-ServerProzess $i.Exe } else { $null }
-        if (-not $proz) { $ManagerStopps.Remove($srv); $ManagerStopps.Remove("$srv|exit"); Write-Log "Stopp $srv durch den Manager erledigt"; continue }
-        if ($seit -ge 4 -and -not $ManagerStopps.ContainsKey("$srv|exit")) {
-            Write-Log "Stopp ${srv}: Manager hat nach 4 min nicht beendet -> SaveWorld + DoExit per RCON"
-            try { [void](Invoke-Rcon -Port $i.RconPort -Password $i.RconPw -Command "SaveWorld" -TimeoutMs 30000) } catch { Write-Log "SaveWorld $srv fehlgeschlagen: $($_.Exception.Message)" }
-            Start-Sleep -Seconds 5
-            try { [void](Invoke-Rcon -Port $i.RconPort -Password $i.RconPw -Command "DoExit" -TimeoutMs 10000) } catch {}
-            $ManagerStopps["$srv|exit"] = Get-Date
-        }
-        if ($seit -ge 8) { Stop-Process -Id $proz.ProcessId -Force; Write-Log "Stopp ${srv}: nach 8 min hart beendet"; $ManagerStopps.Remove($srv); $ManagerStopps.Remove("$srv|exit") }
-    }
-}
+function Invoke-ManagerAufsicht { }
 function Invoke-EigeneVerwaltung {
     if (-not (Test-Modul "ark")) { return }
     foreach ($name in @($Verwaltet.Keys)) {
@@ -760,33 +756,9 @@ function Update-System {
     while ($SysVerlauf.Count -gt 180) { $SysVerlauf.RemoveAt(0) }
 }
 
-# ---------- ASA Dedicated Manager (Web-API mit Token) ----------
-$ManagerOrdner = if ($K.ProfileListe) { Split-Path $K.ProfileListe } else { Join-Path $Daten "kein_asa_manager" }
-$ManagerUrl = "http://localhost:5000/"
-try { $mk = Get-Content -LiteralPath (Join-Path $ManagerOrdner "config.json") -Raw | ConvertFrom-Json; if ($mk.Port) { $ManagerUrl = "http://localhost:$($mk.Port)/" } } catch {}
-$ManagerStatus = @{}   # Profilname -> Running / Stopped / ...
+$ManagerStatus = @{}   # frueher Status aus dem ASA Manager, bleibt leer
 $ErlaubteAktionen = @("start","stop","saveworld","update","destroy","kill","restart","updatecheck","validate","backup","configbackup")
-function Get-ManagerToken {
-    $t = Get-Content -LiteralPath (Join-Path $ManagerOrdner "tokens.json") -Raw | ConvertFrom-Json
-    ($t.PSObject.Properties | Select-Object -First 1).Name
-}
-function Invoke-Manager($pfad, $body, $sekunden = 15) {
-    $hd = @{ Authorization = "Bearer $(Get-ManagerToken)" }
-    if ($null -eq $body) { return Invoke-RestMethod -Uri ($ManagerUrl + $pfad) -Headers $hd -TimeoutSec 10 }
-    Invoke-RestMethod -Uri ($ManagerUrl + $pfad) -Method Post -Headers $hd -ContentType "application/json" -Body (ConvertTo-Json $body -Compress) -TimeoutSec $sekunden
-}
-function Update-ManagerStatus {
-    if (-not (Test-Path -LiteralPath (Join-Path $ManagerOrdner "tokens.json"))) { $script:ManagerStatus = @{}; return }   # ASA Dedicated Manager nicht installiert -> nichts abfragen
-    # nur beim Wechsel ins Log schreiben (sonst alle 15 s dieselbe Zeile, solange der Manager zu ist)
-    try {
-        $script:ManagerStatus = @{}; foreach ($s in (Invoke-Manager "server-status" $null).servers) { $script:ManagerStatus[$s.ProfileName] = $s.Status }
-        if ($script:ManagerFehler) { Write-Log "Manager-Status wieder abrufbar"; $script:ManagerFehler = $null }
-    }
-    catch {
-        $m = $_.Exception.Message
-        if ($script:ManagerFehler -ne $m) { Write-Log "Manager-Status nicht abrufbar: $m (Manager-Web-API auf $ManagerUrl laeuft nicht?)"; $script:ManagerFehler = $m }
-    }
-}
+function Update-ManagerStatus { }
 
 function Close-Session($server, $id, $info) {
     $min = [math]::Round(($info.Zuletzt - $info.Seit).TotalMinutes)
@@ -1357,11 +1329,10 @@ function Invoke-Anfrage($ctx) {
                 $sp.BackupPath = if ([string]$sp.BackupPath) { Join-Path (Split-Path ([string]$sp.BackupPath)) $name } else { Join-Path (Join-Path $BackupBasis "ARK") $name }
                 $sp.ServerVersion = ""; $sp.AutoStartServer = $false
                 $json = ConvertTo-Json -InputObject $sp -Depth 8
-                $json | Set-Content -LiteralPath (Join-Path $pfad "Profile\serverProfil.json") -Encoding UTF8
                 New-Item -ItemType Directory -Force -Path (Join-Path $ProfilBasis $name) | Out-Null
                 $json | Set-Content -LiteralPath (Join-Path (Join-Path $ProfilBasis $name) "serverProfil.json") -Encoding UTF8
                 $modQ = Join-Path $vOrdner "modInfos.json"; $modsText = if ($b.modsUebernehmen -and (Test-Path -LiteralPath $modQ)) { Get-Content -LiteralPath $modQ -Raw } else { "[]" }
-                foreach ($z in (Join-Path $pfad "Profile\modInfos.json"), (Join-Path (Join-Path $ProfilBasis $name) "modInfos.json")) { $modsText | Set-Content -LiteralPath $z -Encoding UTF8 }
+                foreach ($z in @(Join-Path (Join-Path $ProfilBasis $name) "modInfos.json")) { $modsText | Set-Content -LiteralPath $z -Encoding UTF8 }
                 # INI von der Vorlage, Sitzungsname und Ports anpassen
                 $vIni = if ($vp) { Join-Path $vp.ServerPath "ShooterGame\Saved\Config\WindowsServer" } else { $StdVorlage }; $zIni = Join-Path $pfad "ShooterGame\Saved\Config\WindowsServer"
                 foreach ($f in "GameUserSettings.ini", "Game.ini") { if (Test-Path -LiteralPath (Join-Path $vIni $f)) { Copy-Item -LiteralPath (Join-Path $vIni $f) -Destination $zIni -Force; Set-ItemProperty -LiteralPath (Join-Path $zIni $f) -Name IsReadOnly -Value $false } }
@@ -1479,10 +1450,6 @@ function Invoke-Anfrage($ctx) {
                     if ($Verwaltet.ContainsKey($n)) {
                         $erg += "${n}: " + $(switch ($aktion) { "start" { Start-EigenerServer $n "alle starten, von $ich" } "stop" { Request-EigenerStopp $n 5 "alle stoppen, von $ich" }
                             "saveworld" { $i = Get-ServerInfo $n; [void](Invoke-Rcon -Port $i.RconPort -Password $i.RconPw -Command "SaveWorld" -TimeoutMs 30000); "gespeichert" } "update" { Request-EigenesUpdate $n 10 "alle updaten, von $ich" } default { "?" } })
-                    } else {
-                        if ($aktion -in "stop", "update") { Start-ManagerHintergrund $aktion $n; if ($aktion -eq "stop") { $ManagerStopps[$n] = Get-Date }; $erg += "${n}: an den Manager übergeben"; continue }
-                        try { $rr = Invoke-Manager $aktion @{ profileName = $n } 3; $erg += "${n}: Manager - $($rr.message)" }
-                        catch { if ($_.Exception.Status -eq [Net.WebExceptionStatus]::Timeout) { $erg += "${n}: an den Manager übergeben" } else { throw } }
                     }
                 } catch { $erg += "${n}: Fehler - $($_.Exception.Message)" }
             }
@@ -1507,7 +1474,7 @@ function Invoke-Anfrage($ctx) {
                 $zusatz = if ($pr) { " und sofort angewendet" } else { "" }
                 Send-Json $ctx @{ meldung = "CPU-Kerne gespeichert$zusatz" }; return
             }
-            if ($b.an) {
+            if ($false) {
                 if (-not $Verwaltet.ContainsKey($srv)) {
                     $laeuft = [bool](Get-ServerProzess (Get-ServerInfo $srv).Exe)
                     $Verwaltet[$srv] = @{ soll = $(if ($laeuft) { "an" } else { "aus" }); phase = ""; neustarts = (New-Object System.Collections.Generic.List[datetime]); meldung = "" }
@@ -1554,29 +1521,7 @@ function Invoke-Anfrage($ctx) {
                 } catch { Write-Log "Steuerung (Monitor) fehlgeschlagen: $($_.Exception.Message)"; Send-Text $ctx 400 "Monitor: $($_.Exception.Message)" }
                 return
             }
-            if ($aktion -eq "restart") { Send-Text $ctx 400 "Neustart gibt es nur bei Servern, die der Monitor verwaltet"; return }
-            if ($aktion -in "stop", "update") {
-                # Stopp/Update dauern im Manager (Backup, Countdown). Die Anfrage NICHT abbrechen, sondern im Hintergrund
-                # zu Ende laufen lassen - ein Abbruch nach 15 s hat den Stopp im Manager haengen lassen (26.11.2026).
-                Start-ManagerHintergrund $aktion $srv
-                if ($aktion -eq "stop") { $ManagerStopps[$srv] = Get-Date }
-                Write-Log "Steuerung: $aktion $srv an den Manager übergeben (läuft im Hintergrund)"
-                Send-Json $ctx @{ meldung = "An den Manager übergeben: Er macht ein Backup und stoppt dann. Falls der Server nach 4 Minuten noch läuft, beendet ihn der Monitor selbst sauber." }; return
-            }
-            try { $r = Invoke-Manager $aktion @{ profileName = $srv }; $text = if ($r.message) { $r.message } else { "OK" } }
-            catch {
-                $text = $_.Exception.Message
-                if ($_.Exception.Status -eq [Net.WebExceptionStatus]::Timeout) {
-                    # Stopp/Update warten im Manager auf Countdown/Download -> Befehl laeuft dort weiter
-                    Write-Log "Steuerung: $aktion $srv laeuft im Manager weiter (keine Antwort innerhalb 15 s)"
-                    Send-Json $ctx @{ meldung = "Befehl an den Manager übergeben, er arbeitet ihn noch ab." }; return
-                }
-                try { $text = (New-Object IO.StreamReader($_.Exception.Response.GetResponseStream())).ReadToEnd() } catch {}
-                Write-Log "Steuerung fehlgeschlagen: $text"
-                Send-Antwort $ctx 502 "text/plain; charset=utf-8" "Manager: $text"; return
-            }
-            Update-ManagerStatus
-            Send-Json $ctx @{ meldung = $text }; return }
+            Send-Text $ctx 400 "Server wird nicht verwaltet"; return }
         '^$|^/index\.html$' { Send-Antwort $ctx 200 "text/html; charset=utf-8" ([IO.File]::ReadAllBytes((Join-Path $Basis "index.html"))); return }
         '^/api/status$' {
             $liste = @($Status.Keys | Sort-Object | ForEach-Object { $Status[$_] })

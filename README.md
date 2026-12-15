@@ -142,7 +142,7 @@ See `Monitor\config.example.json`.
 | `WindowsBenutzer` | Windows account used for FS25 and Nitrox (they need a user session) |
 | `OeffentlicheIP` | Optional; e.g. written to Palworld's `PublicIP` |
 | `CurseForgeKey` | Optional; CurseForge API key for ARK mod details |
-| `ProfileListe` | Optional; server list of an existing ASA Dedicated Manager to take over |
+| `ProfileListe` | Optional; server list of an old ASA Dedicated Manager. Imported once on the next start, then removed from the config; the manager never reads ASA Manager files again |
 
 ## Project layout
 

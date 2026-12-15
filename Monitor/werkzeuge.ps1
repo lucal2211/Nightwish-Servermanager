@@ -535,9 +535,7 @@ function Invoke-UmzugAufsicht {
         if (-not $erg.ok) { Write-Log "Umzug $($j.name) FEHLGESCHLAGEN: $($erg.fehler)"; if ($schl -like "ark:*") { if ($Verwaltet[$j.name]) { $Verwaltet[$j.name].meldung = "Umzug fehlgeschlagen: $($erg.fehler)" } } else { (Get-SpielLauf $schl).meldung = "Umzug fehlgeschlagen: $($erg.fehler)" }; continue }
         if ($schl -like "ark:*") {
             $n = $j.name; $eig = @(if (Test-Path -LiteralPath $EigeneServerDatei) { Get-Content -LiteralPath $EigeneServerDatei -Raw | ConvertFrom-Json } else { @() })
-            if (@($eig | Where-Object { $_.Name -eq $n }).Count) { foreach ($e in $eig) { if ($e.Name -eq $n) { $e.ServerPath = $j.neu } }; (ConvertTo-Json -InputObject @($eig) -Depth 5) | Set-Content -LiteralPath $EigeneServerDatei -Encoding UTF8 }
-            else { $pl = @(Get-Content -LiteralPath $K.ProfileListe -Raw | ConvertFrom-Json); Copy-Item -LiteralPath $K.ProfileListe -Destination "$($K.ProfileListe).vor_umzug" -Force
-                foreach ($e in $pl) { if ($e.Name -eq $n) { $e.ServerPath = $j.neu } }; [IO.File]::WriteAllText($K.ProfileListe, (ConvertTo-Json -InputObject @($pl) -Depth 5), (New-Object Text.UTF8Encoding $false)) }
+            foreach ($e in $eig) { if ($e.Name -eq $n) { $e.ServerPath = $j.neu } }; (ConvertTo-Json -InputObject @($eig) -Depth 5) | Set-Content -LiteralPath $EigeneServerDatei -Encoding UTF8
             if ($Verwaltet[$n]) { $Verwaltet[$n].meldung = "" }
         } else {
             $s = Get-SpielServer $schl

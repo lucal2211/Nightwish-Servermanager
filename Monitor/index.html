@@ -661,14 +661,13 @@ async function ladeServerEinst() {
   try { seDaten = await api("api/serverdaten"); } catch (e) { $("#smInhalt").innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
   if (!seDaten.some(s => s.name === smServer)) smServer = (seDaten[0] || {}).name || "";
   $("#smTabs").innerHTML = seDaten.map(s => { const z = s.zustand || {};
-    return `<button data-sms="${esc(s.name)}" class="${s.name === smServer ? "aktiv" : ""}"><span class="punkt ${z.pid ? (z.online || !s.verwaltung && z.manager === "Running" ? "an" : "warn") : "aus"}"></span>${esc(s.name)}${s.verwaltung ? ' <span class="klein">(M)</span>' : ""}</button>`; }).join("");
+    return `<button data-sms="${esc(s.name)}" class="${s.name === smServer ? "aktiv" : ""}"><span class="punkt ${z.pid ? (z.online ? "an" : "warn") : "aus"}"></span>${esc(s.name)}</button>`; }).join("");
   zeigeServerEinst();
 }
 function zeigeServerEinst() {
   const s = seDaten.find(x => x.name === smServer); if (!s) return;
   const w = s.werte || {}, z = s.zustand || {}, v = s.verwaltung, laeuft = !!z.pid;
-  const wer = v ? "Monitor" : "ASA Manager";
-  const phase = !v ? "" : v.phase === "startet" ? "startet…" : v.phase === "stoppt" ? `stoppt in ${v.stoppIn} min` : v.phase === "beendet" ? "wird beendet…" : v.phase === "update" ? (v.updateLaeuft ? `SteamCMD läuft${v.fortschritt ? ": " + v.fortschritt : "…"}` : "wartet auf SteamCMD") : v.updateWartet ? "Update angefordert, Server wird gestoppt" : "";
+ const phase = !v ? "" : v.phase === "startet" ? "startet…" : v.phase === "stoppt" ? `stoppt in ${v.stoppIn} min` : v.phase === "beendet" ? "wird beendet…" : v.phase === "update" ? (v.updateLaeuft ? `SteamCMD läuft${v.fortschritt ? ": " + v.fortschritt : "…"}` : "wartet auf SteamCMD") : v.updateWartet ? "Update angefordert, Server wird gestoppt" : "";
   const kopf = `<div class="sm-kopf">
     <div class="panel sm-box"><h4>Installation</h4>
       ${smZ("Server", `<b>${esc(s.sitzung || s.name)}</b>`)}${smZ("Pfad", esc(s.pfad))}${smZ("Map-Ordner", seWert(w.MapFolder))}${smZ("Map-Datei", seWert(w.MapFile))}
@@ -676,8 +675,7 @@ function zeigeServerEinst() {
       ${smZ("Server-exe", s.exe ? "vorhanden" : `<b style="color:var(--red)">fehlt!</b>`)}
     ${darf("admin") ? `<div class="sm-knoepfe" style="margin-top:8px">${darf("steuern") ? `<button class="b" id="smUmzug" data-pfad="${esc(s.pfad)}" ${laeuft || s.umzug ? "disabled" : ""}>Server umziehen</button>` : ""}<button class="b rot" id="smEntfernen" ${laeuft || s.umzug ? "disabled title='Server zuerst stoppen'" : ""}>Server entfernen</button></div>` : ""}${umzugText(s.umzug)}</div>
     <div class="panel sm-box"><h4>Server Controls</h4>
-      <label class="sm-chk" style="cursor:pointer"><input type="checkbox" id="seVerw" ${v ? "checked" : ""} ${darf("servermanager") ? "" : "disabled"}> <b>Vom Monitor verwaltet</b></label>
-      <div class="klein" style="margin-bottom:6px">Gesteuert von: <b>${wer}</b>${phase ? ` · <b style="color:var(--amber)">${phase}</b>` : ""}</div>
+      ${phase ? `<div class="klein" style="margin-bottom:6px"><b style="color:var(--amber)">${phase}</b></div>` : ""}
       ${darf("steuern") ? `<div class="sm-knoepfe">
         <button class="b" data-ve="start" ${laeuft || (v && (v.phase || v.updateWartet)) ? "disabled" : ""}>Starten</button>
         ${v ? `<button class="b" data-ve="restart" ${laeuft ? "" : "disabled"}>Neustart</button>` : ""}
@@ -727,9 +725,9 @@ const smF = (k, l, einheit = "") => smEdit ? `<div class="sm-zeile" style="align
   : smZ(l, smW[k] === "" || smW[k] == null ? "–" : seWert(smW[k]) + (einheit ? " " + einheit : ""));
 function smReiterInhalt(s) {
   const w = s.werte || {}, v = s.verwaltung; smW = w; smEdit = !!v && darf("servermanager");
-  const kopf = smEdit ? `<div class="sm-hinweis" style="display:flex;align-items:center;gap:10px;border-left-color:var(--green)">Bearbeitbar, weil der Monitor diesen Server verwaltet. Änderungen gelten beim nächsten Start.
+  const kopf = smEdit ? `<div class="sm-hinweis" style="display:flex;align-items:center;gap:10px;border-left-color:var(--green)">Änderungen gelten beim nächsten Start.
       <button class="b primaer" id="smSpeichern" style="margin-left:auto">Änderungen speichern</button></div>`
-    : `<div class="sm-hinweis">Dieser Server wird noch vom ASA Manager verwaltet, deshalb hier nur Ansicht. Bearbeiten geht, sobald oben „Vom Monitor verwaltet“ an ist${darf("servermanager") ? "" : " (und du das Recht Servermanager hast)"}.</div>`;
+    : `<div class="sm-hinweis">Nur Ansicht: Zum Bearbeiten brauchst du das Recht Servermanager.</div>`;
   switch (smReiter) {
     case "cmd": return kopf + `
       ${smGrp("Custom Command Line", smEdit ? `<input data-feld="CustomCommand" value="${esc(w.CustomCommand || "")}" style="width:100%" placeholder=" -Parameter=Wert">` : `<code class="sm-befehl">${esc((w.CustomCommand || "").trim() || "–")}</code>`)}
@@ -743,7 +741,7 @@ function smReiterInhalt(s) {
       ${smGrp("Server Configuration", smF("ServerPlatform", "Server Platform") + smF("MaxPlayers", "Max Players") + smC("Culture", "Culture an") + smF("Culturelang", "Sprache") + smF("GBUsage", "GB-Verbrauch für Neustart", "GB") + smC("BattlEye", "BattlEye an") + smC("Disablenoundermeshchecking", "Disable Under Mesh Checking") + smC("Disablenoundermeshkilling", "Disable Under Mesh Killing") + smC("onethread", "One Thread") + smC("noperfthreads", "No Perf Threads") + smC("forceuseperfthreads", "Force Use Perf Threads"))}
       ${smGrp("CPU Performance", smF("SelectedCpuPriority", "CPU Priority") + (v ? `<div style="margin-top:8px">CPU-Kerne (Monitor):</div>
         <div style="display:flex;gap:6px;margin-top:4px"><input id="seKerne" value="${esc(v.kerne || "")}" placeholder="alle (z. B. 0-7,16-23)" style="flex:1" ${darf("servermanager") ? "" : "disabled"}>${darf("servermanager") ? `<button class="b" id="seKerneSpeichern">Übernehmen</button>` : ""}</div>
-        <div class="klein" style="margin-top:4px">Threads 0 bis ${v.threads - 1}. Leer = alle. Gilt sofort und bei jedem Start.</div>` : smZ("CPU Affinity (Manager)", w.EnableAffinity ? "an" : "aus") + `<div class="klein" style="margin-top:6px">CPU-Kerne stellt der Monitor ein, sobald er den Server verwaltet.</div>`))}
+        <div class="klein" style="margin-top:4px">Threads 0 bis ${v.threads - 1}. Leer = alle. Gilt sofort und bei jedem Start.</div>` : ""))}
       ${smGrp("Network Configuration", smF("ServerPort", "Server Port (UDP)") + smF("RCONPort", "RCON Port (TCP)") + smF("UDPSocketPort", "UDP Socket Port") + smC("OverrideIniPorts", "Ports aus Profil statt INI") + smC("MultiHome", "Multihome") + smF("MultiHomeIp", "Multihome-IP"))}
       ${smGrp("Advanced Network Settings", smC("ServerIp", "Enable Custom Server IP") + smF("ServerIpstring", "Custom Server IP") + smC("AutoServerIp", "Auto update external IP") + smF("SelectedIPAddress", "Lokale IP für RCON") + `<div class="klein" style="margin-top:6px">Hinweis: -PublicIPForEpic steht unter Command Line im Custom Command.</div>`)}
       ${smGrp("Cluster Configuration", smC("EnableCluster", "Cluster aktiv") + smF("ClutserId", "Cluster ID") + smC("EnableClusterCustomPath", "Eigener Cluster-Ordner") + smF("ClutserPath", "Cluster-Ordner"))}
@@ -869,7 +867,7 @@ function zeigeSmIni() {
   const el = $("#smIni"); if (!el || !smIni) return; const { r, zeilen } = smIni, f = smIniSuche.toLowerCase();
   const kopf = `<div class="sm-hinweis">${esc(r.pfad)}${r.schreibgeschuetzt ? " · schreibgeschützt (bleibt es nach dem Speichern)" : ""}<br>
     ${r.laeuft ? `<b style="color:var(--amber)">Der Server läuft. Speichern geht erst nach dem Stoppen, weil ARK die Datei beim Beenden überschreibt.</b>` : "Änderungen gelten beim nächsten Start. Vor dem Speichern wird die alte Fassung in _ini_verlauf gesichert."}
-    ${!r.verwaltet ? `<br>Hinweis: Dieser Server läuft noch über den Manager. Der Manager überschreibt beim Start die Ports in der INI.` : ""}</div>
+    </div>
     <div class="werkzeug"><button class="b ${smIniModus === "tabelle" ? "primaer" : ""}" data-inimodus="tabelle">Tabelle</button><button class="b ${smIniModus === "text" ? "primaer" : ""}" data-inimodus="text">Text</button>
       ${smIniModus === "tabelle" ? `<input id="smIniSuche" placeholder="Einstellung suchen…" value="${esc(smIniSuche)}" style="flex:1;min-width:180px">` : `<span style="flex:1"></span>`}
       <button class="b" id="smIniNeu">Neu laden</button><button class="b primaer" id="smIniSpeichern" ${r.laeuft ? "disabled" : ""}>Speichern</button></div>`;
@@ -1032,7 +1030,7 @@ document.addEventListener("click", async e => {
   const r = t.closest("[data-smr]"); if (r) { smReiter = r.dataset.smr; zeigeServerEinst(); return; }
   if (t.id === "smPlanKnopf") { zeigePlan(); return; }
   if (t.id === "smNeuKnopf") { zeigeNeuerServer(); return; }
-  if (t.id === "smEntfernen") { if (!(await frage(`${smServer} aus dem Servermanager entfernen?\n\nDie Dateien bleiben liegen, nur der Eintrag verschwindet. Server aus dem ASA Manager tauchen danach im Monitor nicht mehr auf.`))) return;
+  if (t.id === "smEntfernen") { if (!(await frage(`${smServer} aus dem Servermanager entfernen?\n\nDie Dateien bleiben liegen, nur der Eintrag verschwindet.`))) return;
     try { meldung((await post("api/serverentfernen", { server: smServer })).meldung); smServer = null; } catch (err) { meldung(err.message, true); } ladeServerEinst(); return; }
   if (t.id === "smLogNeu") { ladeSmLog(); return; }
   const bk = t.closest("[data-bk]"); if (bk) {
@@ -1090,12 +1088,6 @@ document.addEventListener("change", async e => {
     $("#smMapDatei").innerHTML = smMapDatei(s, e.target.value).map(d => `<option>${esc(d)}</option>`).join(""); return; }
   if (e.target.id === "smAutostart") { try { await post("api/profil", { server: smServer, werte: { AutoStartServer: e.target.checked } }); meldung(`${smServer}: Autostart ${e.target.checked ? "an" : "aus"}`); } catch (err) { meldung(err.message, true); } ladeServerEinst(); return; }
   if (e.target.id === "smLogArt") { smLogArt = e.target.value; ladeSmLog(); return; }
-  if (e.target.id !== "seVerw") return;
-  const server = smServer, an = e.target.checked;
-  if (an && !await frage(`${server} ab jetzt vom Monitor verwalten?\n\nDer Monitor übernimmt jetzt den aktuellen Stand der Einstellungen aus dem Manager.\n\nDanach im Manager bei ${server} ausschalten:\n• Auto Update\n• Neustartplan (Shutdown Server)\n• Autostart\n• Backup-Task und Config-Backup-Timer\n• Crash/Zombie-Erkennung\n\nAm saubersten: Server im Manager stoppen und danach hier im Monitor starten.`)) { e.target.checked = false; return; }
-  try { await post("api/verwaltung", { server, an }); meldung(`${server}: ${an ? "wird jetzt vom Monitor verwaltet" : "wieder beim Manager"}`); }
-  catch (err) { meldung(err.message, true); }
-  ladeServerEinst();
 });
 setInterval(() => { if (smReiter === "logs" && ["steamcmd", "game"].includes(smLogArt) && !$("#servereinst").classList.contains("versteckt")) ladeSmLog(); }, 3000);
 setInterval(() => { if (!$("#servereinst").classList.contains("versteckt") && !["seKerne", "smModId", "smModNeu", "smHaenger", "smBkFilter", "smModManuell"].includes(document.activeElement?.id) && !document.querySelector(".modal") && !["logs", "modsuche", "backup", "inibackup", "gus", "game"].includes(smReiter) && !smDirty) ladeServerEinst(); }, 10000);

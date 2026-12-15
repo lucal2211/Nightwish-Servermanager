@@ -72,6 +72,13 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
 .bn-chip { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:14px; padding:3px 10px 3px 6px; font-size:13px; cursor:pointer; user-select:none; color:var(--muted); }
 .bn-chip.an { border-color:var(--accent); color:var(--text); }
 .bn-chip input { margin:0; }
+.bn-rechte { display:grid; gap:2px; font-size:13px; }
+.bn-rkopf, .bn-rzeile { display:grid; grid-template-columns:1.6fr repeat(4, 1fr); align-items:center; }
+.bn-rkopf { color:var(--muted, #8b949e); font-size:12px; border-bottom:1px solid var(--line); padding-bottom:3px; }
+.bn-rkopf span:not(:first-child), .bn-rzeile label { text-align:center; }
+.bn-rzeile:nth-child(even) { background:rgba(255,255,255,.03); }
+.bn-rzeile label { cursor:pointer; padding:3px 0; }
+.bn-alle .b { padding:1px 8px; font-size:11px; }
 .bn-fuss { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:8px; }
 .bn-knoepfe { display:flex; gap:6px; }
 .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:flex-start; justify-content:center; padding-top:8vh; z-index:30; }
@@ -255,9 +262,7 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
       <div class="sm-grp" style="margin-bottom:14px" id="portBox"><h4>Port-Prüfung</h4><div class="klein">wird geladen…</div></div>
       <div class="sm-grp" style="margin-bottom:14px" id="aktionBox"><h4>Aktionsprotokoll</h4><div class="klein">wird geladen…</div></div>
       <div class="werkzeug nur-pro"><button class="b primaer" id="bNeu">Neuer Benutzer</button></div>
-      <p class="klein nur-pro" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken setzen und speichern, um sie freizuschalten.
-        Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Ein Spiel-Recht (ARK, Minecraft, Palworld, FS25, 7D2D, Subnautica) gibt vollen Zugriff auf dieses Spiel: Spieler, Nachrichten, Starten/Stoppen, Einstellungen, Backups, Mods und Dateien. Start-Passwörter (beim Anlegen oder Zurücksetzen durch den Admin) stehen hier, bis der Benutzer sein Passwort selbst ändert.<br>
-        <b>Admin</b> = alles, dazu Benutzerverwaltung, Root-Server neu starten sowie Server anlegen, umziehen und entfernen</p>
+      <p class="klein nur-pro" style="margin-top:0">Neue Konten erscheinen hier als „wartet“. Haken bei „freigeschaltet“ setzen und speichern. Jeder freigeschaltete Benutzer sieht das Dashboard und die Root-Auslastung. Pro Spiel wählst du eine Stufe:<br><b>ansehen</b> = Status, Spieler und Verlauf · <b>steuern</b> = dazu Starten, Stoppen, Neustart, Speichern und Nachrichten · <b>verwalten</b> = dazu Einstellungen, Mods, Backups, Dateien, Updates und geplante Befehle.<br><b>Admin</b> darf überall alles. Start-Passwörter stehen hier, bis der Benutzer sein Passwort selbst ändert.</p>
       <div id="bTabelle" class="bn-raster nur-pro"></div>
     </div>
   </section>
@@ -304,13 +309,13 @@ const eingabe = (text, vorgabe = "", typ = "text") => dialogFenster(text, true, 
 // ---------- Angemeldeter Benutzer / Rechte ----------
 let ich = { name:"", rechte:[] };
 const modulAn = m => !(ich.aus || []).includes(m);
-const darf = r => modulAn(r) && (ich.rechte.includes(r) || ich.rechte.includes("admin"));
+// Rechte: pro Spiel eine Stufe (1 ansehen, 2 steuern, 3 verwalten). spieler/nachricht/steuern/servermanager gelten für das gerade offene Spiel (darfSpiel).
 async function ladeIch() {
   ich = await api("api/ich");
   $("#ichName").textContent = ich.name;
   if (ich.sprache && window.nwSprache && ich.sprache !== nwSprache()) { nwSetzeSprache(ich.sprache); return; }
   $("#spracheWahl").value = window.nwSprache ? nwSprache() : "de";
-  document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht) || (!!b.dataset.modul && !modulAn(b.dataset.modul)) || (!!b.dataset.pro && !ich.pro)));
+  document.querySelectorAll("nav [data-recht]").forEach(b => b.classList.toggle("versteckt", !darf(b.dataset.recht, b.dataset.modul) || (!!b.dataset.modul && !modulAn(b.dataset.modul)) || (!!b.dataset.pro && !ich.pro)));
   document.querySelectorAll(".nur-pro").forEach(x => x.classList.toggle("versteckt", !ich.pro));
   if (darf("admin")) { ladeModule(); ladePro(); ladeUpdate(); ladeEinstellungen(); if (ich.pro) { ladeBenutzer(); ladeDiscord(); } }
   $("#smNeuKnopf")?.classList.toggle("versteckt", !darf("admin")); $("#smImportKnopf")?.classList.toggle("versteckt", !darf("admin"));
@@ -385,23 +390,30 @@ async function ladeBenutzer() {
   const offen = liste.filter(b => !b.aktiv).length;
   $("#offen").textContent = offen; $("#offen").classList.toggle("versteckt", !offen);
   const SPIELR = RECHTE.filter(r => r !== "admin").filter(modulAn);
-  const chip = (b, r) => `<label class="bn-chip ${b.rechte.includes(r) ? "an" : ""}"><input type="checkbox" data-f="${r}" ${b.rechte.includes(r) ? "checked" : ""}>${NAMEN[r] || r}</label>`;
-  $("#bTabelle").innerHTML = liste.map(b => `<div class="bn-karte" data-b="${esc(b.name)}">
+  const ist = (b, g) => b.rechte.includes("admin") ? 3 : b.rechte.includes(g) ? 3 : b.rechte.includes(g + ":steuern") ? 2 : b.rechte.includes(g + ":ansehen") ? 1 : 0;
+  const STUFEN = [[0, "kein Zugriff"], [1, "ansehen"], [2, "steuern"], [3, "verwalten"]];
+  $("#bTabelle").innerHTML = liste.map(b => { const adm = b.rechte.includes("admin");
+    return `<div class="bn-karte" data-b="${esc(b.name)}">
     <div class="bn-kopf"><b style="font-size:15px">${esc(b.name)}</b>${b.name === ich.name ? ` <span class="klein">(du)</span>` : ""}${!b.aktiv ? ` <span class="badge rot">wartet</span>` : ""}${b.zweiFaktor ? ` <span class="badge gruen" title="Zwei-Faktor-Anmeldung ist an">2FA</span>` : ""}
       <label class="bn-chip ${b.aktiv ? "an" : ""}" style="margin-left:auto"><input type="checkbox" data-f="aktiv" ${b.aktiv ? "checked" : ""}>freigeschaltet</label></div>
-    <div class="bn-zeile"><span class="klein">Spiele</span><div class="bn-chips">${SPIELR.map(r => chip(b, r)).join("")}</div></div>
-    <div class="bn-zeile"><span class="klein">Admin</span><div class="bn-chips">${chip(b, "admin")}<span class="klein" style="align-self:center">Root-Neustart, Benutzer, Server anlegen/umziehen/entfernen</span></div></div>
-    <div class="bn-fuss"><span class="klein">Erstellt ${zeit(b.erstellt)} · Letzter Login ${zeit(b.letzterLogin)}${b.startPw ? ` · Start-Passwort <code title="Wird ausgeblendet, sobald ${esc(b.name)} das Passwort selbst ändert">${esc(b.startPw)}</code>` : ""}</span>
-      <span class="bn-knoepfe"><button class="b primaer" data-ba="speichern">Speichern</button><button class="b" data-ba="passwort">Passwort</button>${b.zweiFaktor && b.name !== ich.name ? `<button class="b" data-ba="2fa-aus" title="Zwei-Faktor-Anmeldung zurücksetzen, z. B. bei verlorenem Handy">2FA zurücksetzen</button>` : ""}${b.name === ich.name ? "" : `<button class="b rot" data-ba="loeschen">Löschen</button>`}</span></div></div>`).join("");
+    <div class="bn-zeile"><span class="klein">Rolle</span><div class="bn-chips"><label class="bn-chip ${adm ? "an" : ""}"><input type="checkbox" data-f="admin" ${adm ? "checked" : ""}>Admin</label><span class="klein" style="align-self:center">darf alles, auch Benutzer, Einstellungen, Root-Neustart und Server anlegen, importieren, umziehen, entfernen</span></div></div>
+    <div class="bn-rechte" ${adm ? 'style="opacity:.45;pointer-events:none"' : ""}>
+      <div class="bn-rkopf"><span>Spiel</span>${STUFEN.map(([, n]) => `<span>${n}</span>`).join("")}</div>
+      ${SPIELR.map(g => { const s = ist(b, g); return `<div class="bn-rzeile"><span>${NAMEN[g] || g}</span>${STUFEN.map(([w]) => `<label><input type="radio" name="st-${esc(b.name)}-${g}" data-st="${g}" value="${w}" ${s === w ? "checked" : ""}></label>`).join("")}</div>`; }).join("")}
+      <div class="bn-rzeile bn-alle"><span class="klein">alle setzen</span>${STUFEN.map(([w]) => `<label><button class="b klein" data-stalle="${w}" title="Alle Spiele auf diese Stufe">alle</button></label>`).join("")}</div>
+    </div>    <div class="bn-fuss"><span class="klein">Erstellt ${zeit(b.erstellt)} · Letzter Login ${zeit(b.letzterLogin)}${b.startPw ? ` · Start-Passwort <code title="Wird ausgeblendet, sobald ${esc(b.name)} das Passwort selbst ändert">${esc(b.startPw)}</code>` : ""}</span>
+      <span class="bn-knoepfe"><button class="b primaer" data-ba="speichern">Speichern</button><button class="b" data-ba="passwort">Passwort</button>${b.zweiFaktor && b.name !== ich.name ? `<button class="b" data-ba="2fa-aus" title="Zwei-Faktor-Anmeldung zurücksetzen, z. B. bei verlorenem Handy">2FA zurücksetzen</button>` : ""}${b.name === ich.name ? "" : `<button class="b rot" data-ba="loeschen">Löschen</button>`}</span></div></div>`; }).join("");
 }
 document.addEventListener("change", e => { const c = e.target.closest(".bn-chip"); if (c) c.classList.toggle("an", e.target.checked); });
+document.addEventListener("change", e => { if (e.target.dataset.f === "admin") { const r = e.target.closest(".bn-karte").querySelector(".bn-rechte"); r.style.opacity = e.target.checked ? ".45" : ""; r.style.pointerEvents = e.target.checked ? "none" : ""; } });
+document.addEventListener("click", e => { const k = e.target.closest("[data-stalle]"); if (!k) return; k.closest(".bn-karte").querySelectorAll(`[data-st][value="${k.dataset.stalle}"]`).forEach(i => i.checked = true); });
 document.addEventListener("click", async e => {
   const k = e.target.closest("[data-ba]"); if (!k) return;
   const zeile = k.closest("[data-b]"), name = zeile.dataset.b, aktion = k.dataset.ba;
   const daten = { name, aktion };
   if (aktion === "speichern") {
     daten.aktiv = zeile.querySelector('[data-f="aktiv"]').checked;
-    daten.rechte = RECHTE.filter(r => zeile.querySelector(`[data-f="${r}"]`).checked);
+    daten.rechte = zeile.querySelector('[data-f="admin"]').checked ? ["admin"] : [...zeile.querySelectorAll("[data-st]:checked")].flatMap(i => i.value === "3" ? [i.dataset.st] : i.value === "2" ? [i.dataset.st + ":steuern"] : i.value === "1" ? [i.dataset.st + ":ansehen"] : []);
   } else if (aktion === "passwort") {
     daten.passwort = await eingabe(`Neues Passwort für ${name} (mindestens 8 Zeichen):`); if (!daten.passwort) return;
   } else if (aktion === "2fa-aus") { if (!await frage(`Zwei-Faktor-Anmeldung von ${name} ausschalten? ${name} meldet sich danach nur mit Passwort an und kann 2FA neu einrichten.`)) return;

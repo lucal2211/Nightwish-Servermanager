@@ -470,8 +470,8 @@ function Get-SpielStatus($s) {
 function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
     $post = $ctx.Request.HttpMethod -eq "POST"
     try {
-        if ($pfad -eq "/api/spiel/hochladen") { $s = Get-SpielServer ([string]$q["id"]); if (-not $s -or -not $darf[$s.spiel] -or -not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Invoke-SpielHochladen $ctx $s $q $ich; return }
-        if ($pfad -eq "/api/spiel/herunterladen") { $s = Get-SpielServer ([string]$q["id"]); if (-not $s -or -not $darf[$s.spiel] -or -not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Send-SpielDatei $ctx $s $q; return }
+        if ($pfad -eq "/api/spiel/hochladen") { $s = Get-SpielServer ([string]$q["id"]); if ($s) { Set-DarfSpiel $darf $s.spiel }; if (-not $s -or -not $darf[$s.spiel] -or -not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Invoke-SpielHochladen $ctx $s $q $ich; return }
+        if ($pfad -eq "/api/spiel/herunterladen") { $s = Get-SpielServer ([string]$q["id"]); if ($s) { Set-DarfSpiel $darf $s.spiel }; if (-not $s -or -not $darf[$s.spiel] -or -not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Send-SpielDatei $ctx $s $q; return }
         if ($pfad -eq "/api/spiel/server") { Invoke-SpielServerApi $ctx (Read-Body $ctx) $ich $darf; return }
         if ($pfad -eq "/api/spiel/mcversionen") { if (-not $darf.minecraft) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Send-Json $ctx @{ liste = @(Get-McVersionen ([string]$q["loader"])) }; return }
         if ($pfad -eq "/api/spiel/java") { if (-not $darf.minecraft) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Send-Json $ctx @{ liste = @(Get-JavaListe) }; return }
@@ -480,11 +480,11 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
     $b = if ($post) { Read-Body $ctx } else { $null }
     $id = if ($b) { [string]$b.id } else { [string]$q["id"] }
     if ($pfad -eq "/api/spiel/liste") {
-        $sp = [string]$q["spiel"]; if (-not $darf[$sp]) { Send-Text $ctx 403 "Keine Berechtigung"; return }
+        $sp = [string]$q["spiel"]; if (-not $darf[$sp]) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Set-DarfSpiel $darf $sp
         Send-Json $ctx @(@($SpielServer | Where-Object { $_.spiel -eq $sp }) | ForEach-Object { Get-SpielStatus $_ }); return
     }
     $s = Get-SpielServer $id; if (-not $s) { Send-Text $ctx 404 "Server nicht gefunden"; return }
-    if (-not $darf[$s.spiel]) { Send-Text $ctx 403 "Keine Berechtigung für $($s.spiel)"; return }
+    if (-not $darf[$s.spiel]) { Send-Text $ctx 403 "Keine Berechtigung für $($s.spiel)"; return }; Set-DarfSpiel $darf $s.spiel
     $l = Get-SpielLauf $s.id
     if ($pfad -in "/api/spiel/befehle", "/api/spiel/wipe", "/api/spiel/workshop") { try { Invoke-SpielZusatzApi $ctx $pfad $s $b $post $ich $darf } catch { Send-Text $ctx 400 $_.Exception.Message }; return }
     switch ($pfad) {

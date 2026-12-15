@@ -1019,12 +1019,26 @@ if (Test-Path $BenutzerDatei) {
 }
 # Umstellung auf Spiel-Rechte (27.11.2026): wer noch kein Spiel-Recht hat, behaelt ARK
 $geaendert0 = $false
-foreach ($n0 in @($Benutzer.Keys)) { $e0 = $Benutzer[$n0]; if (-not @($e0.rechte | Where-Object { $SpielRechte -contains $_ }).Count -and $e0.rechte -notcontains "admin") { $e0.rechte = @($e0.rechte) + "ark"; $geaendert0 = $true } }
+foreach ($n0 in @($Benutzer.Keys)) { $e0 = $Benutzer[$n0]; if (-not @($e0.rechte | Where-Object { $SpielRechte -contains ([string]$_ -replace ":.*$", "") }).Count -and $e0.rechte -notcontains "admin") { $e0.rechte = @($e0.rechte) + "ark"; $geaendert0 = $true } }
 if ($geaendert0) { Save-Benutzer }
 # Dashboard-Layout pro Benutzer
 $DashboardDatei = Join-Path $Daten "dashboards.json"
 $Dashboards = @{}; if (Test-Path -LiteralPath $DashboardDatei) { try { (Get-Content -LiteralPath $DashboardDatei -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $Dashboards[$_.Name] = $_.Value } } catch {} }
 function Get-Recht($name, $recht) { $b = $Benutzer[$name]; $b -and $b.aktiv -and ($b.rechte -contains $recht -or $b.rechte -contains "admin") }
+# Rechte pro Spiel in drei Stufen: "spiel:ansehen" (1), "spiel:steuern" (2), "spiel" = verwalten (3, alles). Admin = ueberall 3.
+$RechtStufen = @{ ansehen = 1; steuern = 2 }
+function Get-SpielStufe($name, $spiel) {
+    $b = $Benutzer[$name]; if (-not ($b -and $b.aktiv)) { return 0 }
+    if ($b.rechte -contains "admin" -or $b.rechte -contains $spiel) { return 3 }
+    $st = 0; foreach ($x in $b.rechte) { if ($x -like "${spiel}:*") { $w = $RechtStufen[$x.Substring($spiel.Length + 1)]; if ($w -gt $st) { $st = $w } } }; $st
+}
+function Test-RechtGueltig($r) { $AlleRechte -contains $r -or ([string]$r -match '^([\w]+):(ansehen|steuern)$' -and $SpielRechte -contains $Matches[1]) }
+# Allgemeine Rechte-Schalter auf die Stufe eines bestimmten Spiels setzen (sobald klar ist, um welches Spiel es geht)
+function Set-DarfSpiel($darf, $spiel) {
+    if ($darf.admin) { return }
+    $st = [int]$darf["stufe:$spiel"]
+    $darf.spieler = $st -ge 1; $darf.nachricht = $st -ge 2; $darf.steuern = $st -ge 2; $darf.servermanager = $st -ge 3
+}
 
 function Get-Angemeldet($ctx) {
     $c = $ctx.Request.Cookies["arkmon"]
@@ -1161,16 +1175,22 @@ function Invoke-Anfrage($ctx) {
     foreach ($m in $SpielRechte) { if (-not (Test-Modul $m)) { $darf[$m] = $false } }
     # Rechte-Modell: nur noch Spiele + Admin. Wer ein Spiel darf, darf darin alles (Spieler, Nachrichten, Steuern, Verwalten).
     # Root-Neustart, Benutzer sowie Server anlegen/umziehen/entfernen bleiben Admins vorbehalten.
-    $hatSpiel = @($SpielRechte | Where-Object { $darf[$_] }).Count -gt 0
-    foreach ($f in "spieler", "nachricht", "steuern", "servermanager") { $darf[$f] = [bool]($hatSpiel -or $darf.admin) }
+    # Stufe je Spiel (1 ansehen, 2 steuern, 3 verwalten); allgemeine Schalter = hoechste Stufe, bei Spiel-Anfragen wird auf das Spiel eingeengt (Set-DarfSpiel)
+    $maxStufe = 0
+    foreach ($g in $SpielRechte) {
+        $st = if ($ich -like "fern:*") { 3 } else { Get-SpielStufe $ich $g }; if (-not (Test-Modul $g)) { $st = 0 }
+        $darf["stufe:$g"] = $st; $darf[$g] = $st -ge 1; if ($st -gt $maxStufe) { $maxStufe = $st }
+    }
+    if ($darf.admin) { $maxStufe = 3 }
+    $darf.spieler = $maxStufe -ge 1; $darf.nachricht = $maxStufe -ge 2; $darf.steuern = $maxStufe -ge 2; $darf.servermanager = $maxStufe -ge 3
     # Pro-Funktionen: ohne gueltige Lizenz gesperrt (in der Free-Version fehlen sie ganz)
     if ($pfad -match '^/api/(discord|discordbot|rootneustart|modsuche|benutzer|extern|rechner|fernzugang)$|^/api/spiel/modsuche$|^/api/fern/' -and -not (Test-Pro)) { Send-Text $ctx 402 "Diese Funktion gibt es in der Pro-Version."; return }
     if ($ctx.Request.HttpMethod -eq "POST") { Add-Aktion $ctx $ich $pfad }
     if (Invoke-FunktionenApi $ctx $pfad $ich $darf) { return }
     if ($pfad -like "/api/spiel/*") { Invoke-SpielApi $ctx $pfad $ich $darf $q; return }
-    if ($ctx.Request.Url.AbsolutePath -like "/fs25web*") { if (-not ($darf.fs25 -and $darf.servermanager)) { Send-Text $ctx 403 "Dafür brauchst du die Rechte FS25 und Verwalten"; return }; Invoke-FsProxy $ctx $ich; return }
+    if ($ctx.Request.Url.AbsolutePath -like "/fs25web*") { Set-DarfSpiel $darf "fs25"; if (-not ($darf.fs25 -and $darf.servermanager)) { Send-Text $ctx 403 "Dafür brauchst du die Rechte FS25 und Verwalten"; return }; Invoke-FsProxy $ctx $ich; return }
     switch -Regex ($pfad) {
-        '^/api/ich$' { Send-Json $ctx @{ name = $ich; version = (Get-ManagerVersion); rechte = @($AlleRechte | Where-Object { $darf[$_] }); aus = @($SpielRechte | Where-Object { -not (Test-Modul $_) }); pro = [bool](Test-Pro); edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); proLink = [string](Get-KonfigWert "ProLink" ""); pfade = @{ server = $ServerBasis; ark = $ArkBasis }; sprache = $(if ($Benutzer[$ich].sprache) { $Benutzer[$ich].sprache } else { Get-KonfigWert "StandardSprache" "en" }) }; return }
+        '^/api/ich$' { Send-Json $ctx @{ name = $ich; version = (Get-ManagerVersion); rechte = @($AlleRechte | Where-Object { $darf[$_] }); stufen = $($h0 = @{}; foreach ($g in $SpielRechte) { $h0[$g] = $darf["stufe:$g"] }; $h0); aus = @($SpielRechte | Where-Object { -not (Test-Modul $_) }); pro = [bool](Test-Pro); edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); proLink = [string](Get-KonfigWert "ProLink" ""); pfade = @{ server = $ServerBasis; ark = $ArkBasis }; sprache = $(if ($Benutzer[$ich].sprache) { $Benutzer[$ich].sprache } else { Get-KonfigWert "StandardSprache" "en" }) }; return }
         '^/api/managerupdate$' {
             if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
             if ($ctx.Request.HttpMethod -eq "GET") { $neu = [string]$ctx.Request.QueryString["neu"] -eq "1"
@@ -1248,7 +1268,7 @@ function Invoke-Anfrage($ctx) {
             try { $a = [string](Invoke-Rcon -Port $s.RconPort -Password $s.RconPw -Command $cmd -TimeoutMs 15000); Send-Json $ctx @{ antwort = $a.Trim() } }
             catch { Send-Text $ctx 400 "Befehl nicht gesendet: $($_.Exception.Message)" }
             return }
-        '^/api/(status|steuerung|serverdaten|alle|verwaltung|serverlog|gamelog|modsuche|mods|profil|backups|ini|neuerserver|serverimport|verlauf|spieler|sessions|nachricht)$' { if (-not $darf.ark) { Send-Text $ctx 403 "Keine Berechtigung für ARK"; return } }
+        '^/api/(status|steuerung|serverdaten|alle|verwaltung|serverlog|gamelog|modsuche|mods|profil|backups|ini|neuerserver|serverimport|verlauf|spieler|sessions|nachricht)$' { if (-not $darf.ark) { Send-Text $ctx 403 "Keine Berechtigung für ARK"; return }; Set-DarfSpiel $darf "ark" }
         '^/api/(spieler|sessions)$' { if (-not $darf.spieler) { Send-Text $ctx 403 "Keine Berechtigung"; return } }
         '^/api/nachricht$' { if (-not $darf.nachricht) { Send-Text $ctx 403 "Keine Berechtigung"; return } }
         '^/api/steuerung$' { if (-not $darf.steuern) { Send-Text $ctx 403 "Keine Berechtigung"; return } }

@@ -310,6 +310,9 @@ const eingabe = (text, vorgabe = "", typ = "text") => dialogFenster(text, true, 
 let ich = { name:"", rechte:[] };
 const modulAn = m => !(ich.aus || []).includes(m);
 // Rechte: pro Spiel eine Stufe (1 ansehen, 2 steuern, 3 verwalten). spieler/nachricht/steuern/servermanager gelten für das gerade offene Spiel (darfSpiel).
+let darfSpiel = null; const STUFE_FUER = { spieler: 1, nachricht: 2, steuern: 2, servermanager: 3 };
+const stufe = g => ich.rechte.includes("admin") ? 3 : ((ich.stufen || {})[g] || 0);
+const darf = (r, spiel) => { if (!modulAn(r)) return false; if (ich.rechte.includes("admin")) return true; const g = spiel || darfSpiel; if (STUFE_FUER[r] && g && ich.stufen) return stufe(g) >= STUFE_FUER[r]; return ich.rechte.includes(r); };
 async function ladeIch() {
   ich = await api("api/ich");
   $("#ichName").textContent = ich.name;
@@ -651,6 +654,7 @@ document.querySelector("[data-arkhaupt]").addEventListener("click", () => { cons
 document.querySelectorAll("nav button[data-seite]").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("aktiv", x === b)); arkSubZeigen();
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("versteckt", s.id !== b.dataset.seite));
+  darfSpiel = b.dataset.seite.startsWith("spiel-") ? b.dataset.seite.slice(6) : ["uebersicht", "verlauf", "spieler", "nachricht", "servereinst"].includes(b.dataset.seite) ? "ark" : null;
   if (b.dataset.seite === "verlauf") ladeVerlauf();
   if (b.dataset.seite === "spieler") ladeSpieler();
   if (b.dataset.seite === "benutzer") { if (ich.pro) ladeBenutzer(); ladeEinstellungen(); }

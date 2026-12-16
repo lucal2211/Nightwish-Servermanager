@@ -181,7 +181,10 @@ struct ServerTable: View {
             Button(L("Backup now", "Jetzt Backup")) {
                 Task {
                     var answers: [String] = []
-                    for s in list { answers.append("\(s.name): \(await model.serverAction(s, "backup"))") }
+                    for s in list {
+                        let a = await model.serverAction(s, "backup")
+                        answers.append("\(s.name): \(a)")
+                    }
                     message = answers.joined(separator: "\n")
                 }
             }

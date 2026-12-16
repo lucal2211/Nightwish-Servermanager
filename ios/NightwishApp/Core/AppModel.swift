@@ -22,6 +22,8 @@ final class AppModel: ObservableObject {
     @Published var needsCode = false
 
     private(set) var api: Api?
+    /// Sample data without a server (screenshots of the Mac app on GitHub). Never set in normal use.
+    var demo = false
     private var refreshTask: Task<Void, Never>?
 
     init() {
@@ -147,7 +149,7 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() async {
-        guard signedIn, !locked else { return }
+        guard signedIn, !locked, !demo else { return }
         do {
             // api/info is public and new; older backends answer 404 -> keep the legacy feature set
             if let info = try? await call({ try await $0.get("api/info", as: BackendInfo.self) }) { backend = info }

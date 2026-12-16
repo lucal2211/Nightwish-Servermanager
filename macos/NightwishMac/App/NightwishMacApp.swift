@@ -3,8 +3,8 @@ import SwiftUI
 
 @main
 struct NightwishMacApp: App {
-    @StateObject private var model = AppModel()
-    @StateObject private var nav = Navigator()
+    @StateObject private var model = AppModel.forLaunch()
+    @StateObject private var nav = Navigator.forLaunch()
     @StateObject private var watcher = ServerWatcher()
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
 
@@ -20,7 +20,7 @@ struct NightwishMacApp: App {
                 .environmentObject(nav)
                 .environmentObject(watcher)
                 .frame(minWidth: 920, minHeight: 580)
-                .task { watcher.attach(model) }
+                .task { if !model.demo { watcher.attach(model) } }
         }
         .defaultSize(width: 1240, height: 780)
         .commands { MacCommands(model: model, nav: nav) }
@@ -37,7 +37,7 @@ struct NightwishMacApp: App {
                 .environmentObject(nav)
         } label: {
             Image(systemName: "server.rack")
-                .task { watcher.attach(model) }
+                .task { if !model.demo { watcher.attach(model) } }
         }
     }
 }

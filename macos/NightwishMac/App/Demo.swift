@@ -1,0 +1,71 @@
+import SwiftUI
+
+// Demo mode for the screenshots the GitHub build takes: start with "-demo".
+// Optional: "-page <game>" opens a game's server list, "-open <server id>" a server.
+// Nothing here talks to a server.
+
+enum LaunchOptions {
+    static let args = ProcessInfo.processInfo.arguments
+
+    static var demo: Bool { args.contains("-demo") }
+
+    static func value(_ key: String) -> String? {
+        guard let i = args.firstIndex(of: key), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+}
+
+extension AppModel {
+    static func forLaunch() -> AppModel {
+        let m = AppModel()
+        if LaunchOptions.demo { m.loadDemo() }
+        return m
+    }
+
+    func loadDemo() {
+        demo = true
+        signedIn = true
+        locked = false
+        games = ["ark", "minecraft", "palworld", "7d2d"]
+        permissions = Permissions(rights: ["admin"])
+        backend = BackendInfo(api: 1, funktionen: [], pro: true, edition: "pro")
+        lastUpdate = Date()
+        let now = Date()
+        func ark(_ name: String, _ map: String, _ port: Int, _ on: Bool, _ players: Int, _ hours: Double, update: String = "") -> GameServer {
+            GameServer(id: "ark:\(name)", game: "ark", key: name, name: name, online: on, responding: on, phase: "", players: on ? players : 0, maxPlayers: 70,
+                       detail: "\(map) · Port \(port)", uptimeSince: on ? now.addingTimeInterval(-hours * 3600) : nil, version: "83.21", updateStatus: update, wanted: on ? "an" : "aus")
+        }
+        servers = [
+            ark("TheIsland", "TheIsland_WP", 7777, true, 12, 26),
+            ark("ScorchedEarth", "ScorchedEarth_WP", 7779, true, 4, 3.5),
+            ark("Aberration", "Aberration_WP", 7781, false, 0, 0),
+            ark("Extinction", "Extinction_WP", 7783, true, 0, 50, update: "update"),
+            ark("Ragnarok", "Ragnarok_WP", 7785, true, 7, 12),
+            ark("Valguero", "Valguero_WP", 7787, false, 0, 0),
+            ark("Dragontopia", "Dragontopia_WP", 7830, true, 3, 7),
+            GameServer(id: "mc1", game: "minecraft", key: "mc1", name: "Survival", online: true, responding: true, phase: "", players: 5, maxPlayers: 20,
+                       detail: "world · Port 25565", uptimeSince: now.addingTimeInterval(-9000), version: "1.21.4", updateStatus: "", wanted: "an"),
+            GameServer(id: "mc2", game: "minecraft", key: "mc2", name: "Creative", online: false, responding: false, phase: "", players: 0, maxPlayers: 20,
+                       detail: "creative · Port 25566", uptimeSince: nil, version: "1.21.4", updateStatus: "", wanted: "aus"),
+            GameServer(id: "pal1", game: "palworld", key: "pal1", name: "Palpagos", online: true, responding: true, phase: "", players: 2, maxPlayers: 32,
+                       detail: "Port 8211", uptimeSince: now.addingTimeInterval(-40000), version: "0.5.1", updateStatus: "", wanted: "an"),
+            GameServer(id: "7d1", game: "7d2d", key: "7d1", name: "Navezgane", online: false, responding: false, phase: "startet", players: 0, maxPlayers: 8,
+                       detail: "Navezgane · Port 26900", uptimeSince: nil, version: "1.2", updateStatus: "", wanted: "an"),
+        ]
+    }
+}
+
+extension Navigator {
+    static func forLaunch() -> Navigator {
+        let n = Navigator()
+        guard LaunchOptions.demo else { return n }
+        if let g = LaunchOptions.value("-page") { n.section = .game(g) }
+        if let id = LaunchOptions.value("-open") {
+            n.section = .game(id.hasPrefix("ark:") ? "ark" : "minecraft")
+            var p = NavigationPath()
+            p.append(ServerRoute(id: id))
+            n.path = p
+        }
+        return n
+    }
+}

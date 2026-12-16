@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 enum Brand {
     static let gold = Color(red: 232 / 255, green: 182 / 255, blue: 64 / 255)

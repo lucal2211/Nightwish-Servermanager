@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-// Demo mode for the screenshots the GitHub build takes: start with "-demo".
+// Demo mode for the screenshots the GitHub build takes: start with "-demo YES".
+// Every option needs a value: a lone word after the options is opened as a document, and then macOS shows no main window.
 // Optional: "-page <game>" opens a game's server list, "-open <server id>" a server.
 // Nothing here talks to a server.
 

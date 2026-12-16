@@ -27,44 +27,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  probe:
-    if: "!startsWith(github.ref, 'refs/tags/v')"
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Does a SwiftUI window open on this machine?
-        run: |
-          sw_vers
-          for V in plain MENU SETTINGS MENU_SETTINGS; do
-            APP="$PWD/Probe-$V.app"; mkdir -p "$APP/Contents/MacOS"
-            cat > "$APP/Contents/Info.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>CFBundleExecutable</key><string>Probe</string>
-          <key>CFBundleIdentifier</key><string>test.probe.$V</string>
-          <key>CFBundlePackageType</key><string>APPL</string>
-          <key>NSPrincipalClass</key><string>NSApplication</string>
-          </dict></plist>
-          EOF
-            FLAGS=""
-            case $V in MENU) FLAGS="-D MENU";; SETTINGS) FLAGS="-D SETTINGS";; MENU_SETTINGS) FLAGS="-D MENU -D SETTINGS";; esac
-            swiftc -parse-as-library $FLAGS -o "$APP/Contents/MacOS/Probe" .github/probe/probe.swift
-            codesign -s - "$APP"
-            open -n --stdout "$PWD/$V.log" "$APP"; sleep 9; pkill -x Probe || true
-            echo "== $V"; cat "$V.log"
-          done
-      - name: Real app, parts switched off
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1); sudo xcode-select -s "$XCODE"
-          for V in NONE PROBE_SIMPLE PROBE_NOSIZE PROBE_NOCOMMANDS PROBE_NOMENU; do
-            xcodebuild -project macos/NightwishMac.xcodeproj -scheme NightwishMac -configuration Debug -destination 'generic/platform=macOS' -derivedDataPath "b-$V" \
-              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG $V" build -quiet
-            APP="$PWD/b-$V/Build/Products/Debug/Nightwish Servermanager.app"
-            open -n --stdout "$PWD/$V.log" "$APP" --args -demo -shot "$V"; sleep 14; pkill -x "Nightwish Servermanager" || true
-            echo "== $V"; cat "$V.log"
-          done
   build:
     runs-on: macos-latest
     timeout-minutes: 40
@@ -119,7 +81,7 @@ jobs:
           BOX="$HOME/Library/Containers/de.lucania.nightwish-servermanager.mac/Data/Documents"
           shoot() {
             NAME="$1"; shift
-            open -n --stdout "$PWD/shots/$NAME.log" --stderr "$PWD/shots/$NAME.log" "$APP" --args -demo -shot "$NAME" -AppleLanguages "(de)" "$@"
+            open -n --stdout "$PWD/shots/$NAME.log" --stderr "$PWD/shots/$NAME.log" "$APP" --args -demo YES -shot "$NAME" -AppleLanguages "(de)" "$@"
             sleep 4
             for i in $(seq 1 30); do pgrep -x "Nightwish Servermanager" >/dev/null || break; sleep 1; done
             pkill -x "Nightwish Servermanager" || true
@@ -128,8 +90,6 @@ jobs:
             sleep 2
           }
           system_profiler SPDisplaysDataType | grep -i resolution || true
-          shoot plain
-          shoot ohne-menueleiste -showMenuBarIcon NO
           shoot ark-hell -page ark -AppleInterfaceStyle Light
           shoot ark-dunkel -page ark -AppleInterfaceStyle Dark
           shoot server-dunkel -open "ark:TheIsland" -AppleInterfaceStyle Dark

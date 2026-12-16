@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct NightwishMacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel.forLaunch()
     @StateObject private var nav = Navigator.forLaunch()
     @StateObject private var watcher = ServerWatcher()

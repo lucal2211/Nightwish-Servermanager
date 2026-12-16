@@ -78,13 +78,16 @@ jobs:
           APP="$PWD/build/Build/Products/Release/Nightwish Servermanager.app"
           mkdir -p shots
           osascript -e 'tell application "Finder" to close every window' || true
+          BOX="$HOME/Library/Containers/de.lucania.nightwish-servermanager.mac/Data/Documents"
           shoot() {
             NAME="$1"; shift
-            open -n "$APP" --args -demo -AppleLanguages "(de)" "$@"
-            sleep 12
-            screencapture -x "shots/$NAME.png"
+            open -n --stdout "$PWD/shots/$NAME.log" --stderr "$PWD/shots/$NAME.log" "$APP" --args -demo -shot "$NAME" -AppleLanguages "(de)" "$@"
+            sleep 4
+            for i in $(seq 1 30); do pgrep -x "Nightwish Servermanager" >/dev/null || break; sleep 1; done
             pkill -x "Nightwish Servermanager" || true
-            sleep 3
+            cp "$BOX/$NAME.png" shots/ 2>/dev/null || cp "$HOME/Documents/$NAME.png" shots/ 2>/dev/null || echo "no picture for $NAME"
+            cat "shots/$NAME.log" || true
+            sleep 2
           }
           system_profiler SPDisplaysDataType | grep -i resolution || true
           shoot ark-hell -page ark -AppleInterfaceStyle Light

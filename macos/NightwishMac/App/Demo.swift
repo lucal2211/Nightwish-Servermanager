@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // Demo mode for the screenshots the GitHub build takes: start with "-demo".
@@ -67,5 +68,45 @@ extension Navigator {
             n.path = p
         }
         return n
+    }
+}
+
+/// "-shot <name>": after a few seconds the app saves a picture of its own window
+/// (Documents/<name>.png in its container) and quits. Used by the GitHub build.
+@MainActor
+enum DemoShot {
+    static func scheduleIfRequested() {
+        guard LaunchOptions.demo, let name = LaunchOptions.value("-shot") else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            print("windows: " + NSApp.windows.map { "\($0.title) \(Int($0.frame.width))x\(Int($0.frame.height)) visible=\($0.isVisible)" }.joined(separator: ", "))
+            guard let w = NSApp.windows.filter({ $0.isVisible && $0.frame.width > 400 }).max(by: { $0.frame.width < $1.frame.width }) else {
+                print("no window")
+                NSApp.terminate(nil)
+                return
+            }
+            w.setFrame(NSRect(x: 0, y: 0, width: 1180, height: 720), display: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                let view = w.contentView?.superview ?? w.contentView!
+                if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let url = dir.appendingPathComponent("\(name).png")
+                    do {
+                        try rep.representation(using: .png, properties: [:])?.write(to: url)
+                        print("shot: \(url.path)")
+                    } catch {
+                        print("shot failed: \(error)")
+                    }
+                }
+                NSApp.terminate(nil)
+            }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated { DemoShot.scheduleIfRequested() }
     }
 }

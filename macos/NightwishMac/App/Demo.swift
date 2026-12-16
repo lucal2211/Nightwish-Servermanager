@@ -78,12 +78,23 @@ enum DemoShot {
     static func scheduleIfRequested() {
         guard LaunchOptions.demo, let name = LaunchOptions.value("-shot") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
-            print("windows: " + NSApp.windows.map { "\($0.title) \(Int($0.frame.width))x\(Int($0.frame.height)) visible=\($0.isVisible)" }.joined(separator: ", "))
-            guard let w = NSApp.windows.filter({ $0.isVisible && $0.frame.width > 400 }).max(by: { $0.frame.width < $1.frame.width }) else {
+            func list() -> String { NSApp.windows.map { "\($0.title) \(type(of: $0)) \(Int($0.frame.width))x\(Int($0.frame.height)) visible=\($0.isVisible)" }.joined(separator: ", ") }
+            print("active=\(NSApp.isActive) policy=\(NSApp.activationPolicy().rawValue) windows: \(list())")
+            var main = NSApp.windows.filter({ $0.frame.width > 400 }).max(by: { $0.frame.width < $1.frame.width })
+            if main == nil {
+                // no main window: ask SwiftUI for one like File → New Window would
+                let ok = NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil)
+                print("newWindowForTab sent=\(ok)")
+                RunLoop.main.run(until: Date().addingTimeInterval(2))
+                print("after: \(list())")
+                main = NSApp.windows.filter({ $0.frame.width > 400 }).max(by: { $0.frame.width < $1.frame.width })
+            }
+            guard let w = main else {
                 print("no window")
                 NSApp.terminate(nil)
                 return
             }
+            w.makeKeyAndOrderFront(nil)
             w.setFrame(NSRect(x: 0, y: 0, width: 1180, height: 720), display: true)
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 let view = w.contentView?.superview ?? w.contentView!

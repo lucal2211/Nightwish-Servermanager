@@ -27,6 +27,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  probe:
+    if: "!startsWith(github.ref, 'refs/tags/v')"
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Does a SwiftUI window open on this machine?
+        run: |
+          sw_vers
+          for V in plain MENU SETTINGS MENU_SETTINGS; do
+            APP="$PWD/Probe-$V.app"; mkdir -p "$APP/Contents/MacOS"
+            cat > "$APP/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>Probe</string>
+          <key>CFBundleIdentifier</key><string>test.probe.$V</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>NSPrincipalClass</key><string>NSApplication</string>
+          </dict></plist>
+          EOF
+            FLAGS=""
+            case $V in MENU) FLAGS="-D MENU";; SETTINGS) FLAGS="-D SETTINGS";; MENU_SETTINGS) FLAGS="-D MENU -D SETTINGS";; esac
+            swiftc -parse-as-library $FLAGS -o "$APP/Contents/MacOS/Probe" .github/probe/probe.swift
+            codesign -s - "$APP"
+            open -n --stdout "$PWD/$V.log" "$APP"; sleep 9; pkill -x Probe || true
+            echo "== $V"; cat "$V.log"
+          done
+      - name: Real app without sandbox
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1); sudo xcode-select -s "$XCODE"
+          xcodebuild -project macos/NightwishMac.xcodeproj -scheme NightwishMac -configuration Debug -destination 'generic/platform=macOS' -derivedDataPath b2 \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= ENABLE_APP_SANDBOX=NO build -quiet
+          APP="$PWD/b2/Build/Products/Debug/Nightwish Servermanager.app"
+          open -n --stdout "$PWD/real.log" "$APP" --args -demo -shot real; sleep 14; pkill -x "Nightwish Servermanager" || true
+          cat real.log
+
   build:
     runs-on: macos-latest
     timeout-minutes: 40

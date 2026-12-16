@@ -25,7 +25,7 @@ struct ConsoleView: View {
                     TextField(server.game == "ark" ? L("RCON command, e.g. ListPlayers", "RCON-Befehl, z. B. ListPlayers")
                                                    : L("Command", "Befehl"), text: $command)
                         .font(.system(.body, design: .monospaced))
-                        .textInputAutocapitalization(.never)
+                        .noAutocaps()
                         .autocorrectionDisabled()
                         .focused($focused)
                         .submitLabel(.send)
@@ -40,7 +40,7 @@ struct ConsoleView: View {
             }
         }
         .navigationTitle(L("Console", "Konsole"))
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .searchable(text: $filter, prompt: L("Filter lines", "Zeilen filtern"))
         .toolbar {
             Button { paused.toggle() } label: { Image(systemName: paused ? "play.fill" : "pause.fill") }

@@ -40,7 +40,7 @@ struct ModsView: View {
             if isArk {
                 Section {
                     HStack {
-                        TextField(L("CurseForge mod ID", "CurseForge-Mod-ID"), text: $newID).keyboardType(.numberPad)
+                        TextField(L("CurseForge mod ID", "CurseForge-Mod-ID"), text: $newID).keyboard(.numberPad)
                         Button(L("Add", "Hinzufügen")) { arkAction("hinzufuegen", id: newID.trimmingCharacters(in: .whitespaces)) }
                             .disabled(newID.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -53,7 +53,7 @@ struct ModsView: View {
                 Section {
                     HStack {
                         TextField(L("Workshop ID or link", "Workshop-ID oder Link"), text: $newID)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .noAutocaps().autocorrectionDisabled()
                         Button(L("Add", "Hinzufügen")) { workshopAction("hinzufuegen", ["wert": newID.trimmingCharacters(in: .whitespaces)]) }
                             .disabled(newID.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -69,7 +69,7 @@ struct ModsView: View {
                     Section {
                         HStack {
                             TextField(L("Mod IDs, separated by ;", "Mod-IDs, getrennt mit ;"), text: $pzModIDs)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .noAutocaps().autocorrectionDisabled()
                             Button(L("Save", "Speichern")) { workshopAction("modids", ["wert": pzModIDs]) }
                         }
                     } header: {

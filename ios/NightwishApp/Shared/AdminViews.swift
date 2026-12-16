@@ -1,15 +1,77 @@
 import SwiftUI
 
-private let allRights = ["spieler", "nachricht", "steuern", "servermanager", "admin"] + Games.order
+// Rights since Servermanager 1.7: "admin", or one level per game:
+// "<game>" = manage (3), "<game>:steuern" = control (2), "<game>:ansehen" = view (1).
 
-private func rightTitle(_ r: String) -> String {
-    switch r {
-    case "spieler": return L("Players", "Spieler")
-    case "nachricht": return L("Messages", "Nachrichten")
-    case "steuern": return L("Control (start/stop)", "Steuern (Start/Stopp)")
-    case "servermanager": return L("Manage", "Verwalten")
-    case "admin": return "Admin"
-    default: return Games.title(r)
+let levelTitles = [L("No access", "Kein Zugriff"), L("View", "Ansehen"), L("Control", "Steuern"), L("Manage", "Verwalten")]
+
+/// Level of one game in a list of rights.
+func rightLevel(_ rights: Set<String>, _ game: String) -> Int {
+    if rights.contains("admin") || rights.contains(game) { return 3 }
+    if rights.contains("\(game):steuern") { return 2 }
+    if rights.contains("\(game):ansehen") { return 1 }
+    return 0
+}
+
+/// Sets the level of one game; keeps all other games.
+func settingLevel(_ rights: Set<String>, _ game: String, _ level: Int) -> Set<String> {
+    var r = rights.filter { $0 != game && !$0.hasPrefix("\(game):") }
+    switch level {
+    case 3: r.insert(game)
+    case 2: r.insert("\(game):steuern")
+    case 1: r.insert("\(game):ansehen")
+    default: break
+    }
+    return r
+}
+
+/// Short text for the user list, e.g. "ARK: Manage, Minecraft: View".
+func rightsSummary(_ list: [String]) -> String {
+    let rights = Set(list)
+    if rights.contains("admin") { return "Admin" }
+    let parts = Games.order.compactMap { g -> String? in
+        let l = rightLevel(rights, g)
+        return l > 0 ? "\(Games.title(g)): \(levelTitles[l])" : nil
+    }
+    return parts.isEmpty ? L("No access", "Kein Zugriff") : parts.joined(separator: ", ")
+}
+
+/// Admin switch plus one level per enabled game, like the web interface.
+struct RightsEditor: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var rights: Set<String>
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { rights.contains("admin") }, set: { if $0 { rights.insert("admin") } else { rights.remove("admin") } })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Admin")
+                    Text(L("Everything, including users and settings", "Alles, auch Benutzer und Einstellungen")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } header: { Text(L("Role", "Rolle")) }
+        if !rights.contains("admin") {
+            Section {
+                ForEach(model.games, id: \.self) { g in
+                    Picker(Games.title(g), selection: Binding(get: { rightLevel(rights, g) }, set: { rights = settingLevel(rights, g, $0) })) {
+                        ForEach(0..<4, id: \.self) { Text(levelTitles[$0]).tag($0) }
+                    }
+                }
+                HStack {
+                    Text(L("Set all", "Alle setzen")).foregroundStyle(.secondary)
+                    Spacer()
+                    ForEach(0..<4, id: \.self) { l in
+                        Button(levelTitles[l]) { for g in model.games { rights = settingLevel(rights, g, l) } }
+                            .buttonStyle(.bordered).controlSize(.small)
+                    }
+                }
+            } header: {
+                Text(L("Access per game", "Zugriff pro Spiel"))
+            } footer: {
+                Text(L("View: status and players. Control: also start, stop and messages. Manage: also console, backups, settings, mods and files.",
+                       "Ansehen: Status und Spieler. Steuern: zusätzlich Starten, Stoppen und Nachrichten. Verwalten: zusätzlich Konsole, Backups, Einstellungen, Mods und Dateien."))
+            }
+        }
     }
 }
 
@@ -32,14 +94,17 @@ struct UsersView: View {
                             Text(str(u["name"])).font(.body.weight(.medium))
                             if !bool(u["aktiv"]) { Text(L("waiting", "wartet")).font(.caption.bold()).foregroundStyle(.orange) }
                         }
-                        Text(strings(u["rechte"]).map(rightTitle).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Text(rightsSummary(strings(u["rechte"]))).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
             }
         }
         .navigationTitle(L("Users", "Benutzer"))
         .toolbar { Button { creating = true } label: { Image(systemName: "person.badge.plus") } }
-        .sheet(isPresented: $creating) { NavigationStack { NewUserView { await load() } } }
+        .sheet(isPresented: $creating) {
+            NavigationStack { NewUserView { await load() } }
+                .frame(minWidth: isMac ? 520 : nil, minHeight: isMac ? 600 : nil)
+        }
         .refreshable { await load() }
         .task { await load() }
         .messageAlert($message)
@@ -71,11 +136,7 @@ struct UserEditView: View {
                 if !str(user["letzterLogin"]).isEmpty { LabeledContent(L("Last login", "Letzte Anmeldung"), value: dateText(user["letzterLogin"])) }
                 if !str(user["startPw"]).isEmpty { LabeledContent(L("Start password", "Startpasswort"), value: str(user["startPw"])).textSelection(.enabled) }
             }
-            Section(L("Rights", "Rechte")) {
-                ForEach(allRights, id: \.self) { r in
-                    Toggle(rightTitle(r), isOn: Binding(get: { rights.contains(r) }, set: { if $0 { rights.insert(r) } else { rights.remove(r) } }))
-                }
-            }
+            RightsEditor(rights: $rights)
             Section {
                 Button(L("Save", "Speichern")) {
                     Task {
@@ -96,7 +157,11 @@ struct UserEditView: View {
             }
         }
         .navigationTitle(name)
-        .onAppear { rights = Set(strings(user["rechte"])); active = bool(user["aktiv"]) }
+        .onAppear {
+            // the old global rights (before 1.7) are replaced by the levels per game
+            rights = Set(strings(user["rechte"])).subtracting(["spieler", "nachricht", "steuern", "servermanager"])
+            active = bool(user["aktiv"])
+        }
         .confirmationDialog(L("Delete \(name)?", "\(name) löschen?"), isPresented: $askDelete, titleVisibility: .visible) {
             Button(L("Delete", "Löschen"), role: .destructive) {
                 Task { message = await model.send("api/benutzer", ["aktion": "loeschen", "name": name]); await reload(); dismiss() }
@@ -113,20 +178,16 @@ struct NewUserView: View {
 
     @State private var name = ""
     @State private var password = ""
-    @State private var rights: Set<String> = ["spieler"]
+    @State private var rights: Set<String> = []
     @State private var message: String?
 
     var body: some View {
         Form {
             Section {
-                TextField(L("Name", "Name"), text: $name).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(L("Name", "Name"), text: $name).noAutocaps().autocorrectionDisabled()
                 SecureField(L("Password (min. 8)", "Passwort (mind. 8)"), text: $password)
             }
-            Section(L("Rights", "Rechte")) {
-                ForEach(allRights, id: \.self) { r in
-                    Toggle(rightTitle(r), isOn: Binding(get: { rights.contains(r) }, set: { if $0 { rights.insert(r) } else { rights.remove(r) } }))
-                }
-            }
+            RightsEditor(rights: $rights)
         }
         .navigationTitle(L("New user", "Neuer Benutzer"))
         .toolbar {

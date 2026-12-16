@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Start / stop / restart buttons with the player-warning dialog. Free for everyone with the "steuern" right.
 struct ServerActions: View {
@@ -56,7 +55,7 @@ struct ServerActions: View {
         Task {
             message = await model.control(server, action: action, warnMinutes: minutes)
             running = false
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            feedbackSuccess()
         }
     }
 }

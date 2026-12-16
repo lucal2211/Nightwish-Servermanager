@@ -153,7 +153,7 @@ final class AppModel: ObservableObject {
             if let info = try? await call({ try await $0.get("api/info", as: BackendInfo.self) }) { backend = info }
 
             let me = try await call { try await $0.get("api/ich", as: Me.self) }
-            permissions = Permissions(rights: Set(me.rechte))
+            permissions = Permissions(rights: Set(me.rechte), levels: me.stufen)
             let off = me.aus
             games = Games.order.filter { !off.contains($0) && permissions.has($0) }
 

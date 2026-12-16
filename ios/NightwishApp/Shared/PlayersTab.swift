@@ -18,7 +18,7 @@ struct PlayersTab: View {
     }
 
     var body: some View {
-        NavigationStack {
+        OwnStack {
             Group {
                 List {
                     if let e = error { ErrorRow(text: e) }

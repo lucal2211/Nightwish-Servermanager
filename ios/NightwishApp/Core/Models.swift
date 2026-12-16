@@ -8,8 +8,10 @@ struct Me: Decodable {
     let rechte: [String]
     let aus: [String]
     let sprache: String?
+    /// Level per game since Servermanager 1.7: 0 none, 1 view, 2 control, 3 manage. Empty on older versions.
+    let stufen: [String: Int]
 
-    private enum CodingKeys: String, CodingKey { case name, rechte, aus, sprache }
+    private enum CodingKeys: String, CodingKey { case name, rechte, aus, sprache, stufen }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -17,6 +19,7 @@ struct Me: Decodable {
         rechte = Me.list(c, .rechte)
         aus = Me.list(c, .aus)
         sprache = try? c.decode(String.self, forKey: .sprache)
+        stufen = ((try? c.decode([String: Int?].self, forKey: .stufen)) ?? [:]).compactMapValues { $0 }
     }
 
     /// PowerShell sometimes sends a one-element list as a plain string; accept both.
@@ -63,8 +66,24 @@ struct BackendInfo: Decodable {
 /// Rights of the signed-in user, as the server reports them (api/ich already expands admin to all rights).
 struct Permissions {
     var rights: Set<String> = []
+    /// Level per game (Servermanager 1.7+). Empty: older backend, then the global rights apply to every game.
+    var levels: [String: Int] = [:]
 
     func has(_ right: String) -> Bool { rights.contains("admin") || rights.contains(right) }
+
+    /// 0 none, 1 view, 2 control, 3 manage.
+    func level(_ game: String) -> Int {
+        if isAdmin { return 3 }
+        if let l = levels[game] { return l }
+        if !has(game) { return 0 }
+        return has("servermanager") ? 3 : has("steuern") ? 2 : 1
+    }
+    /// Start/stop for servers of this game.
+    func canControl(_ game: String) -> Bool { level(game) >= 2 }
+    /// Console, backups, settings, mods, files, logs for servers of this game.
+    func canManage(_ game: String) -> Bool { level(game) >= 3 }
+    func canSeePlayers(_ game: String) -> Bool { levels.isEmpty ? (has(game) && canSeePlayers) : level(game) >= 1 }
+    func canMessage(_ game: String) -> Bool { level(game) >= 2 }
     var isAdmin: Bool { rights.contains("admin") }
     var canControl: Bool { has("steuern") }
     var canManage: Bool { has("servermanager") }
@@ -89,6 +108,8 @@ struct GameServer: Identifiable, Hashable {
     let uptimeSince: Date?
     let version: String
     let updateStatus: String
+    /// What the Servermanager keeps the server at: "an", "aus", or empty when it does not manage it (Servermanager 1.8+ for ARK).
+    var wanted: String = ""
 }
 
 /// Navigation target for a server detail page. Only the id, so the page always shows fresh data.
@@ -197,7 +218,7 @@ extension GameServer {
         return GameServer(id: "ark:\(name)", game: "ark", key: name, name: name, online: online, responding: rcon, phase: "",
                           players: int(d["anzahl"]) ?? 0, maxPlayers: int(d["max"]),
                           detail: [str(d["map"]), str(d["port"]).isEmpty ? "" : "Port \(str(d["port"]))"].filter { !$0.isEmpty }.joined(separator: " · "),
-                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: str(d["updateStatus"]))
+                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: str(d["updateStatus"]), wanted: str(d["soll"]))
     }
 
     static func fromGame(_ d: [String: Any], game: String) -> GameServer {
@@ -207,7 +228,7 @@ extension GameServer {
         return GameServer(id: id, game: game, key: id, name: str(d["name"]), online: online, responding: (d["rcon"] as? Bool) ?? false,
                           phase: str(d["phase"]), players: online ? players : 0, maxPlayers: int(d["max"]),
                           detail: [str(d["karte"]), str(d["port"]).isEmpty ? "" : "Port \(str(d["port"]))"].filter { !$0.isEmpty }.joined(separator: " · "),
-                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: "")
+                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: "", wanted: str(d["soll"]))
     }
 }
 

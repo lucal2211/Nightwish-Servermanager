@@ -58,7 +58,7 @@ struct LogLinesView: View {
                 }
                 .padding(8)
             }
-            .background(Color.black.opacity(0.35))
+            .background(Brand.code)
             .onChange(of: shown.count) { _, n in if n > 0 { proxy.scrollTo(n - 1, anchor: .bottom) } }
             .onAppear { if !shown.isEmpty { proxy.scrollTo(shown.count - 1, anchor: .bottom) } }
         }
@@ -99,14 +99,14 @@ struct TextFileEditor: View {
                 TextEditor(text: $text)
                     .font(.system(size: 12, design: .monospaced))
                     .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
+                    .noAutocaps()
                     .scrollContentBackground(.hidden)
-                    .background(Color.black.opacity(0.35))
+                    .background(Brand.code)
                     .disabled(readOnly)
             }
         }
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .toolbar {
             if !readOnly {
                 ToolbarItem(placement: .confirmationAction) {
@@ -169,14 +169,14 @@ struct KeyValueEditor: View {
                         Text(k).font(.caption).foregroundStyle(.secondary)
                         TextField(k, text: Binding(get: { edits[k] ?? str(values[k]) }, set: { edits[k] = $0 }))
                             .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(values[k] is NSNumber ? .numbersAndPunctuation : .default)
+                            .noAutocaps()
+                            .keyboard(values[k] is NSNumber ? .numbersAndPunctuation : .default)
                     }
                 }
             }
         } header: {
             TextField(L("Search setting", "Einstellung suchen"), text: $search)
-                .textInputAutocapitalization(.never)
+                .noAutocaps()
                 .autocorrectionDisabled()
                 .textCase(nil)
         } footer: {

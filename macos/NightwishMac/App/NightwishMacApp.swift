@@ -1,0 +1,84 @@
+import AppKit
+import SwiftUI
+
+@main
+struct NightwishMacApp: App {
+    @StateObject private var model = AppModel()
+    @StateObject private var nav = Navigator()
+    @StateObject private var watcher = ServerWatcher()
+    @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
+
+    init() {
+        // On the Mac the Touch ID lock is opt-in (Settings → General).
+        UserDefaults.standard.register(defaults: ["useFaceID": false, "showMenuBarIcon": true, "notifyServerDown": true])
+    }
+
+    var body: some Scene {
+        Window("Nightwish Servermanager", id: "main") {
+            MacRootView()
+                .environmentObject(model)
+                .environmentObject(nav)
+                .environmentObject(watcher)
+                .frame(minWidth: 920, minHeight: 580)
+                .task { watcher.attach(model) }
+        }
+        .defaultSize(width: 1240, height: 780)
+        .commands { MacCommands(model: model, nav: nav) }
+
+        Settings {
+            MacSettingsView()
+                .environmentObject(model)
+                .environmentObject(watcher)
+        }
+
+        MenuBarExtra(isInserted: $showMenuBarIcon) {
+            MenuBarContent()
+                .environmentObject(model)
+                .environmentObject(nav)
+        } label: {
+            Image(systemName: "server.rack")
+                .task { watcher.attach(model) }
+        }
+    }
+}
+
+/// Main menu: refresh, go to sections, lock.
+struct MacCommands: Commands {
+    @ObservedObject var model: AppModel
+    @ObservedObject var nav: Navigator
+
+    var body: some Commands {
+        SidebarCommands()
+        CommandGroup(replacing: .newItem) {}
+        CommandGroup(after: .toolbar) {
+            Button(L("Refresh", "Aktualisieren")) { Task { await model.refresh() } }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(!model.signedIn || model.locked)
+            Divider()
+        }
+        CommandMenu(L("Go", "Gehe zu")) {
+            Button("Dashboard") { nav.go(.dashboard) }
+                .keyboardShortcut("1", modifiers: .command)
+            ForEach(Array(model.games.enumerated()), id: \.element) { i, g in
+                if i < 8 {
+                    Button(Games.title(g)) { nav.go(.game(g)) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(i + 2))), modifiers: .command)
+                } else {
+                    Button(Games.title(g)) { nav.go(.game(g)) }
+                }
+            }
+            if model.games.contains("ark") {
+                Divider()
+                Button(L("ARK players", "ARK-Spieler")) { nav.go(.arkPlayers) }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button(L("Send message", "Nachricht senden")) { nav.go(.arkMessage) }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+            }
+        }
+        CommandGroup(after: .appSettings) {
+            Button(L("Lock", "Sperren")) { model.locked = true }
+                .keyboardShortcut("l", modifiers: [.command, .control])
+                .disabled(!model.signedIn || !model.useFaceID)
+        }
+    }
+}

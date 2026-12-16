@@ -34,7 +34,7 @@ struct FilesView: View {
             }
         }
         .navigationTitle(path.isEmpty ? L("Files", "Dateien") : (path as NSString).lastPathComponent)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .toolbar {
             Button { askFolder = true } label: { Image(systemName: "folder.badge.plus") }
         }

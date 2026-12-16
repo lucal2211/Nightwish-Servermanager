@@ -1,0 +1,85 @@
+name: macOS app
+
+# Builds the native Mac app (SwiftUI, shares Core/ and Shared/ with the iPhone app).
+# Every change: compile check + downloadable build (Actions → this run → Artifacts).
+# Release tags v*.*.*: the DMG is also attached to the GitHub release that release.yml creates.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "ios/NightwishApp/Core/**"
+      - "ios/NightwishApp/Shared/**"
+      - ".github/workflows/macos.yml"
+    tags: ["v*.*.*"]
+  pull_request:
+    paths:
+      - "macos/**"
+      - "ios/NightwishApp/Core/**"
+      - "ios/NightwishApp/Shared/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="1.0"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Version $V"
+
+      - name: Build (Apple silicon + Intel, signed to run locally)
+        run: |
+          set -o pipefail
+          xcodebuild -project macos/NightwishMac.xcodeproj -scheme NightwishMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            MARKETING_VERSION="${{ steps.v.outputs.version }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            build | xcbeautify --renderer github-actions
+
+      - name: Package DMG
+        run: |
+          APP="build/Build/Products/Release/Nightwish Servermanager.app"
+          codesign --verify --deep --strict "$APP" && echo "signature ok"
+          lipo -archs "$APP/Contents/MacOS/Nightwish Servermanager"
+          mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "Nightwish Servermanager" -srcfolder dmg -ov -format UDZO NightwishServermanager-macOS.dmg
+          shasum -a 256 NightwishServermanager-macOS.dmg | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightwishServermanager-macOS
+          path: NightwishServermanager-macOS.dmg
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          # release.yml (Windows) creates the release; wait for it up to 30 minutes
+          for i in $(seq 1 60); do
+            if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+            echo "waiting for release $TAG ($i)"; sleep 30
+          done
+          gh release upload "$TAG" NightwishServermanager-macOS.dmg --clobber

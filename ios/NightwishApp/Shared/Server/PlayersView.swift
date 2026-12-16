@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// One player as shown in the list. `key` is what kick/ban needs (EOS id, Steam/user id or Minecraft name).
 struct PlayerEntry: Identifiable, Hashable {
@@ -69,7 +68,7 @@ struct PlayersView: View {
             if canAct && caps.ban {
                 Section {
                     TextField(isMinecraft ? L("Player name", "Spielername") : server.game == "valheim" ? L("Steam ID (number)", "Steam-ID (Zahl)") : L("Player ID", "Spieler-ID"), text: $addName)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .noAutocaps().autocorrectionDisabled()
                     HStack {
                         if isMinecraft {
                             Button("Op") { act("op", addName, addName) }
@@ -105,7 +104,7 @@ struct PlayersView: View {
         if canAct && isMinecraft {
             Button { act("op", p.key, p.name) } label: { Label("Op", systemImage: "star") }
         }
-        Button { UIPasteboard.general.string = p.key } label: { Label(L("Copy ID", "ID kopieren"), systemImage: "doc.on.doc") }
+        Button { copyToClipboard(p.key) } label: { Label(L("Copy ID", "ID kopieren"), systemImage: "doc.on.doc") }
     }
 
     @ViewBuilder private func listSection(_ title: String, _ items: [String], remove: String, removeLabel: String) -> some View {

@@ -11,7 +11,6 @@ struct LoadPoint: Identifiable {
 /// Overview of the machine: CPU, RAM, drives, network, load history, and players over the last 24 hours.
 struct DashboardView: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var system: JSON = [:]
     @State private var load: [LoadPoint] = []
@@ -20,12 +19,12 @@ struct DashboardView: View {
     @State private var error: String?
 
     var body: some View {
-        NavigationStack {
+        OwnStack {
             Group {
                 ScrollView {
                     VStack(spacing: 14) {
                         if let e = error { ErrorRow(text: e) }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: sizeClass == .regular ? 4 : 2), spacing: 12) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                             tile(L("CPU", "CPU"), percent(system["cpu"]), dbl(system["cpu"]).map { $0 / 100 }, "cpu")
                             tile("RAM", "\(str(system["ramBelegtGB"])) / \(str(system["ramGesamtGB"])) GB", dbl(system["ramProzent"]).map { $0 / 100 }, "memorychip")
                             tile(L("Online", "Online"), "\(model.servers.filter(\.online).count) / \(model.servers.count)", nil, "server.rack")
@@ -106,7 +105,7 @@ struct DashboardView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(Brand.tile, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func card<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -116,7 +115,7 @@ struct DashboardView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(Brand.tile, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func percent(_ v: Any?) -> String { dbl(v).map { "\(Int($0)) %" } ?? "" }

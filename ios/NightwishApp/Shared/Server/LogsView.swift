@@ -31,7 +31,7 @@ struct LogsView: View {
             LogLinesView(lines: lines, filter: filter)
         }
         .navigationTitle("Logs")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .searchable(text: $filter, prompt: L("Filter lines", "Zeilen filtern"))
         .toolbar { Button { Task { await loadLines() } } label: { Image(systemName: "arrow.clockwise") } }
         .task { await loadKinds() }

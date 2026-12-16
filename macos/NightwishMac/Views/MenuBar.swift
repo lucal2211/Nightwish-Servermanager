@@ -76,8 +76,13 @@ struct MenuBarContent: View {
         }
     }
 
+    /// Brings the main window to the front, or opens it when it was closed.
     private func showWindow() {
-        openWindow(id: "main")
+        if let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) {
+            w.makeKeyAndOrderFront(nil)
+        } else {
+            openWindow(id: "main")
+        }
         NSApp.activate(ignoringOtherApps: true)
     }
 }

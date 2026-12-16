@@ -15,7 +15,8 @@ struct NightwishMacApp: App {
     }
 
     var body: some Scene {
-        Window("Nightwish Servermanager", id: "main") {
+        // WindowGroup (not Window): the standard main window, always opened at launch and when the Dock icon is clicked
+        WindowGroup("Nightwish Servermanager", id: "main") {
             MacRootView()
                 .environmentObject(model)
                 .environmentObject(nav)
@@ -51,7 +52,7 @@ struct MacCommands: Commands {
 
     var body: some Commands {
         SidebarCommands()
-        CommandGroup(replacing: .newItem) {}
+        CommandGroup(replacing: .newItem) {}   // one main window; ⌘N would open a second one
         CommandGroup(after: .toolbar) {
             Button(L("Refresh", "Aktualisieren")) { Task { await model.refresh() } }
                 .keyboardShortcut("r", modifiers: .command)

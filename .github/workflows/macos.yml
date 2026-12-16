@@ -75,16 +75,18 @@ jobs:
         if: "!startsWith(github.ref, 'refs/tags/v')"
         continue-on-error: true
         run: |
-          BIN="build/Build/Products/Release/Nightwish Servermanager.app/Contents/MacOS/Nightwish Servermanager"
+          APP="$PWD/build/Build/Products/Release/Nightwish Servermanager.app"
           mkdir -p shots
+          osascript -e 'tell application "Finder" to close every window' || true
           shoot() {
             NAME="$1"; shift
-            "$BIN" -demo -AppleLanguages "(de)" "$@" &
-            PID=$!
-            sleep 9
+            open -n "$APP" --args -demo -AppleLanguages "(de)" "$@"
+            sleep 12
             screencapture -x "shots/$NAME.png"
-            kill $PID; sleep 2
+            pkill -x "Nightwish Servermanager" || true
+            sleep 3
           }
+          system_profiler SPDisplaysDataType | grep -i resolution || true
           shoot ark-hell -page ark -AppleInterfaceStyle Light
           shoot ark-dunkel -page ark -AppleInterfaceStyle Dark
           shoot server-dunkel -open "ark:TheIsland" -AppleInterfaceStyle Dark

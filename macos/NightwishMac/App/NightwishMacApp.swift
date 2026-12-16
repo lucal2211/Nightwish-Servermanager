@@ -21,6 +21,7 @@ struct NightwishMacApp: App {
                 .environmentObject(watcher)
                 .frame(minWidth: 920, minHeight: 580)
                 .task { if !model.demo { watcher.attach(model) } }
+                .onAppear { if model.demo { NSApp.activate(ignoringOtherApps: true) } }
         }
         .defaultSize(width: 1240, height: 780)
         .commands { MacCommands(model: model, nav: nav) }

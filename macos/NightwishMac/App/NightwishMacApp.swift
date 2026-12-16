@@ -52,7 +52,6 @@ struct MacCommands: Commands {
 
     var body: some Commands {
         SidebarCommands()
-        CommandGroup(replacing: .newItem) {}   // one main window; ⌘N would open a second one
         CommandGroup(after: .toolbar) {
             Button(L("Refresh", "Aktualisieren")) { Task { await model.refresh() } }
                 .keyboardShortcut("r", modifiers: .command)

@@ -91,6 +91,7 @@ jobs:
           }
           system_profiler SPDisplaysDataType | grep -i resolution || true
           shoot plain
+          shoot ohne-menueleiste -showMenuBarIcon NO
           shoot ark-hell -page ark -AppleInterfaceStyle Light
           shoot ark-dunkel -page ark -AppleInterfaceStyle Dark
           shoot server-dunkel -open "ark:TheIsland" -AppleInterfaceStyle Dark

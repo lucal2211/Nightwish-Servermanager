@@ -885,6 +885,7 @@ function Invoke-Abfrage {
         }
         $st.spieler = @($st.spieler | ForEach-Object { @{ name = $_.name; id = $_.id; seit = $alt[$_.id].Seit.ToString("s") } })
         $st.anzahl = $st.spieler.Count
+        if ($Verwaltet[$s.Name]) { $st.soll = [string]$Verwaltet[$s.Name].soll }   # fuer die Apps: geplant aus oder an
         $Status[$s.Name] = $st
         $zeilen += "{0:yyyy-MM-dd HH:mm};{1};{2};{3}" -f $jetzt, $s.Name, $st.anzahl, [int]$st.online
     }

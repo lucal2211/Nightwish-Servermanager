@@ -43,6 +43,14 @@ by Lucania
 - Two-factor sign-in (TOTP, any authenticator app)
 - Port check: is the server listening, is the Windows firewall open, create the rule with one click
 
+## Apps
+
+Native apps (no web view) that connect to your Servermanager via HTTPS. They are free and show everything your account's rights allow.
+
+| App | |
+| --- | --- |
+| **Mac** | macOS 14 or newer. Download NightwishServermanager-macOS.dmg from the [latest release](https://github.com/lucal2211/Nightwish-Servermanager/releases/latest). Sidebar like the web interface, server tables, a server page with console, backups, mods, files and logs, a menu bar icon, notifications when a server goes down, and an optional Touch ID lock. See [macos/README.md](macos/README.md). |
+| **iPhone and iPad** | iOS 17 or newer, installed from Xcode. See [ios/README.md](ios/README.md). |
 ## Free and Pro
 
 This repository is the **free version**. Every game is fully manageable with it, with no limit on servers.
@@ -160,6 +168,8 @@ Monitor\             the application (PowerShell + HTML)
   version.txt        installed version (written by the setup build)
   index.html, login.html, status.html, i18n.js, bilder\, vorlagen\
   daten\             (created at runtime) users, sessions, server lists – never committed
+macos\               native Mac app (SwiftUI)
+ios\                 native iPhone and iPad app (SwiftUI); Core\ and Shared\ are used by the Mac app too
 ```
 
 Building the Setup.exe: install [Inno Setup 6](https://jrsoftware.org/isdl.php) and run `setup\build_setup.ps1 -Version x.y.z`.
@@ -168,4 +178,4 @@ Building the Setup.exe: install [Inno Setup 6](https://jrsoftware.org/isdl.php) 
 
 ## Deutsch (Kurzfassung)
 
-Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust). Dazu kostenlos: geplante Befehle, öffentliche Statusseite, Aktionsprotokoll, Zwei-Faktor-Anmeldung und Port-Prüfung. Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Dabei wird kein Spielserver heruntergeladen, erst wenn du unter *Neuer Server* einen anlegst. Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen und Discord-Bot, externe Backups, mehrere Rechner, automatische Workshop-Updates, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein. Updates des Servermanagers findest du unter *Einstellungen → Servermanager-Update*: Er prüft alle 6 Stunden auf GitHub und installiert eine neue Version erst, wenn ein Admin auf *Aktualisieren* klickt (Prüfsumme wird geprüft, Daten und laufende Server bleiben unberührt).
+Lokaler Web-Manager für Gameserver unter Windows (ARK, Minecraft, Palworld, 7 Days to Die, FS25, Subnautica/Nitrox, Valheim, Enshrouded, Satisfactory, Project Zomboid, V Rising, Conan Exiles, Rust). Dazu kostenlos: geplante Befehle, öffentliche Statusseite, Aktionsprotokoll, Zwei-Faktor-Anmeldung und Port-Prüfung. Installation über die **Setup.exe** aus den Releases oder `install.ps1` (PowerShell als Administrator). Dabei wird kein Spielserver heruntergeladen, erst wenn du unter *Neuer Server* einen anlegst. Die Oberfläche gibt es auf Deutsch und Englisch, umschaltbar oben rechts. Dieses Repository ist die kostenlose Version, mit der alle Spiele voll verwaltet werden. Die Pro-Version (Discord-Benachrichtigungen und Discord-Bot, externe Backups, mehrere Rechner, automatische Workshop-Updates, Root-Neustart, Mod-Suche, mehrere Benutzer) gibt es mit Lizenz über unseren Discord-Server. Für FS25 lädst du den Dedicated Server mit deiner Lizenz selbst bei Giants herunter. Zugriff von außen richtest du selbst ein. Dazu gibt es native Apps für den Mac (DMG in den Releases) sowie für iPhone und iPad. Updates des Servermanagers findest du unter *Einstellungen → Servermanager-Update*: Er prüft alle 6 Stunden auf GitHub und installiert eine neue Version erst, wenn ein Admin auf *Aktualisieren* klickt (Prüfsumme wird geprüft, Daten und laufende Server bleiben unberührt).

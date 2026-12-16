@@ -29,23 +29,25 @@ struct MacServerDetail: View {
     var body: some View {
         if let s = model.server(serverID) {
             let tabs = available(s)
-            page(s, tabs.contains(tab) ? tab : .overview)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .navigationTitle(s.name)
-                .navigationSubtitle("\(Games.title(s.game)) · \(s.statusText)")
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        if tabs.count > 1 {
-                            Picker(L("Page", "Seite"), selection: $tab) {
-                                ForEach(tabs) { t in Text(t.title).tag(t) }
-                            }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .fixedSize()
-                        }
+            VStack(spacing: 0) {
+                // page switcher centred above the content, like the tabs in System Settings
+                if tabs.count > 1 {
+                    Picker(L("Page", "Seite"), selection: $tab) {
+                        ForEach(tabs) { t in Text(t.title).tag(t) }
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    Divider()
                 }
-                .id(s.id)
+                page(s, tabs.contains(tab) ? tab : .overview)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .navigationTitle(s.name)
+            .navigationSubtitle(s.statusText)
+            .id(s.id)
         } else {
             ContentUnavailableView(L("Server not found", "Server nicht gefunden"), systemImage: "server.rack")
         }

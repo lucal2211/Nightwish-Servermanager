@@ -208,6 +208,8 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        // the window picture of the GitHub build cannot draw the translucent sidebar; give it a solid colour there
+        .background(model.demo ? Color(nsColor: .windowBackgroundColor) : .clear)
         .safeAreaInset(edge: .bottom) { AccountFooter() }
     }
 

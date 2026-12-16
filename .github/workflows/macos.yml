@@ -90,11 +90,12 @@ jobs:
             sleep 2
           }
           system_profiler SPDisplaysDataType | grep -i resolution || true
-          shoot ark-hell -page ark -AppleInterfaceStyle Light
-          shoot ark-dunkel -page ark -AppleInterfaceStyle Dark
-          shoot server-dunkel -open "ark:TheIsland" -AppleInterfaceStyle Dark
-          shoot server-hell -open "ark:Extinction" -AppleInterfaceStyle Light
-          shoot minecraft-dunkel -page minecraft -AppleInterfaceStyle Dark
+          shoot ark-hell -page ark
+          shoot ark-dunkel -page ark -dark YES
+          shoot server-dunkel -open "ark:TheIsland" -dark YES
+          shoot server-hell -open "ark:Extinction"
+          shoot minecraft-dunkel -page minecraft -dark YES
+          shoot dashboard-hell -page dashboard
           ls -la shots
 
       - uses: actions/upload-artifact@v4

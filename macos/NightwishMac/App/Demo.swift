@@ -61,7 +61,7 @@ extension Navigator {
     static func forLaunch() -> Navigator {
         let n = Navigator()
         guard LaunchOptions.demo else { return n }
-        if let g = LaunchOptions.value("-page") { n.section = .game(g) }
+        if let g = LaunchOptions.value("-page") { n.section = g == "dashboard" ? .dashboard : .game(g) }
         if let id = LaunchOptions.value("-open") {
             n.section = .game(id.hasPrefix("ark:") ? "ark" : "minecraft")
             var p = NavigationPath()
@@ -78,6 +78,7 @@ extension Navigator {
 enum DemoShot {
     static func scheduleIfRequested() {
         guard LaunchOptions.demo, let name = LaunchOptions.value("-shot") else { return }
+        if LaunchOptions.value("-dark") == "YES" { NSApp.appearance = NSAppearance(named: .darkAqua) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
             func list() -> String { NSApp.windows.map { "\($0.title) \(type(of: $0)) \(Int($0.frame.width))x\(Int($0.frame.height)) visible=\($0.isVisible)" }.joined(separator: ", ") }
             print("active=\(NSApp.isActive) policy=\(NSApp.activationPolicy().rawValue) windows: \(list())")

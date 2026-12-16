@@ -17,6 +17,9 @@ struct NightwishMacApp: App {
     var body: some Scene {
         // WindowGroup (not Window): the standard main window, always opened at launch and when the Dock icon is clicked
         WindowGroup("Nightwish Servermanager", id: "main") {
+            #if PROBE_SIMPLE
+            Text("probe").frame(width: 300, height: 200)
+            #else
             MacRootView()
                 .environmentObject(model)
                 .environmentObject(nav)
@@ -24,9 +27,14 @@ struct NightwishMacApp: App {
                 .frame(minWidth: 920, minHeight: 580)
                 .task { if !model.demo { watcher.attach(model) } }
                 .onAppear { if model.demo { NSApp.activate(ignoringOtherApps: true) } }
+            #endif
         }
+        #if !PROBE_NOSIZE
         .defaultSize(width: 1240, height: 780)
+        #endif
+        #if !PROBE_NOCOMMANDS
         .commands { MacCommands(model: model, nav: nav) }
+        #endif
 
         Settings {
             MacSettingsView()
@@ -34,6 +42,7 @@ struct NightwishMacApp: App {
                 .environmentObject(watcher)
         }
 
+        #if !PROBE_NOMENU
         MenuBarExtra(isInserted: $showMenuBarIcon) {
             MenuBarContent()
                 .environmentObject(model)
@@ -42,9 +51,9 @@ struct NightwishMacApp: App {
             Image(systemName: "server.rack")
                 .task { if !model.demo { watcher.attach(model) } }
         }
+        #endif
     }
 }
-
 /// Main menu: refresh, go to sections, lock.
 struct MacCommands: Commands {
     @ObservedObject var model: AppModel

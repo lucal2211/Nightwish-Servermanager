@@ -55,15 +55,16 @@ jobs:
             open -n --stdout "$PWD/$V.log" "$APP"; sleep 9; pkill -x Probe || true
             echo "== $V"; cat "$V.log"
           done
-      - name: Real app without sandbox
+      - name: Real app, parts switched off
         run: |
           XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1); sudo xcode-select -s "$XCODE"
-          xcodebuild -project macos/NightwishMac.xcodeproj -scheme NightwishMac -configuration Debug -destination 'generic/platform=macOS' -derivedDataPath b2 \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= ENABLE_APP_SANDBOX=NO build -quiet
-          APP="$PWD/b2/Build/Products/Debug/Nightwish Servermanager.app"
-          open -n --stdout "$PWD/real.log" "$APP" --args -demo -shot real; sleep 14; pkill -x "Nightwish Servermanager" || true
-          cat real.log
-
+          for V in NONE PROBE_SIMPLE PROBE_NOSIZE PROBE_NOCOMMANDS PROBE_NOMENU; do
+            xcodebuild -project macos/NightwishMac.xcodeproj -scheme NightwishMac -configuration Debug -destination 'generic/platform=macOS' -derivedDataPath "b-$V" \
+              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG $V" build -quiet
+            APP="$PWD/b-$V/Build/Products/Debug/Nightwish Servermanager.app"
+            open -n --stdout "$PWD/$V.log" "$APP" --args -demo -shot "$V"; sleep 14; pkill -x "Nightwish Servermanager" || true
+            echo "== $V"; cat "$V.log"
+          done
   build:
     runs-on: macos-latest
     timeout-minutes: 40

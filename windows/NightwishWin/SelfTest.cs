@@ -42,7 +42,7 @@ public static class SelfTest
             foreach (var path in new[] { "api/system", "api/verlauf?stunden=24", "api/spieler", "api/aktionen?n=20", "api/benutzer" })
             {
                 try { var r = await model.Get(path); Ok($"{path}: {Short(r.ToJsonString())}"); }
-                catch (ApiException e) when (e.Code == 403 && e.Message.Contains("Pro")) { Ok($"{path}: Pro only ({e.Message})"); }
+                catch (Exception e) when (e.Message.Contains("Pro-Version") || e.Message.Contains("Pro version")) { Ok($"{path}: Pro only ({e.Message})"); }
                 catch (Exception e) { Fail($"{path}: {e.Message}"); }
             }
 

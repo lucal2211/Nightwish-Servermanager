@@ -77,12 +77,13 @@ public sealed class ServerListPage : UserControl, IPage
         _grid.Background = Brushes.Transparent;
         _grid.RowHeight = 36;
         _grid.Columns.Add(NameColumn());
-        _grid.Columns.Add(TextColumn(Loc.L("Status", "Status"), nameof(Row.Status), 110, foreground: nameof(Row.StatusColor)));
-        _grid.Columns.Add(TextColumn(Loc.L("Players", "Spieler"), nameof(Row.Players), 90, sort: nameof(Row.PlayerSort)));
+        _grid.Columns.Add(TextColumn(Loc.L("Status", "Status"), nameof(Row.Status), 85, foreground: nameof(Row.StatusColor)));
+        _grid.Columns.Add(TextColumn(Loc.L("Players", "Spieler"), nameof(Row.Players), 75, sort: nameof(Row.PlayerSort)));
         _grid.Columns.Add(TextColumn(game == "ark" ? Loc.L("Map · Port", "Karte · Port") : Loc.L("Details · Port", "Details · Port"), nameof(Row.Detail), 0));
+        _grid.Columns[3].MinWidth = 120;
         _grid.Columns.Add(VersionColumn());
-        _grid.Columns.Add(TextColumn(Loc.L("Load", "Last"), nameof(Row.Load), 120));
-        _grid.Columns.Add(TextColumn(Loc.L("Uptime", "Laufzeit"), nameof(Row.Uptime), 110, sort: nameof(Row.UptimeSort)));
+        _grid.Columns.Add(TextColumn(Loc.L("Load", "Last"), nameof(Row.Load), 115));
+        _grid.Columns.Add(TextColumn(Loc.L("Uptime", "Laufzeit"), nameof(Row.Uptime), 90, sort: nameof(Row.UptimeSort)));
         _grid.MouseDoubleClick += (_, e) => { if (e.OriginalSource is FrameworkElement { DataContext: Row r }) MainWindow.OpenServer(r.S.Id); };
         _grid.KeyDown += (_, e) => { if (e.Key == Key.Enter && _grid.SelectedItem is Row r) { e.Handled = true; MainWindow.OpenServer(r.S.Id); } };
         _grid.SelectionChanged += (_, _) => UpdateButtons();
@@ -190,7 +191,7 @@ public sealed class ServerListPage : UserControl, IPage
             CellTemplate = new DataTemplate { VisualTree = panel },
             SortMemberPath = nameof(Row.Name),
             Width = new DataGridLength(1.2, DataGridLengthUnitType.Star),
-            MinWidth = 160,
+            MinWidth = 120,
         };
     }
 
@@ -219,7 +220,7 @@ public sealed class ServerListPage : UserControl, IPage
             Header = "Version",
             CellTemplate = new DataTemplate { VisualTree = panel },
             SortMemberPath = nameof(Row.Version),
-            Width = new DataGridLength(150),
+            Width = new DataGridLength(115),
         };
     }
 

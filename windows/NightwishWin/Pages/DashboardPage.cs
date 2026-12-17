@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using NightwishWin.Core;
@@ -15,7 +16,7 @@ namespace NightwishWin.Pages;
 public sealed class DashboardPage : UserControl, IPage
 {
     private readonly AppModel _model = AppModel.Shared;
-    private readonly WrapPanel _tiles = new();
+    private readonly UniformGrid _tiles = new() { Columns = 3 };
     private readonly LineChart _load = new() { Height = 170, FixedMax = 100, Unit = " %" };
     private readonly LineChart _players = new() { Height = 170 };
     private readonly StackPanel _attention = new();
@@ -33,6 +34,7 @@ public sealed class DashboardPage : UserControl, IPage
     {
         var p = new StackPanel();
         p.Children.Add(_tiles);
+        _tiles.SizeChanged += (_, e) => _tiles.Columns = Math.Clamp((int)(e.NewSize.Width / 215), 1, 6);
         p.Children.Add(_attention);
 
         var charts = new Grid { Margin = new Thickness(0, 4, 0, 0) };
@@ -168,7 +170,6 @@ public sealed class DashboardPage : UserControl, IPage
         }
         if (!string.IsNullOrEmpty(detail)) p.Children.Add(new TextBlock { Text = detail, Style = Ui.Res("Caption"), Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         var card = Ui.Card(p, new Thickness(0, 0, 12, 12));
-        card.Width = 220;
         card.MinHeight = 112;
         _tiles.Children.Add(card);
     }

@@ -3,6 +3,15 @@ name: macOS app
 # Builds the native Mac app (SwiftUI, shares Core/ and Shared/ with the iPhone app).
 # Every change: compile check + downloadable build (Actions → this run → Artifacts).
 # Release tags v*.*.*: the DMG is also attached to the GitHub release that release.yml creates.
+#
+# Developer ID signing + notarization happen only when the repository has these secrets
+# (Settings → Secrets and variables → Actions). Without them the app is signed ad hoc as before.
+#   MAC_CERT_P12        base64 of the exported "Developer ID Application" certificate (.p12)
+#   MAC_CERT_PASSWORD   password of that .p12
+#   APPLE_TEAM_ID       10-character team id (developer.apple.com → Membership)
+#   APPLE_API_KEY_P8    content of the App Store Connect API key file (AuthKey_XXXX.p8)
+#   APPLE_API_KEY_ID    key id of that API key
+#   APPLE_API_ISSUER    issuer id (App Store Connect → Users and Access → Integrations)
 on:
   push:
     branches: [main]
@@ -29,7 +38,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -47,13 +56,39 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Version $V"
 
-      - name: Build (Apple silicon + Intel, signed to run locally)
+      - name: Import Developer ID certificate
+        id: sign
+        env:
+          P12: ${{ secrets.MAC_CERT_P12 }}
+          P12_PW: ${{ secrets.MAC_CERT_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$TEAM" ]; then echo "No Developer ID secrets: ad-hoc signature"; echo "on=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          KC="$RUNNER_TEMP/sign.keychain-db"; KCPW=$(uuidgen)
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$P12_PW" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC"
+          echo "on=1" >> "$GITHUB_OUTPUT"
+
+      - name: Build (Apple silicon + Intel)
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
+          if [ "${{ steps.sign.outputs.on }}" = "1" ]; then
+            SIGN=(CODE_SIGN_IDENTITY="Developer ID Application" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" OTHER_CODE_SIGN_FLAGS="--timestamp")
+          else
+            SIGN=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+          fi
           xcodebuild -project macos/NightwishMac.xcodeproj -scheme NightwishMac -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build \
-            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO "${SIGN[@]}" \
             MARKETING_VERSION="${{ steps.v.outputs.version }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             build | xcbeautify --renderer github-actions
 
@@ -61,10 +96,29 @@ jobs:
         run: |
           APP="build/Build/Products/Release/Nightwish Servermanager.app"
           codesign --verify --deep --strict "$APP" && echo "signature ok"
+          codesign -dv "$APP" 2>&1 | grep -E "Authority|TeamIdentifier|flags" || true
           lipo -archs "$APP/Contents/MacOS/Nightwish Servermanager"
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
           hdiutil create -volname "Nightwish Servermanager" -srcfolder dmg -ov -format UDZO NightwishServermanager-macOS.dmg
-          shasum -a 256 NightwishServermanager-macOS.dmg | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign and notarize DMG
+        if: steps.sign.outputs.on == '1'
+        env:
+          KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          codesign --force --timestamp --sign "Developer ID Application" NightwishServermanager-macOS.dmg
+          if [ -z "$KEY_P8" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ]; then echo "::warning::Signed with Developer ID, but not notarized (API key secrets missing)"; exit 0; fi
+          printf '%s' "$KEY_P8" > "$RUNNER_TEMP/key.p8"
+          xcrun notarytool submit NightwishServermanager-macOS.dmg --key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait --timeout 30m
+          rm "$RUNNER_TEMP/key.p8"
+          xcrun stapler staple NightwishServermanager-macOS.dmg
+          spctl -a -vv -t open --context context:primary-signature NightwishServermanager-macOS.dmg || true
+          echo "Developer ID signed and notarized" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checksum
+        run: shasum -a 256 NightwishServermanager-macOS.dmg | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -106,7 +106,7 @@ public sealed class DashboardPage : UserControl, IPage
         Tile("", Loc.L("Players", "Spieler"), s.Sum(x => x.Players).ToString(), null,
              s.Where(x => x.Players > 0).OrderByDescending(x => x.Players).Take(2).Select(x => $"{x.Name} {x.Players}").DefaultIfEmpty(Loc.L("Nobody online", "Niemand online")).Aggregate((x, y) => x + " · " + y));
         if (J.Str(_system["netzMbit"]) is { Length: > 0 } n) Tile("", Loc.L("Network", "Netzwerk"), n + " Mbit/s", null, null);
-        if (J.Date(_system["laufzeitSeit"]) is DateTime up) Tile("", Loc.L("Root running for", "Root läuft seit"), Format.Uptime(up), null, up.ToString("g"));
+        if (J.Date(_system["laufzeitSeit"]) is DateTime up) Tile("", Loc.L("Root running for", "Root läuft seit"), Format.Uptime(up), null, up.ToString("g", Loc.Culture));
 
         // what needs a look: updates waiting, servers down that should run
         _attention.Children.Clear();

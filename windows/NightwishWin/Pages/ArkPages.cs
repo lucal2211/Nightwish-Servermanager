@@ -77,7 +77,7 @@ public sealed class HistoryPage : UserControl, IPage
             if (!_hidden.Contains(name)) series.Add(new(name, color, pts));
         }
         _chart.Data = series;
-        _peak.Text = peak.Value > 0 ? Loc.L($"Peak: {peak.Value:0} players on {peak.Name} ({peak.Time:g})", $"Höchststand: {peak.Value:0} Spieler auf {peak.Name} ({peak.Time:g})") : "";
+        _peak.Text = peak.Value > 0 ? Loc.L($"Peak: {peak.Value:0} players on {peak.Name} ({peak.Time.ToString("g", Loc.Culture)})", $"Höchststand: {peak.Value:0} Spieler auf {peak.Name} ({peak.Time.ToString("g", Loc.Culture)})") : "";
     }
 }
 

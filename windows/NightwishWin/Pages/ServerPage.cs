@@ -104,7 +104,7 @@ public sealed class ServerPage : UserControl, IPage
         if (_s.Online) Info("\uE716", Loc.L("Players", "Spieler"), _s.PlayersText);
         if (_s.Detail.Length > 0) Info("\uE707", _s.IsArk ? Loc.L("Map · Port", "Karte · Port") : Loc.L("Details · Port", "Details · Port"), _s.Detail);
         if (_s.Version.Length > 0) Info("\uE946", "Version", _s.Version + (_s.UpdateStatus == "update" ? Loc.L("  ·  update available", "  ·  Update verfügbar") : _s.UpdateStatus == "neustart" ? Loc.L("  ·  update installed, restart needed", "  ·  Update installiert, Neustart nötig") : ""));
-        if (_s.Online && _s.Since is DateTime since) Info("\uE823", Loc.L("Running for", "Läuft seit"), $"{Format.Uptime(since)}  ({since:g})");
+        if (_s.Online && _s.Since is DateTime since) Info("\uE823", Loc.L("Running for", "Läuft seit"), $"{Format.Uptime(since)}  ({since.ToString("g", Loc.Culture)})");
         if (_s.Online && _s.RamGB is double ram) Info("\uE964", Loc.L("Load", "Last"), $"CPU {_s.Cpu ?? 0:0} % · RAM {ram:0.#} GB");
         if (_s.Wanted.Length > 0)
             Info("\uE9F5", Loc.L("Kept by the Servermanager", "Vom Servermanager gehalten"),

@@ -197,7 +197,7 @@ public sealed class UsersPage : UserControl, IPage
         var admin = new CheckBox { Content = Loc.L("Administrator (everything)", "Administrator (alles)"), IsChecked = rights.Contains("admin"), Margin = new Thickness(0, 6, 0, 10) };
         body.Children.Add(active);
         body.Children.Add(admin);
-        if (J.Date(u["letzterLogin"]) is DateTime last) body.Children.Add(Ui.Caption(Loc.L("Last sign-in: ", "Letzte Anmeldung: ") + last.ToString("g")));
+        if (J.Date(u["letzterLogin"]) is DateTime last) body.Children.Add(Ui.Caption(Loc.L("Last sign-in: ", "Letzte Anmeldung: ") + last.ToString("g", Loc.Culture)));
         if (J.Str(u["startPw"]) is { Length: > 0 } sp) body.Children.Add(new TextBox { Text = Loc.L("Start password: ", "Startpasswort: ") + sp, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Margin = new Thickness(0, 4, 0, 0) });
 
         var grid = new Grid { Margin = new Thickness(0, 10, 0, 0) };

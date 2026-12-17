@@ -22,6 +22,11 @@ public static class Loc
         }
     }
 
+    private static readonly CultureInfo Original = CultureInfo.CurrentCulture;
+
+    /// <summary>Culture for dates: the Windows one if it matches the chosen language, else de-DE / en-US.</summary>
+    public static CultureInfo Culture => (Original.TwoLetterISOLanguageName == "de") == German ? Original : new CultureInfo(German ? "de-DE" : "en-US");
+
     public static string L(string en, string de) => German ? de : en;
 }
 

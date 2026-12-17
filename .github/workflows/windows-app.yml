@@ -1,0 +1,124 @@
+name: Windows app
+
+# Builds the native Windows app (WPF, .NET 10, self-contained single file) and its installer.
+# - every push to windows/**: build, self-test against a freshly started Servermanager, demo screenshots
+# - tags v*.*.*: the installer is attached to the release that release.yml creates
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "Monitor/**"
+      - ".github/workflows/windows-app.yml"
+    tags: ["v*.*.*"]
+  pull_request:
+    paths: ["windows/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME.TrimStart("v") } else { (Get-Content Monitor/version.txt -Raw).Trim() }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build (self-contained, single file)
+        shell: pwsh
+        run: |
+          dotnet publish windows/NightwishWin/NightwishWin.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+            -p:Version=${{ steps.v.outputs.version }} -o publish -nologo
+          Get-ChildItem publish
+
+      - name: Self-test against a real Servermanager
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          # an empty Servermanager from this repo on port 8095, with one ARK server that is not installed
+          $base = "$env:RUNNER_TEMP\nwtest"; New-Item -ItemType Directory -Force "$base\Server\ARK\CiIsland" | Out-Null
+          Copy-Item Monitor "$base\Monitor" -Recurse
+          New-Item -ItemType Directory -Force "$base\Monitor\daten" | Out-Null
+          $pw = [guid]::NewGuid().ToString("N"); Set-Content "$base\pw.txt" $pw -NoNewline
+          $sha = [Security.Cryptography.SHA256]::Create(); $hash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($pw)) | ForEach-Object { $_.ToString("x2") })
+          @{ Port = 8095; AbfrageSekunden = 15; Benutzer = "citest"; PasswortHash = $hash; Registrierung = "aus"; ZusatzAdressen = @()
+             BackupOrdner = "$base\Backups"; ServerOrdner = "$base\Server"; ArkOrdner = "$base\Server\ARK"; SteamCmd = "$base\steamcmd\steamcmd.exe" } |
+            ConvertTo-Json | Set-Content "$base\Monitor\config.json" -Encoding UTF8
+          ConvertTo-Json -InputObject @(@{ Name = "CiIsland"; ServerPath = "$base\Server\ARK\CiIsland"; IsSelected = $false }) | Set-Content "$base\Monitor\daten\eigene_server.json" -Encoding UTF8
+          Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$base\Monitor\monitor.ps1`"" -WindowStyle Hidden
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest http://localhost:8095/api/info -UseBasicParsing -TimeoutSec 5 | Out-Null; break } catch { Start-Sleep 2 } }
+          $p = Start-Process publish\NightwishServermanager.exe -ArgumentList "--selftest http://localhost:8095 citest `"$base\pw.txt`" --out `"$PWD\selftest.txt`"" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "self-test hangs" }
+          Get-Content selftest.txt
+          if (-not (Select-String selftest.txt -Pattern "RESULT: all checks passed" -Quiet)) { throw "self-test failed" }
+
+      - name: Demo screenshots
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          function Shoot($name, [string[]]$extra) {
+            $a = @("--demo", "--lang", "de", "--shot", $name, "--out", "`"$PWD\shots`"") + $extra
+            $p = Start-Process publish\NightwishServermanager.exe -ArgumentList $a -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "$name hangs" }
+          }
+          Shoot dashboard-hell @("--page", "dashboard", "--theme", "light")
+          Shoot ark-hell @("--page", "ark", "--theme", "light")
+          Shoot ark-dunkel @("--page", "ark", "--theme", "dark")
+          Shoot server-dunkel @("--open", "ark:TheIsland", "--theme", "dark")
+          Shoot server-hell @("--open", "ark:Extinction", "--theme", "light")
+          Shoot minecraft-hell @("--page", "minecraft", "--theme", "light")
+          Shoot verlauf-dunkel @("--page", "ark:history", "--theme", "dark")
+          Shoot spieler-hell @("--page", "ark:players", "--theme", "light")
+          Shoot einstellungen-hell @("--page", "settings", "--theme", "light")
+          Get-ChildItem shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: |
+            shots/
+            selftest.txt
+          if-no-files-found: ignore
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress | Out-Null
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=${{ steps.v.outputs.version }}" "/DSourceDir=$PWD\publish" windows\setup\app.iss
+          if ($LASTEXITCODE) { throw "ISCC failed" }
+          Get-ChildItem release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightwishServermanager-WindowsApp
+          path: release/NightwishServermanager-WindowsApp-Setup.exe
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # release.yml creates the release; wait for it
+          for ($i = 0; $i -lt 40; $i++) { gh release view $env:GITHUB_REF_NAME *> $null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 30 }
+          gh release upload $env:GITHUB_REF_NAME release/NightwishServermanager-WindowsApp-Setup.exe --clobber

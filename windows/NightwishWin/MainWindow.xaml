@@ -1,0 +1,81 @@
+<Window x:Class="NightwishWin.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Nightwish Servermanager"
+        Width="1240" Height="780" MinWidth="920" MinHeight="560"
+        Icon="pack://application:,,,/Assets/app.ico"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid x:Name="MainArea">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="256" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar, like the navigation pane in Windows Settings -->
+            <DockPanel Grid.Column="0" Margin="6,10,0,10">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,4,12,16">
+                    <Image Source="pack://application:,,,/Assets/emblem.png" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Nightwish" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Text="Servermanager" Style="{StaticResource Caption}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Grid DockPanel.Dock="Bottom" Margin="8,8,8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource BrandGold}">
+                        <TextBlock x:Name="AvatarText" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#071D2A" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="AccountName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="AccountRole" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="2" x:Name="SettingsButton" Click="Settings_Click" Padding="8,6" ToolTip="Einstellungen">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" />
+                    </Button>
+                </Grid>
+
+                <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_SelectionChanged"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+            </DockPanel>
+
+            <!-- Page area -->
+            <Border Grid.Column="1" Margin="8,8,8,8" CornerRadius="8" BorderThickness="1"
+                    Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                <Grid Margin="28,18,28,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel LastChildFill="True">
+                        <Button x:Name="BackButton" DockPanel.Dock="Left" Click="Back_Click" Padding="8,6" Margin="0,0,12,0"
+                                VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE72B;" />
+                        </Button>
+                        <ContentControl x:Name="ToolbarHost" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <ContentControl x:Name="PageHost" Grid.Row="1" Margin="0,16,0,0" Focusable="False" />
+
+                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                        <TextBlock x:Name="UpdatedText" DockPanel.Dock="Right" Style="{StaticResource Caption}" />
+                        <TextBlock x:Name="ErrorText" Foreground="{StaticResource StatusError}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <ContentControl x:Name="LoginHost" Visibility="Collapsed" />
+    </Grid>
+</Window>

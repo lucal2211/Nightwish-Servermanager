@@ -113,7 +113,8 @@ public sealed class DashboardPage : UserControl, IPage
         var items = new List<(string Kind, string Text, GameServer S)>();
         foreach (var x in s)
         {
-            if (!x.Online && x.Wanted == "an" && x.StatusKind == "off") items.Add(("error", Loc.L($"{x.Name} should be running but is off", $"{x.Name} sollte laufen, ist aber aus"), x));
+            if (x.Maintenance) items.Add(("busy", Loc.L($"{x.Name} is in maintenance mode", $"{x.Name} ist im Wartungsmodus"), x));
+            else if (!x.Online && x.Wanted == "an" && x.StatusKind == "off") items.Add(("error", Loc.L($"{x.Name} should be running but is off", $"{x.Name} sollte laufen, ist aber aus"), x));
             else if (x.UpdateAvailable) items.Add(("busy", x.UpdateStatus == "neustart"
                 ? Loc.L($"{x.Name}: update installed, takes effect after a restart", $"{x.Name}: Update installiert, wirkt nach einem Neustart")
                 : Loc.L($"{x.Name}: a game update is available", $"{x.Name}: ein Spiel-Update ist verfügbar"), x));

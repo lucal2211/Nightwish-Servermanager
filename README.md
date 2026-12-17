@@ -42,6 +42,10 @@ by Lucania
 - Action log: who started, stopped or changed what and when
 - Two-factor sign-in (TOTP, any authenticator app)
 - Port check: is the server listening, is the Windows firewall open, create the rule with one click
+- Weekly report (can be switched on or off): player hours, peaks, busiest hour, online time, crashes, hangs and updates of all servers, optionally sent to Discord (Pro)
+- Maintenance mode per server: in-game message, status page shows "Maintenance", crash restart and hang detection pause
+- RAM restart per server: restarts a server that uses more memory than its limit, right away when nobody is online, otherwise at night with a warning
+- Player history and previous players for every game, not just ARK
 
 ## Apps
 

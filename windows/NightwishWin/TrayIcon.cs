@@ -145,7 +145,7 @@ public sealed class ServerWatcher
             foreach (var s in now.Values)
             {
                 if (!_last.TryGetValue(s.Id, out var before)) continue;
-                if (before.Online && !s.Online && s.Wanted == "an" && _model.Settings.NotifyServerDown)
+                if (before.Online && !s.Online && s.Wanted == "an" && !s.Maintenance && _model.Settings.NotifyServerDown)
                     _tray.Notify(Loc.L($"{s.Name} is down", $"{s.Name} ist ausgefallen"),
                                  Loc.L($"{Games.Short(s.Game)} server stopped unexpectedly. The Servermanager restarts it automatically.",
                                        $"{Games.Short(s.Game)}-Server wurde unerwartet beendet. Der Servermanager startet ihn automatisch neu."),

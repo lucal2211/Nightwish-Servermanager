@@ -69,6 +69,8 @@ public sealed record GameServer
     public string Wanted { get; init; } = "";
     public double? Cpu { get; init; }
     public double? RamGB { get; init; }
+    /// <summary>Maintenance mode: crash restarts, hang detection and RAM restarts are paused on the server.</summary>
+    public bool Maintenance { get; init; }
 
     public bool IsArk => Game == "ark";
 
@@ -79,12 +81,13 @@ public sealed record GameServer
         get
         {
             if (Phase is "startet" or "stoppt" or "update") return PhaseText(Phase);
+            if (Maintenance) return Loc.L("Maintenance", "Wartung");
             return Online ? Loc.L("Online", "Online") : Loc.L("Off", "Aus");
         }
     }
 
     /// <summary>"ok", "busy", "off" — for the status dot.</summary>
-    public string StatusKind => !Online ? (Phase is "startet" or "stoppt" or "update" ? "busy" : "off") : (Phase is "startet" or "stoppt" or "update" ? "busy" : "ok");
+    public string StatusKind => Maintenance ? "busy" : !Online ? (Phase is "startet" or "stoppt" or "update" ? "busy" : "off") : (Phase is "startet" or "stoppt" or "update" ? "busy" : "ok");
 
     public string PlayersText => Online ? (MaxPlayers is int m ? $"{Players} / {m}" : Players.ToString()) : "–";
 
@@ -112,7 +115,7 @@ public sealed record GameServer
             Id = "ark:" + name, Game = "ark", Key = name, Name = name, Online = online, Responding = J.Bool(d["rcon"]),
             Players = J.Int(d["anzahl"]) ?? 0, MaxPlayers = J.Int(d["max"]), Map = J.Str(d["map"]), Port = J.Str(d["port"]),
             Since = online ? J.Date(d["seit"]) : null, Version = J.Str(d["version"]), UpdateStatus = J.Str(d["updateStatus"]),
-            Wanted = J.Str(d["soll"]), Cpu = J.Dbl(d["cpu"]), RamGB = J.Dbl(d["ramGB"]),
+            Wanted = J.Str(d["soll"]), Cpu = J.Dbl(d["cpu"]), RamGB = J.Dbl(d["ramGB"]), Maintenance = J.Bool(d["wartung"]),
         };
     }
 
@@ -126,7 +129,7 @@ public sealed record GameServer
             Id = id, Game = game, Key = id, Name = J.Str(d["name"]), Online = online, Responding = J.Bool(d["rcon"]),
             Phase = J.Str(d["phase"]), Players = online ? players : 0, MaxPlayers = J.Int(d["max"]), Map = J.Str(d["karte"]),
             Port = J.Str(d["port"]), Since = online ? J.Date(d["seit"]) : null, Version = J.Str(d["version"]), Wanted = J.Str(d["soll"]),
-            Cpu = J.Dbl(d["cpu"]), RamGB = J.Dbl(d["ramGB"]),
+            Cpu = J.Dbl(d["cpu"]), RamGB = J.Dbl(d["ramGB"]), Maintenance = J.Bool(d["wartung"]),
         };
     }
 }

@@ -198,7 +198,7 @@ function Invoke-SpielAufsicht {
                 } catch {
                     $l.rconOk = $false
                     $grenzeMin = if ([int]$s.haenger -gt 0) { [int]$s.haenger } else { 5 }
-                    if ($l.letzteAntwort -and ($jetzt - $l.letzteAntwort).TotalMinutes -ge $grenzeMin -and $s.soll -eq "an") {
+                    if ($l.letzteAntwort -and ($jetzt - $l.letzteAntwort).TotalMinutes -ge $grenzeMin -and $s.soll -eq "an" -and -not (Test-Wartung $s.id)) {
                         Write-Log "Spiel-Haenger: $($s.name) antwortet seit $grenzeMin min nicht -> Neustart"; $l.meldung = "Hänger erkannt um $($jetzt.ToString('HH:mm')), neu gestartet"
                         Stop-Process -Id $proz.ProcessId -Force -ErrorAction SilentlyContinue; try { Wait-Process -Id $proz.ProcessId -Timeout 30 -ErrorAction Stop } catch {}; $proz = $null; $l.letzteAntwort = $null
                     }
@@ -208,7 +208,7 @@ function Invoke-SpielAufsicht {
             # CPU-Kerne nach dem Start setzen
             if ($proz -and $s.kerne -and $l.kerneAb -and $jetzt -ge $l.kerneAb) { try { $m = ConvertTo-KernMaske $s.kerne; $gp = Get-Process -Id $proz.ProcessId; if ([long]$gp.ProcessorAffinity -ne $m) { $gp.ProcessorAffinity = [IntPtr]$m } } catch {} }
             # Absturz / Autostart nach Root-Neustart
-            if ($s.soll -eq "an" -and -not $l.phase -and -not $proz) {
+            if ($s.soll -eq "an" -and -not $l.phase -and -not $proz -and -not (Test-Wartung $s.id)) {
                 if (-not $l.einmalGesehen -and $BootStart -and -not $s.autostart -and -not $l.wiederanlauf) { $l.einmalGesehen = $true; Set-Wert $s "soll" "aus"; Save-Spiele; Write-Log "Spiel-Autostart: $($s.name) bleibt aus (Autostart aus)"; continue }
                 $abstand = if ([int]$K.StartAbstandSekunden -gt 0) { [int]$K.StartAbstandSekunden } else { 60 }
                 if ($script:LetzterAutoStart -and ($jetzt - $script:LetzterAutoStart).TotalSeconds -lt $abstand) { continue }
@@ -458,7 +458,7 @@ function Get-SpielStatus($s) {
     $l = Get-SpielLauf $s.id
     if (-not $l.geprueft) { $l.geprueft = $true; $p0 = Get-SpielProzess $s; $l.online = [bool]$p0; if ($p0) { $l.pid = $p0.ProcessId; $l.seit = $p0.CreationDate; $l.ramGB = [math]::Round($p0.WorkingSetSize / 1GB, 1) } }
     [ordered]@{ id = $s.id; spiel = $s.spiel; name = $s.name; pfad = $s.pfad; online = $l.online; rcon = $l.rconOk; phase = $l.phase; meldung = $l.meldung
-        spieler = @($l.spieler); max = $l.max; ramGB = $l.ramGB; seit = $(if ($l.seit) { $l.seit.ToString("s") } else { $null }); pid = $l.pid; soll = $s.soll
+        spieler = @($l.spieler); max = $l.max; ramGB = $l.ramGB; seit = $(if ($l.seit) { $l.seit.ToString("s") } else { $null }); pid = $l.pid; soll = $s.soll; wartung = (Test-Wartung $s.id)
         autostart = [bool]$s.autostart; neustartAn = [bool]$s.neustartAn; neustartZeit = $s.neustartZeit; backupAn = [bool]$s.backupAn; backupStunden = $s.backupStunden; backupBehalten = $s.backupBehalten
         backupVorNeustart = [bool]$s.backupVorNeustart; kerne = $s.kerne; haenger = $s.haenger; letztesBackup = $s.letztesBackup; backupOrdner = (Get-SpielBackupOrdner $s)
         spielerDetails = @($l.spielerDetails | Where-Object { $_ }); version = $l.version; karte = $l.karte; webUrl = $(if ($s.spiel -eq "fs25") { Get-FsWebUrl $s } else { $null }); updateLaeuft = [bool]($l.updateProz -and -not $l.updateProz.HasExited); updateFortschritt = $l.updateFortschritt
@@ -486,7 +486,7 @@ function Invoke-SpielApi($ctx, $pfad, $ich, $darf, $q) {
     $s = Get-SpielServer $id; if (-not $s) { Send-Text $ctx 404 "Server nicht gefunden"; return }
     if (-not $darf[$s.spiel]) { Send-Text $ctx 403 "Keine Berechtigung für $($s.spiel)"; return }; Set-DarfSpiel $darf $s.spiel
     $l = Get-SpielLauf $s.id
-    if ($pfad -in "/api/spiel/befehle", "/api/spiel/wipe", "/api/spiel/workshop") { try { Invoke-SpielZusatzApi $ctx $pfad $s $b $post $ich $darf } catch { Send-Text $ctx 400 $_.Exception.Message }; return }
+    if ($pfad -in "/api/spiel/befehle", "/api/spiel/wipe", "/api/spiel/workshop", "/api/spiel/verlauf", "/api/spiel/bekannte") { try { Invoke-SpielZusatzApi $ctx $pfad $s $b $post $ich $darf } catch { Send-Text $ctx 400 $_.Exception.Message }; return }
     switch ($pfad) {
         "/api/spiel/steuerung" {
             if (-not $darf.steuern) { Send-Text $ctx 403 "Keine Berechtigung"; return }

@@ -745,7 +745,7 @@ function Invoke-EigeneVerwaltung {
                 if ($gp -and [long]$gp.ProcessorAffinity -ne $soll) { $gp.ProcessorAffinity = [IntPtr]$soll }
             }
             # Haenger-Erkennung (wie "Zombie Detection" im Manager): Prozess laeuft, antwortet aber nicht mehr per RCON
-            if ($proz -and -not $v.phase -and $v.soll -eq "an" -and $i.Profil.ZombieDetectionEnabled -ne $false) {
+            if ($proz -and -not $v.phase -and $v.soll -eq "an" -and $i.Profil.ZombieDetectionEnabled -ne $false -and -not (Test-Wartung "ark:$name")) {
                 if (-not $v.letzteAntwort) { $v.letzteAntwort = Get-Date }
                 if (-not $v.letztePruefung -or ((Get-Date) - $v.letztePruefung).TotalSeconds -ge 30) {
                     $v.letztePruefung = Get-Date
@@ -763,7 +763,7 @@ function Invoke-EigeneVerwaltung {
             # Absturzerkennung / Autostart: soll laufen, laeuft aber nicht -> neu starten (hoechstens 3x in 30 min).
             # Gestaffelt: zwischen zwei automatischen Starts liegen mindestens StartAbstandSekunden (Standard 60),
             # damit nach einem Neustart des Root-Servers nicht alle Server gleichzeitig hochfahren.
-            if ($v.soll -eq "an" -and -not $v.phase -and -not $proz) {
+            if ($v.soll -eq "an" -and -not $v.phase -and -not $proz -and -not (Test-Wartung "ark:$name")) {
                 $abstand = if ([int]$K.StartAbstandSekunden -gt 0) { [int]$K.StartAbstandSekunden } else { 60 }
                 if ($script:LetzterAutoStart -and ((Get-Date) - $script:LetzterAutoStart).TotalSeconds -lt $abstand) { if (-not $v.meldung) { $v.meldung = "wartet auf Autostart (gestaffelt)" }; continue }
                 $grund = if (-not $v.einmalGesehen -and $BootStart) { "Autostart nach Root-Neustart" } else { "Absturz" }
@@ -797,7 +797,7 @@ function Get-VerwaltungsStatus {
                 $fort = "{0} {1:N1} % ({2:N1} von {3:N1} GB)" -f $(if ($art) { $art } else { $Matches[1].Trim() }), [double]$Matches[2], ([double]$Matches[3] / 1GB), ([double]$Matches[4] / 1GB)
             } elseif ($zl) { $fort = "$zl".Trim() }
         }
-        $aus[$n] = @{ letztesWeltBackup = $(if ($BackupStand["welt|$n"]) { $BackupStand["welt|$n"].ToString("s") }); letztesConfigBackup = $(if ($BackupStand["config|$n"]) { $BackupStand["config|$n"].ToString("s") }); backupLaeuft = [bool]($script:BackupJob -and $script:BackupJob.name -eq $n); fortschritt = $fort; updateWartet = [bool]$v.updateWartet; inSchlange = ($UpdateSchlange -contains $n); updateLaeuft = [bool]($script:UpdateLauf -and $script:UpdateLauf.name -eq $n); steamBuild = $SteamInfo.build; steamGeprueft = $(if ($SteamInfo.zeit) { $SteamInfo.zeit.ToString("s") } else { $null }); soll = $v.soll; haenger = [int]$v.haenger; letzteAntwort = $(if ($v.letzteAntwort) { $v.letzteAntwort.ToString("s") } else { $null }); kerne = [string]$v.kerne; threads = [Environment]::ProcessorCount; phase = $v.phase; meldung = $v.meldung
+        $aus[$n] = @{ letztesWeltBackup = $(if ($BackupStand["welt|$n"]) { $BackupStand["welt|$n"].ToString("s") }); letztesConfigBackup = $(if ($BackupStand["config|$n"]) { $BackupStand["config|$n"].ToString("s") }); backupLaeuft = [bool]($script:BackupJob -and $script:BackupJob.name -eq $n); fortschritt = $fort; updateWartet = [bool]$v.updateWartet; inSchlange = ($UpdateSchlange -contains $n); updateLaeuft = [bool]($script:UpdateLauf -and $script:UpdateLauf.name -eq $n); steamBuild = $SteamInfo.build; steamGeprueft = $(if ($SteamInfo.zeit) { $SteamInfo.zeit.ToString("s") } else { $null }); soll = $v.soll; haenger = [int]$v.haenger; letzteAntwort = $(if ($v.letzteAntwort) { $v.letzteAntwort.ToString("s") } else { $null }); kerne = [string]$v.kerne; threads = [Environment]::ProcessorCount; phase = $v.phase; meldung = $v.meldung; wartung = (Test-Wartung "ark:$n")
             stoppIn = if ($v.phase -eq "stoppt") { [math]::Max(0, [math]::Ceiling(($v.stoppZeit - (Get-Date)).TotalMinutes)) } else { $null } } }
     $aus
 }
@@ -885,7 +885,7 @@ function Invoke-Abfrage {
         }
         $st.spieler = @($st.spieler | ForEach-Object { @{ name = $_.name; id = $_.id; seit = $alt[$_.id].Seit.ToString("s") } })
         $st.anzahl = $st.spieler.Count
-        if ($Verwaltet[$s.Name]) { $st.soll = [string]$Verwaltet[$s.Name].soll }   # fuer die Apps: geplant aus oder an
+        if ($Verwaltet[$s.Name]) { $st.soll = [string]$Verwaltet[$s.Name].soll }; $st.wartung = Test-Wartung "ark:$($s.Name)"   # fuer die Apps: geplant aus oder an
         $Status[$s.Name] = $st
         $zeilen += "{0:yyyy-MM-dd HH:mm};{1};{2};{3}" -f $jetzt, $s.Name, $st.anzahl, [int]$st.online
     }
@@ -1693,7 +1693,7 @@ try {
             try { Update-System } catch { Write-Log "System-Werte-Fehler: $($_.Exception.Message)" }
             $sysNaechste = (Get-Date).AddSeconds(10)
         }
-        if ((Get-Date) -ge $verwNaechste) { Invoke-EigeneVerwaltung; try { Invoke-Updates } catch { Write-Log "Update-Fehler: $($_.Exception.Message)" }; try { Invoke-Backups } catch { Write-Log "Backup-Fehler: $($_.Exception.Message)" }; try { Invoke-Neustartplan } catch { Write-Log "Neustartplan-Fehler: $($_.Exception.Message)" }; try { Invoke-SpielAufsicht } catch { Write-Log "Spiel-Aufsicht-Fehler: $($_.Exception.Message)" }; try { Invoke-ManagerAufsicht } catch { Write-Log "Aufsicht-Fehler: $($_.Exception.Message)" }; $verwNaechste = (Get-Date).AddSeconds(10) }
+        if ((Get-Date) -ge $verwNaechste) { Invoke-EigeneVerwaltung; try { Invoke-Updates } catch { Write-Log "Update-Fehler: $($_.Exception.Message)" }; try { Invoke-Backups } catch { Write-Log "Backup-Fehler: $($_.Exception.Message)" }; try { Invoke-Neustartplan } catch { Write-Log "Neustartplan-Fehler: $($_.Exception.Message)" }; try { Invoke-SpielAufsicht } catch { Write-Log "Spiel-Aufsicht-Fehler: $($_.Exception.Message)" }; try { Invoke-ManagerAufsicht } catch { Write-Log "Aufsicht-Fehler: $($_.Exception.Message)" }; try { Invoke-FunktionenAufsicht } catch { Write-Log "Funktionen-Aufsicht-Fehler: $($_.Exception.Message)" }; $verwNaechste = (Get-Date).AddSeconds(10) }
         if ((Get-Date) -ge $aufraeumen) { Remove-AlteDaten; $aufraeumen = (Get-Date).AddHours(12) }
         if ($aufgabe.Wait(500)) {
             $ctx = $aufgabe.Result

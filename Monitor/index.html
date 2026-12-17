@@ -165,6 +165,8 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
   <button data-seite="spiel-conan" data-recht="conan">Conan Exiles</button>
   <button data-seite="spiel-rust" data-recht="rust">Rust</button>
   <button data-seite="rechner" data-recht="admin" data-pro="1">Rechner</button>
+  <button data-seite="bericht" data-recht="admin">Wochenbericht</button>
+  <button data-seite="pflege" data-recht="admin">Wartung &amp; RAM</button>
   <button data-seite="benutzer" data-recht="admin">Einstellungen <span id="offen" class="badge rot versteckt"></span></button>
   <div class="ark-sub versteckt" id="arkSub">
     <button data-seite="uebersicht" data-recht="ark">Übersicht</button>
@@ -195,6 +197,8 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
   <section id="spiel-conan" class="versteckt"></section>
   <section id="spiel-rust" class="versteckt"></section>
   <section id="rechner" class="versteckt"></section>
+  <section id="bericht" class="versteckt"></section>
+  <section id="pflege" class="versteckt"></section>
 
   <section id="verlauf" class="versteckt">
     <div class="panel">
@@ -660,6 +664,8 @@ document.querySelectorAll("nav button[data-seite]").forEach(b => b.onclick = () 
   if (b.dataset.seite === "spieler") ladeSpieler();
   if (b.dataset.seite === "benutzer") { if (ich.pro) ladeBenutzer(); ladeEinstellungen(); }
   if (b.dataset.seite === "rechner") ladeRechner();
+  if (b.dataset.seite === "bericht") ladeBericht();
+  if (b.dataset.seite === "pflege") ladePflege();
   if (b.dataset.seite === "servereinst") ladeServerEinst();
   if (b.dataset.seite === "dashboard") ladeDashboard();
   if (b.dataset.seite.startsWith("spiel-")) ladeSpiel(b.dataset.seite.slice(6));
@@ -701,7 +707,7 @@ function zeigeServerEinst() {
         <button class="b" data-ve="saveworld" ${laeuft ? "" : "disabled"}>Welt speichern</button>
         <button class="b" data-ve="destroy" ${laeuft ? "" : "disabled"}>Wilddinos löschen</button>
         <button class="b" data-ve="update" ${v && (v.phase === "update" || v.updateWartet) ? "disabled" : ""}>Update</button>${v ? `<button class="b" data-ve="updatecheck">Auf Update prüfen</button><button class="b" data-ve="validate" ${v.phase === "update" || v.updateWartet ? "disabled" : ""} title="SteamCMD prüft alle Serverdateien und lädt fehlende oder kaputte neu (validate)">Dateien prüfen</button>` : ""}</div>` : ""}
-      ${smZ("Absturzerkennung", v ? (v.soll === "an" ? "an (Monitor startet neu)" : "aus (Server soll aus sein)") : (w.ZombieDetectionEnabled ? "an (Manager)" : "aus"))}
+      ${smZ("Absturzerkennung", v && v.wartung ? `<span style="color:var(--amber)">pausiert (Wartungsmodus)</span>` : v ? (v.soll === "an" ? "an (Monitor startet neu)" : "aus (Server soll aus sein)") : (w.ZombieDetectionEnabled ? "an (Manager)" : "aus"))}
       ${v ? `<label class="sm-chk" style="cursor:pointer;margin:4px 0"><input type="checkbox" id="smAutostart" ${w.AutoStartServer ? "checked" : ""} ${darf("servermanager") ? "" : "disabled"}> Autostart nach Neustart des Root-Servers</label>` : smZ("Autostart (Manager)", w.AutoStartServer ? "an" : "aus")}
       ${v ? smZ("Hänger-Erkennung", (w.ZombieDetectionEnabled === false ? "aus (im Profil)" : `nach <input id="smHaenger" value="${v.haenger || 5}" style="width:48px;padding:2px 5px"> min ohne Antwort ${darf("servermanager") ? `<button class="b" id="smHaengerOk" style="padding:2px 8px">OK</button>` : ""}`) + (v.letzteAntwort ? `<div class="klein">letzte Antwort ${zeit(v.letzteAntwort)}</div>` : "")) : ""}
       ${smZ("Spieler vor Stopp warnen", v ? "ja, frei wählbar" : `${seWert(w.ManualWarnPlayerTime)} min`)}
@@ -1288,6 +1294,8 @@ const GS_REITER = {
 // neue Steam-Spiele: gleiche Reiter, Mods (Steam-Workshop) nur bei Conan und Project Zomboid, Wipe-Planer bei Rust
 for (const sp of SD_SPIELE) GS_REITER[sp] = [["konsole","Konsole"],["spieler","Spieler"],["einstellungen","Einstellungen"],["zeitplan","Server Management"],["backups","Backups"]]
   .concat(["conan", "pz"].includes(sp) ? [["mods","Mods (Workshop)"]] : []).concat(sp === "valheim" ? [["mods","Mods (BepInEx)"]] : sp === "rust" ? [["mods","Plugins (Oxide)"]] : []).concat(sp === "rust" ? [["wipe","Wipe-Planer"]] : []).concat([["dateien","Dateien"],["logs","Logs"]]);
+// Verlauf der Spielerzahl wie bei ARK: Reiter gleich nach "Spieler"
+for (const sp of Object.keys(GS_REITER)) { const i = GS_REITER[sp].findIndex(x => x[0] === "spieler"); GS_REITER[sp].splice(i + 1, 0, ["verlauf", "Verlauf"]); }
 // Befehls-Konsole: welche Spiele Befehle annehmen (RCON bzw. HTTPS-API) und was als Beispiel im Feld steht
 const SD_KONSOLE = { rust: "RCON-Befehl, z. B. status, say Hallo, server.save, oxide.reload *", pz: "RCON-Befehl, z. B. players, servermsg \"Hallo\", save, help", conan: "RCON-Befehl, z. B. listplayers, broadcast Hallo, help",
   vrising: "RCON-Befehl, z. B. help, announce Hallo", satisfactory: "Server-Befehl über die API, z. B. FG.NetworkQuality 3" };
@@ -1308,7 +1316,7 @@ function zeigeSpiel(spiel) {
   const g = SPIELE.find(x => x.id === spiel), an = s.online;
   const phase = s.phase === "startet" ? "startet…" : s.phase === "stoppt" ? "stoppt (Spieler werden gewarnt)…" : s.phase === "beendet" ? "wird beendet…" : "";
   const zustand = !an ? `<span style="color:var(--red)">aus</span>` : s.rcon ? `<span style="color:var(--green)">läuft</span>` : `<span style="color:var(--amber)">startet / RCON antwortet nicht</span>`;
-  el.innerHTML = `<div class="sm-tabs">${gsDaten[spiel].map(x => `<button data-gsserver="${esc(x.id)}" data-gsspiel="${spiel}" class="${x.id === s.id ? "aktiv" : ""}"><span class="punkt ${x.online ? (x.rcon ? "an" : "warn") : "aus"}"></span>${esc(x.name)}</button>`).join("")}${darf("admin") ? `<button data-gsneu="1" style="margin-left:auto">+ Neuer Server</button>` : ""}</div>
+  el.innerHTML = `<div class="sm-tabs">${gsDaten[spiel].map(x => `<button data-gsserver="${esc(x.id)}" data-gsspiel="${spiel}" class="${x.id === s.id ? "aktiv" : ""}"><span class="punkt ${x.online ? (x.rcon ? "an" : "warn") : "aus"}"></span>${esc(x.name)}${x.wartung ? ` <span class="badge" style="background:#3a2f12;color:var(--amber)">Wartung</span>` : ""}</button>`).join("")}${darf("admin") ? `<button data-gsneu="1" style="margin-left:auto">+ Neuer Server</button>` : ""}</div>
   <div class="sm-kopf">
     <div class="panel sm-box"><h4>Installation · ${esc(g.name)}</h4>${smZ("Server", `<b>${esc(s.name)}</b>`)}${smZ("Ordner", esc(s.pfad))}${s.datenPfad ? smZ("Datenordner", esc(s.datenPfad)) : ""}${spiel === "minecraft" ? smZ("Loader", esc(((s.loader || "?") + " " + (s.mcVersion || "")).trim())) + smZ("Java", esc(s.java || "–")) : ""}${s.port ? smZ("Port", esc(s.port)) : ""}${smZ("Backup-Ordner", esc(s.backupOrdner))}
       ${s.installStatus ? `<div class="klein" style="color:var(--amber);margin-top:6px">${esc(s.installStatus)}</div>` : ""}${s.neuEinrichten ? `<div class="klein" style="color:var(--amber);margin-top:6px">Wird nach der SteamCMD-Installation eingerichtet…</div>` : ""}
@@ -1326,7 +1334,7 @@ function zeigeSpiel(spiel) {
         ${spiel === "fs25" ? `<button class="b" data-gs="webstart" ${s.webUrl ? "disabled" : ""}>Weboberfläche starten</button><button class="b" data-gs="webstop" ${s.webUrl && !an ? "" : "disabled"} title="${an ? "Erst das Spiel stoppen" : ""}">Weboberfläche stoppen</button>${s.webUrl ? `<a class="b" href="/fs25web/" target="_blank" rel="noopener" style="text-decoration:none">Weboberfläche öffnen</a>` : ""}` : ""}
         ${["palworld", "7d2d"].includes(spiel) || istSd(spiel) ? `<button class="b" data-gs="update" ${an || s.updateLaeuft ? "disabled" : ""} title="${an ? "Server zuerst stoppen" : "SteamCMD-Update"}">${s.updateLaeuft ? "Update läuft…" : "Update"}</button>` : ""}</div>` : ""}
       ${s.updateLaeuft ? `<div class="klein" style="color:var(--amber)">SteamCMD: ${esc(s.updateFortschritt || "läuft…")}</div>` : ""}
-      ${smZ("Absturzerkennung", s.soll === "an" ? "an (startet neu)" : "aus (Server soll aus sein)")}
+      ${smZ("Absturzerkennung", s.wartung ? `<span style="color:var(--amber)">pausiert (Wartungsmodus)</span>` : s.soll === "an" ? "an (startet neu)" : "aus (Server soll aus sein)")}
       ${smZ("Autostart nach Root-Neustart", s.autostart ? "an" : "aus")}
       ${smZ("Täglicher Neustart", s.neustartAn ? esc(s.neustartZeit) + " Uhr" : "aus")}
       ${s.meldung ? `<div class="fehler">${esc(s.meldung)}</div>` : ""}</div>
@@ -1336,7 +1344,18 @@ function zeigeSpiel(spiel) {
   <div class="panel"><div class="sm-sub">${GS_REITER[spiel].filter(([k]) => k !== "modsuche" || ich.pro).map(([k, t]) => `<button data-gsreiter="${k}" data-gsspiel="${spiel}" class="${k === gsReiter[spiel] ? "aktiv" : ""}">${t}</button>`).join("")}</div><div id="gsInhalt-${spiel}"></div></div>`;
   ladeGsReiter(spiel);
 }
-async function ladeGsReiter(spiel) {
+// Spieler-Reiter: unter der Online-Liste die bisherigen Spieler (wie die ARK-Spielerliste)
+async function ladeGsReiter(spiel) { await ladeGsReiterInnen(spiel); if (gsReiter[spiel] === "spieler" && darf("spieler")) gsBekannte(spiel); }
+async function gsBekannte(spiel) {
+  const el = $("#gsInhalt-" + spiel), s = gsServer(spiel); if (!el || !s) return;
+  let d; try { d = await api(`api/spiel/bekannte?id=${encodeURIComponent(s.id)}`); } catch (e) { return; }
+  if (gsReiter[spiel] !== "spieler" || !el.isConnected) return; const alt = el.querySelector(".gs-bekannte"); if (alt) alt.remove();
+  const box = document.createElement("div"); box.className = "gs-bekannte"; box.style.marginTop = "12px";
+  box.innerHTML = smGrp(`Bisherige Spieler (${d.liste.length})`, d.liste.length ? `<table><thead><tr><th>Name</th><th>Zuletzt gesehen</th><th>Spielzeit</th><th>Erstmals</th></tr></thead>${d.liste.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(zeit(x.zuletzt))}</td><td>${esc(x.stunden)} h</td><td>${esc(zeit(x.erst))}</td></tr>`).join("")}</table>`
+    : `<div class="klein">${["valheim", "enshrouded", "satisfactory", "vrising"].includes(spiel) ? "Dieses Spiel meldet nur die Anzahl der Spieler, keine Namen." : "Noch niemand aufgezeichnet. Der Servermanager merkt sich ab dieser Version jeden Spieler, der online ist."}</div>`);
+  el.appendChild(box);
+}
+async function ladeGsReiterInnen(spiel) {
   const el = $("#gsInhalt-" + spiel), s = gsServer(spiel); if (!el || !s) return; const r = gsReiter[spiel];
   try {
     if (GS_NEU[r]) { await GS_NEU[r](spiel, el, s); return; }
@@ -1629,7 +1648,25 @@ function gsBefehleHtml(spiel, s) {
 }
 
 // ---------- Rust: Wipe-Planer ----------
-GS_NEU.wipe = async (spiel, el, s) => {
+let gsVerlaufH = 24;
+GS_NEU.verlauf = async (spiel, el, s) => {
+  const d = await api(`api/spiel/verlauf?id=${encU(s.id)}&stunden=${gsVerlaufH}`), pkt = (d.punkte || []).map(([t, c]) => [new Date(t).getTime(), c]);
+  const B = Math.max(600, el.clientWidth - 20), H = 260, L = 34, R = 10, O = 10, U = 24, ende = Date.now(), start = ende - gsVerlaufH * 3600e3;
+  const max = Math.max(4, ...pkt.map(p => p[1])), x = t => L + (t - start) / (ende - start) * (B - L - R), y = c => O + (1 - c / max) * (H - O - U);
+  let svg = `<svg width="${B}" height="${H}" viewBox="0 0 ${B} ${H}" style="font-size:11px;fill:var(--muted)">`;
+  const schritt = Math.max(1, Math.ceil(max / 5));
+  for (let c = 0; c <= max; c += schritt) svg += `<line x1="${L}" x2="${B - R}" y1="${y(c)}" y2="${y(c)}" stroke="#2a333d"/><text x="${L - 6}" y="${y(c) + 4}" text-anchor="end">${c}</text>`;
+  for (let i = 0; i <= 6; i++) { const t0 = start + (ende - start) * i / 6, dd = new Date(t0);
+    svg += `<text x="${x(t0)}" y="${H - 6}" text-anchor="middle">${gsVerlaufH <= 24 ? dd.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}) : dd.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit"})}</text>`; }
+  if (pkt.length > 1) { const p = pkt.map((q, i) => (i ? "L" : "M") + x(q[0]).toFixed(1) + "," + y(q[1]).toFixed(1)).join("");
+    svg += `<path d="${p}L${x(pkt.at(-1)[0])},${y(0)}L${x(pkt[0][0])},${y(0)}Z" fill="#58a6ff" opacity=".15"/><path d="${p}" fill="none" stroke="#58a6ff" stroke-width="1.8"/>`; }
+  svg += `</svg>`;
+  const spitze = pkt.length ? Math.max(...pkt.map(p => p[1])) : 0;
+  el.innerHTML = `<div class="panel"><div class="werkzeug"><select id="gsVerlaufH" style="padding:4px 6px">${[[6, "6 Stunden"], [24, "24 Stunden"], [72, "3 Tage"], [168, "7 Tage"], [720, "30 Tage"]].map(([h, t]) => `<option value="${h}" ${h === gsVerlaufH ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <span class="klein">Höchststand: <b>${spitze}</b> Spieler</span></div>
+    ${pkt.length > 1 ? `<div style="overflow-x:auto">${svg}</div>` : `<div class="klein">Noch keine Daten. Der Servermanager zeichnet die Spielerzahl jede Minute auf, sobald diese Version läuft.</div>`}</div>`;
+  $("#gsVerlaufH").onchange = e => { gsVerlaufH = +e.target.value; GS_NEU.verlauf(spiel, el, s); };
+};GS_NEU.wipe = async (spiel, el, s) => {
   if (!darf("servermanager")) { el.innerHTML = `<div class="klein">Dafür brauchst du das Recht „Verwalten“.</div>`; return; }
   const w = await api(`api/spiel/wipe?id=${encU(s.id)}`), p = w.wipe || {}, dis = darf("steuern") ? "" : "disabled";
   const TAGE = [[1, "Montag"], [2, "Dienstag"], [3, "Mittwoch"], [4, "Donnerstag"], [5, "Freitag"], [6, "Samstag"], [0, "Sonntag"]], tag = p.tag ?? 4;
@@ -1924,6 +1961,75 @@ document.addEventListener("click", async e => {
 });
 setInterval(() => { for (const sp of Object.keys(gsDaten)) { const sec = $("#spiel-" + sp); if (!sec || sec.classList.contains("versteckt")) continue; if ((gsDaten[sp] || []).some(x => x.umzug) && !["konsole", "spieler"].includes(gsReiter[sp])) ladeSpiel(sp); } }, 15000);
 
+// ---------- Wochenbericht (an/aus, Admin) ----------
+const WOCHENTAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+const SPIEL_NAME = id => id === "ark" ? "ARK" : ((typeof SPIELE !== "undefined" && SPIELE.find(x => x.id === id)) || {}).name || id;
+let berichtDatum = "";
+async function ladeBericht() {
+  const el = $("#bericht"); let d;
+  try { d = await api("api/wochenbericht" + (berichtDatum ? "?datum=" + encodeURIComponent(berichtDatum) : "")); } catch (e) { el.innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
+  const c = d.konfig, b = d.bericht;
+  let h = `<div class="panel"><div class="werkzeug"><b style="font-size:15px;margin-right:auto">Wochenbericht</b>
+    <label class="sm-chk" style="margin:0"><input type="checkbox" id="wbAn" ${c.an ? "checked" : ""}> eingeschaltet</label></div>
+    <div class="klein" style="margin-bottom:8px">Fasst die letzten 7 Tage zusammen: Spielerstunden, Höchststände, beliebteste Uhrzeit, Online-Zeit, Abstürze, Hänger und Updates aller Server (ARK und alle anderen Spiele). Ausgeschaltet wird nichts erstellt und nichts gesendet.</div>
+    ${c.an ? `<div class="sm-zeile" style="align-items:center"><span>Automatisch erstellen</span><span><select id="wbTag" style="padding:4px 6px">${WOCHENTAGE.map((w, i) => `<option value="${i}" ${i === c.tag ? "selected" : ""}>${w}</option>`).join("")}</select> um <input id="wbZeit" value="${esc(c.zeit)}" style="width:62px"> Uhr</span></div>
+    <label class="sm-chk"><input type="checkbox" id="wbDiscord" ${c.discord ? "checked" : ""} ${d.discordMoeglich ? "" : "disabled"}> auch an Discord senden${d.discordMoeglich ? "" : ` <span class="klein">(mit Pro und eingerichtetem Discord-Webhook)</span>`}</label>
+    <div class="sm-knoepfe" style="margin-top:8px"><button class="b primaer" id="wbSpeichern">Speichern</button><button class="b" id="wbJetzt">Jetzt erstellen${d.discordMoeglich && c.discord ? " und senden" : ""}</button>
+    ${d.gespeichert.length ? `<select id="wbAlt" style="padding:4px 6px;margin-left:auto"><option value="">Aktuelle 7 Tage</option>${d.gespeichert.map(x => `<option value="${esc(x)}" ${x === berichtDatum ? "selected" : ""}>Bericht vom ${esc(new Date(x).toLocaleDateString("de-DE"))}</option>`).join("")}</select>` : ""}</div>` : ""}</div>`;
+  if (c.an && b) {
+    const g = b.gesamt, kachel = (wert, text) => `<div class="panel" style="margin:0;padding:12px"><div style="font-size:22px;font-weight:600">${wert}</div><div class="klein">${text}</div></div>`;
+    h += `<div class="klein" style="margin:-6px 0 8px">Zeitraum: ${esc(zeit(b.von))} bis ${esc(zeit(b.bis))}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px">
+      ${kachel(esc(g.spielerStunden), "Spielerstunden")}${kachel(esc(g.spitze), "Höchststand gleichzeitig" + (g.spitzeZeit ? `<br>${esc(zeit(g.spitzeZeit))}` : ""))}
+      ${kachel(String(g.besteStunde).padStart(2, "0") + " Uhr", "meiste Spieler im Schnitt")}${kachel(esc(g.arkSpieler) + (g.arkNeu ? ` <span class="klein">(${esc(g.arkNeu)} neu)</span>` : ""), "ARK-Spieler in der Woche")}
+      ${kachel(`<span style="color:${g.abstuerze ? "var(--red)" : "inherit"}">${esc(g.abstuerze)}</span>`, "Abstürze / Autostarts")}${kachel(esc(g.haenger), "Hänger")}${kachel(esc(g.updates), "Updates")}</div>
+    <div class="panel"><h4 style="margin:0 0 8px">Spieler im Tagesverlauf (Durchschnitt aller Server)</h4>${berichtStunden(b.stunden)}</div>
+    <div class="panel"><table><thead><tr><th>Server</th><th>Spiel</th><th>Spielerstunden</th><th>Höchststand</th><th>Ø Spieler</th><th>Online</th><th>Abstürze</th><th>Hänger</th><th>Updates</th></tr></thead><tbody>
+      ${(b.server || []).map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(SPIEL_NAME(s.spiel))}</td><td>${esc(s.spielerStunden)}</td><td>${esc(s.spitze)}${s.spitzeZeit ? ` <span class="klein">${esc(zeit(s.spitzeZeit))}</span>` : ""}</td><td>${esc(s.schnitt)}</td><td>${esc(s.onlineStunden)} h</td><td style="${s.abstuerze ? "color:var(--red)" : ""}">${esc(s.abstuerze)}</td><td>${esc(s.haenger)}</td><td>${esc(s.updates)}${s.updateFehler ? ` <span style="color:var(--red)">(${esc(s.updateFehler)} fehlgeschlagen)</span>` : ""}</td></tr>`).join("") || `<tr><td colspan="9" class="klein">Noch keine Daten in diesem Zeitraum.</td></tr>`}</tbody></table></div>
+    ${(b.ereignisse || []).length ? `<div class="panel"><h4 style="margin:0 0 8px">Ereignisse</h4>${b.ereignisse.slice().reverse().map(e => `<div class="sm-zeile"><span>${esc(zeit(e.zeit))} · ${esc(e.server)}</span><span>${esc({ abstuerze: "Absturz / Autostart", haenger: "Hänger", updateFehler: "Update fehlgeschlagen", ramNeustarts: "RAM-Neustart" }[e.art] || e.art)}</span></div>`).join("")}</div>` : ""}`;
+  }
+  el.innerHTML = h;
+}
+function berichtStunden(w) {
+  const max = Math.max(1, ...w);
+  return `<div style="display:flex;align-items:flex-end;gap:3px;height:120px">${w.map((v, i) => `<div title="${String(i).padStart(2, "0")} Uhr: Ø ${v} Spieler" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="background:var(--accent);border-radius:3px 3px 0 0;height:${Math.max(v > 0 ? 2 : 0, v / max * 100)}%"></div></div>`).join("")}</div>
+    <div style="display:flex;gap:3px" class="klein">${w.map((_, i) => `<div style="flex:1;text-align:center">${i % 3 === 0 ? String(i).padStart(2, "0") : ""}</div>`).join("")}</div>`;
+}
+document.addEventListener("change", async e => {
+  if (e.target.id === "wbAn") { try { meldung((await post("api/wochenbericht", { an: e.target.checked })).meldung); } catch (err) { meldung(err.message, true); } ladeBericht(); }
+  if (e.target.id === "wbAlt") { berichtDatum = e.target.value; ladeBericht(); }
+});
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.id === "wbSpeichern") { try { meldung((await post("api/wochenbericht", { tag: Number($("#wbTag").value), zeit: $("#wbZeit").value.trim(), discord: $("#wbDiscord").checked })).meldung); } catch (err) { meldung(err.message, true); } ladeBericht(); }
+  if (t.id === "wbJetzt") { t.disabled = true; try { meldung((await post("api/wochenbericht", { aktion: "jetzt" })).meldung); berichtDatum = ""; } catch (err) { meldung(err.message, true); } ladeBericht(); }
+});
+
+// ---------- Wartung & RAM-Neustart je Server (Admin) ----------
+async function ladePflege() {
+  const el = $("#pflege"); let d;
+  try { d = await api("api/pflege"); } catch (e) { el.innerHTML = `<div class="panel fehler">${esc(e.message)}</div>`; return; }
+  el.innerHTML = `<div class="panel"><div class="werkzeug"><b style="font-size:15px;margin-right:auto">Wartung &amp; RAM-Neustart</b></div>
+    <div class="klein" style="margin-bottom:6px">Wartungsmodus: Die Spieler bekommen eine Nachricht im Spiel, die Statusseite zeigt „Wartung“. Solange er an ist, startet der Servermanager den Server nach einem Absturz nicht neu, die Hänger-Erkennung und der RAM-Neustart pausieren. So kannst du in Ruhe Mods, Einstellungen oder Dateien ändern und den Server stoppen und starten, wie du willst.</div>
+    <div class="klein" style="margin-bottom:10px">RAM-Neustart: Braucht ein Server mehr Arbeitsspeicher als die Grenze, startet ihn der Servermanager neu. Ist niemand online, sofort. Sind Spieler online, nur im Zeitfenster nachts, mit 15 Minuten Vorwarnung im Spiel. Höchstens alle 6 Stunden je Server, 0 = aus.</div>
+    <div class="sm-zeile" style="align-items:center"><span>Zeitfenster für Neustarts mit Spielern</span><span><input id="pfFenster" value="${esc(d.fenster)}" style="width:62px"> Uhr <button class="b" id="pfFensterOk" style="padding:2px 8px">OK</button></span></div></div>
+    <div class="panel"><table><thead><tr><th>Server</th><th>Spiel</th><th>Status</th><th>RAM jetzt</th><th>RAM-Neustart ab</th><th>Wartung</th></tr></thead><tbody>
+    ${d.server.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(SPIEL_NAME(s.spiel))}</td>
+      <td>${s.wartung ? `<span style="color:var(--amber)">Wartung</span> <span class="klein">seit ${esc(zeit(s.wartungSeit))}${s.wartungVon ? " · " + esc(s.wartungVon) : ""}</span>` : s.online ? `<span style="color:var(--green)">online</span> <span class="klein">${esc(s.spieler)} Spieler</span>` : `<span class="klein">aus</span>`}</td>
+      <td>${s.ramGB != null ? esc(s.ramGB) + " GB" : "–"}</td>
+      <td style="white-space:nowrap"><input data-pfram="${esc(s.key)}" value="${esc(s.ramGrenze || 0)}" style="width:56px"> GB <button class="b" data-pframok="${esc(s.key)}" style="padding:2px 8px">OK</button>${s.letzterRamNeustart ? `<div class="klein">zuletzt ${esc(zeit(s.letzterRamNeustart))}</div>` : ""}</td>
+      <td>${s.wartung ? `<button class="b" data-pfwartung="${esc(s.key)}" data-an="0">Beenden</button>` : `<button class="b" data-pfwartung="${esc(s.key)}" data-an="1" data-name="${esc(s.name)}">Starten…</button>`}</td></tr>`).join("") || `<tr><td colspan="6" class="klein">Noch keine Server.</td></tr>`}
+    </tbody></table></div>`;
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "pfFensterOk") { try { meldung((await post("api/pflege", { fenster: $("#pfFenster").value.trim() })).meldung); } catch (err) { meldung(err.message, true); } ladePflege(); }
+  if (t.dataset.pframok) { const inp = document.querySelector(`[data-pfram="${CSS.escape(t.dataset.pframok)}"]`); try { meldung((await post("api/pflege", { key: t.dataset.pframok, ramGB: Number(String(inp.value).replace(",", ".")) || 0 })).meldung); } catch (err) { meldung(err.message, true); } ladePflege(); }
+  if (t.dataset.pfwartung) { let text = "";
+    if (t.dataset.an === "1") { text = prompt(`Wartungsmodus für ${t.dataset.name}\n\nNachricht an die Spieler im Spiel (leer = Standardtext):`, ""); if (text === null) return; }
+    try { meldung((await post("api/pflege", { key: t.dataset.pfwartung, wartung: t.dataset.an === "1", text })).meldung); } catch (err) { meldung(err.message, true); } ladePflege(); }
+});
+
 // ---------- Übersicht ----------
 async function ladeStatus() {
   try { status = await api("api/status"); } catch (e) { return; }
@@ -1937,7 +2043,7 @@ async function ladeStatus() {
     const txt = !s.online ? "Offline" : (s.rcon ? "Online" : "Online · RCON antwortet nicht");
     const anteil = s.max ? Math.min(100, s.anzahl / s.max * 100) : 0;
     return `<div class="karte${s.online ? "" : " offline"}">
-      <h3><span class="punkt ${klasse}"></span>${esc(s.name)}${s.manager ? `<span class="mstatus">Manager: ${esc(s.manager)}</span>` : ""}</h3>
+      <h3><span class="punkt ${klasse}"></span>${esc(s.name)}${s.wartung ? `<span class="badge" style="background:#3a2f12;color:var(--amber);margin-left:6px">Wartung</span>` : ""}${s.manager ? `<span class="mstatus">Manager: ${esc(s.manager)}</span>` : ""}</h3>
       <div class="klein">${esc(s.sitzung || "")} · ${esc(s.map)} · Port ${esc(s.port)}</div>
       <div class="zahlen">
         <div><b>${s.anzahl}${s.max ? " / " + s.max : ""}</b><span>Spieler</span></div>

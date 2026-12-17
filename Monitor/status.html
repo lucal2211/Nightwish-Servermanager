@@ -53,9 +53,9 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SPRACHEN = {
-  de: { aus: "Die Statusseite ist ausgeschaltet.", weg: "Status nicht erreichbar", von: "von", server: "Servern online", spieler: "Spieler online", status: "Status", online: "online", offline: "offline",
+  de: { aus: "Die Statusseite ist ausgeschaltet.", weg: "Status nicht erreichbar", von: "von", server: "Servern online", spieler: "Spieler online", status: "Status", online: "online", offline: "offline", wartung: "Wartung",
         sp: "Spieler", karte: "Karte", version: "Version", keine: "Keine Server eingetragen.", stand: "Stand", alle: "aktualisiert sich alle 30 Sekunden", kopieren: "Kopieren", kopiert: "Kopiert", weitere: "Weitere Server", loc: "de-DE" },
-  en: { aus: "The status page is switched off.", weg: "Status not available", von: "of", server: "servers online", spieler: "players online", status: "Status", online: "online", offline: "offline",
+  en: { aus: "The status page is switched off.", weg: "Status not available", von: "of", server: "servers online", spieler: "players online", status: "Status", online: "online", offline: "offline", wartung: "Maintenance",
         sp: "Players", karte: "Map", version: "Version", keine: "No servers listed.", stand: "Updated", alle: "refreshes every 30 seconds", kopieren: "Copy", kopiert: "Copied", weitere: "More servers", loc: "en-GB" } };
 let T = SPRACHEN[(navigator.language || "en").startsWith("de") ? "de" : "en"], designSchon = "";
 function wendeDesignAn(g) {
@@ -81,7 +81,7 @@ async function laden() {
     const an = d.server.filter(s => s.online), sp = an.reduce((a, s) => a + (s.spieler || 0), 0);
     $("#kpi").innerHTML = `<span><b>${an.length}</b>${T.von} ${d.server.length} ${T.server}</span><span><b>${sp}</b>${T.spieler}</span>`;
     const karte = s => `<div class="karte"><div><h2><span class="punkt ${s.online ? "an" : ""}"></span>${esc(s.name)}</h2><div class="spiel">${esc(s.spiel)}</div>${s.info ? `<div class="info">${esc(s.info)}</div>` : ""}</div>
-      <div class="zeile"><span>${T.status}</span><span>${s.online ? T.online : T.offline}</span></div>
+      <div class="zeile"><span>${T.status}</span><span>${s.wartung ? `<b style="color:#d29922">${T.wartung}</b>` : s.online ? T.online : T.offline}</span></div>
       ${s.online ? `<div class="zeile"><span>${T.sp}</span><span>${s.spieler}${s.max ? " / " + s.max : ""}</span></div>${s.max ? `<div class="balken"><i style="width:${Math.min(100, s.spieler / s.max * 100)}%"></i></div>` : ""}` : `<div></div>`}
       ${s.karte ? `<div class="zeile"><span>${T.karte}</span><span>${esc(s.karte)}</span></div>` : `<div></div>`}${s.version ? `<div class="zeile karte-z"><span>${T.version}</span><span>${esc(s.version)}</span></div>` : ""}
       ${s.namen && s.namen.length ? `<div class="namen">${s.namen.map(esc).join(", ")}</div>` : ""}

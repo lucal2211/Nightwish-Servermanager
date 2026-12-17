@@ -37,6 +37,9 @@ function Invoke-GeplanteBefehle($s, $l, $proz, $jetzt) {
 }
 function Invoke-SpielZusatzApi($ctx, $pfad, $s, $b, $post, $ich, $darf) {
     switch ($pfad) {
+        "/api/spiel/bekannte" { if (-not $darf.spieler) { Send-Text $ctx 403 "Keine Berechtigung"; return }; Send-Json $ctx @{ liste = @(Get-SpielBekannte ([string]$s.id)) }; return }
+        "/api/spiel/verlauf" { $h = [math]::Max(1, [math]::Min(2160, [double]$ctx.Request.QueryString["stunden"])); if (-not [double]$ctx.Request.QueryString["stunden"]) { $h = 24 }
+            Send-Json $ctx @{ punkte = @(Get-SpielVerlauf ([string]$s.id) $h); stunden = $h }; return }
         "/api/spiel/befehle" {
             if (-not $darf.servermanager) { Send-Text $ctx 403 "Keine Berechtigung"; return }
             if (-not $post) { Send-Json $ctx @{ liste = @($s.befehle | Where-Object { $_ }) }; return }
@@ -208,10 +211,10 @@ function Get-OeffentlicherStatus {
     if ($script:StatusCache -and ((Get-Date) - $script:StatusCache.zeit).TotalSeconds -lt 10) { return $script:StatusCache.daten }
     $c = Get-StatusSeitenKonfig; $aus = @($c.aus | Where-Object { $_ }); $liste = @()
     if (Test-Modul "ark") { foreach ($n in @($Status.Keys | Sort-Object)) { if ($aus -contains "ark:$n") { continue }; $x = $Status[$n]
-        $liste += [ordered]@{ id = "ark:$n"; spiel = "ARK: Survival Ascended"; name = $n; online = [bool]$x.online; spieler = [int]$x.anzahl; max = $x.max; karte = $x.map; version = $x.version; namen = $(if ($c.namen) { @($x.spieler | ForEach-Object { $_.name }) } else { @() }) } } }
+        $liste += [ordered]@{ id = "ark:$n"; spiel = "ARK: Survival Ascended"; name = $n; online = [bool]$x.online; wartung = (Test-Wartung "ark:$n"); spieler = [int]$x.anzahl; max = $x.max; karte = $x.map; version = $x.version; namen = $(if ($c.namen) { @($x.spieler | ForEach-Object { $_.name }) } else { @() }) } } }
     foreach ($s in @($SpielServer)) { if (-not (Test-Modul $s.spiel) -or $aus -contains $s.id) { continue }; $l = Get-SpielLauf $s.id
         $sn = if (Test-SdSpiel $s.spiel) { $SpielDefs[$s.spiel].name } else { @{ minecraft = "Minecraft"; palworld = "Palworld"; fs25 = "Farming Simulator 25"; "7d2d" = "7 Days to Die"; subnautica = "Subnautica (Nitrox)" }[$s.spiel] }
-        $liste += [ordered]@{ id = [string]$s.id; spiel = $sn; name = $s.name; online = [bool]$l.online; spieler = @($l.spieler).Count; max = $l.max; karte = $l.karte; version = $l.version; namen = $(if ($c.namen) { @($l.spieler | Where-Object { $_ -notmatch '^Spieler \d+$' }) } else { @() }) } }
+        $liste += [ordered]@{ id = [string]$s.id; spiel = $sn; name = $s.name; online = [bool]$l.online; wartung = (Test-Wartung $s.id); spieler = @($l.spieler).Count; max = $l.max; karte = $l.karte; version = $l.version; namen = $(if ($c.namen) { @($l.spieler | Where-Object { $_ -notmatch '^Spieler \d+$' }) } else { @() }) } }
     $liste = @(Get-StatusServerExtras $c $liste); foreach ($s in $liste) { $s.Remove("id") }
     $design = Get-StatusDesign $c
     $d = [ordered]@{ titel = [string]$c.titel; text = [string]$c.text; zeit = (Get-Date).ToString("s"); sprache = $(if ($design -and $design.sprache) { [string]$design.sprache } else { [string](Get-KonfigWert "StandardSprache" "en") }); design = $design; server = $liste }
@@ -241,6 +244,248 @@ function Invoke-StatusSeitenApi($ctx, $ich, $darf) {
     Send-Json $ctx @{ meldung = $(if ($c.an) { "Statusseite ist an: /status" } else { "Statusseite ist aus" }) }
 }
 
+# ---------- Spielerzahlen der anderen Spiele je Minute (ARK schreibt seine in zaehlung\) ----------
+$script:SpielZaehlMinute = ""
+function Save-SpielZaehlung {
+    $jetzt = Get-Date; $minute = $jetzt.ToString("yyyy-MM-dd HH:mm"); if ($minute -eq $script:SpielZaehlMinute) { return }; $script:SpielZaehlMinute = $minute
+    $zeilen = @(foreach ($s in @($SpielServer)) { if (-not (Test-Modul $s.spiel)) { continue }; $l = Get-SpielLauf $s.id
+        "{0};{1};{2};{3}" -f $minute, $s.id, @($l.spieler | Where-Object { $_ }).Count, [int][bool]$l.online })
+    try { Update-SpielSpieler $jetzt } catch { Write-Log "Spielerliste Fehler: $($_.Exception.Message)" }
+    if (-not $zeilen.Count) { return }
+    $d = Join-Path $Daten "zaehlung_spiele"; if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    Add-Content -LiteralPath (Join-Path $d ("{0:yyyy-MM-dd}.csv" -f $jetzt)) -Value $zeilen -Encoding UTF8
+}
+
+# Bekannte Spieler der anderen Spiele (wie die ARK-Spielerliste): je Server und Name erstmals, zuletzt, Spielzeit. Spiele, die nur die Anzahl melden, fehlen hier.
+$script:SpielSpieler = $null
+function Update-SpielSpieler([datetime]$jetzt) {
+    $datei = Join-Path $Daten "spieler_spiele.json"
+    if ($null -eq $script:SpielSpieler) { $script:SpielSpieler = @{}
+        if (Test-Path -LiteralPath $datei) { try { foreach ($p in @((Get-Content -LiteralPath $datei -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties)) {
+            $script:SpielSpieler[$p.Name] = @{ id = [string]$p.Value.id; name = [string]$p.Value.name; erst = [string]$p.Value.erst; zuletzt = [string]$p.Value.zuletzt; minuten = [int]$p.Value.minuten } } } catch {} } }
+    $neu = $false; $z = $jetzt.ToString("s")
+    foreach ($s in @($SpielServer)) { if (-not (Test-Modul $s.spiel)) { continue }; $l = Get-SpielLauf $s.id; if (-not $l.online) { continue }
+        foreach ($n in @($l.spieler | Where-Object { $_ -is [string] -and $_ -and $_ -notmatch '^Spieler \d+$' })) { $k = "$($s.id)|$n"
+            $e = $script:SpielSpieler[$k]; if (-not $e) { $e = @{ id = [string]$s.id; name = $n; erst = $z; zuletzt = $z; minuten = 0 }; $script:SpielSpieler[$k] = $e }
+            $e.zuletzt = $z; $e.minuten++; $neu = $true } }
+    if ($neu) { [IO.File]::WriteAllText($datei, (ConvertTo-Json -InputObject $script:SpielSpieler -Depth 3 -Compress), (New-Object Text.UTF8Encoding $false)) }
+}
+function Get-SpielBekannte([string]$id) {
+    if ($null -eq $script:SpielSpieler) { Update-SpielSpieler (Get-Date) }
+    @($script:SpielSpieler.Values | Where-Object { $_.id -eq $id } | Sort-Object { $_.zuletzt } -Descending | ForEach-Object { [ordered]@{ name = $_.name; erst = $_.erst; zuletzt = $_.zuletzt; stunden = [math]::Round($_.minuten / 60, 1) } })
+}
+# Spielerzahl-Verlauf eines Spiel-Servers: [[Zeit, Spieler]] mit hoechstens ~400 Punkten (Maximum je Intervall)
+function Get-SpielVerlauf([string]$id, [double]$stunden) {
+    $ab = (Get-Date).AddHours(-$stunden); $pkt = New-Object System.Collections.Generic.List[object]
+    for ($i = [math]::Ceiling($stunden / 24) + 1; $i -ge 0; $i--) {
+        $f = Join-Path $Daten ("zaehlung_spiele\{0:yyyy-MM-dd}.csv" -f (Get-Date).AddDays(-$i)); if (-not (Test-Path -LiteralPath $f)) { continue }
+        foreach ($z in [IO.File]::ReadAllLines($f)) { $t = $z.Split(';'); if ($t.Count -lt 3 -or $t[1] -ne $id) { continue }
+            $zeit = [datetime]::MinValue; if (-not [datetime]::TryParseExact($t[0], "yyyy-MM-dd HH:mm", $null, "None", [ref]$zeit) -or $zeit -lt $ab) { continue }
+            $pkt.Add(@($zeit, [int]$t[2])) } }
+    $schritt = [math]::Max(1, [math]::Ceiling($pkt.Count / 400))
+    for ($i = 0; $i -lt $pkt.Count; $i += $schritt) { $m = 0; for ($j = $i; $j -lt [math]::Min($pkt.Count, $i + $schritt); $j++) { if ($pkt[$j][1] -gt $m) { $m = $pkt[$j][1] } }
+        , @($pkt[$i][0].ToString("s"), $m) }
+}
+# ---------- Server-Pflege: Wartungsmodus und RAM-Neustart je Server (Schluessel "ark:Name" oder Spiel-ID, in config.json -> Pflege) ----------
+function Get-Pflege($key) { if ($K.Pflege -and $K.Pflege.PSObject.Properties[[string]$key]) { return $K.Pflege.([string]$key) }; $null }
+function Test-Wartung($key) { $p = Get-Pflege $key; [bool]($p -and $p.wartung) }
+function Set-Pflege($key, $werte) {
+    if (-not $K.PSObject.Properties["Pflege"] -or -not $K.Pflege) { Set-Wert $K "Pflege" ([pscustomobject]@{}) }
+    $p = Get-Pflege $key; if (-not $p) { $p = [pscustomobject]@{ ramGB = 0; wartung = $false; wartungText = ""; wartungSeit = $null; wartungVon = "" }; $K.Pflege | Add-Member -NotePropertyName ([string]$key) -NotePropertyValue $p }
+    foreach ($n in $werte.Keys) { Set-Wert $p $n $werte[$n] }
+    Save-Konfig
+}
+# Alle Server mit ihren Pflege-Werten (fuer die Seite "Wartung & RAM")
+function Get-PflegeListe {
+    $liste = @()
+    if (Test-Modul "ark") { foreach ($n in @($Verwaltet.Keys | Sort-Object)) { $st = $Status[$n]; $p = Get-Pflege "ark:$n"
+        $liste += [ordered]@{ key = "ark:$n"; name = $n; spiel = "ark"; online = [bool]($st -and $st.online); ramGB = $(if ($st) { $st.ramGB } else { $null }); spieler = $(if ($st) { [int]$st.anzahl } else { 0 })
+            soll = [string]$Verwaltet[$n].soll; ramGrenze = $(if ($p) { [double]$p.ramGB } else { 0 }); wartung = [bool]($p -and $p.wartung); wartungText = $(if ($p) { [string]$p.wartungText } else { "" }); wartungSeit = $(if ($p) { $p.wartungSeit } else { $null }); wartungVon = $(if ($p) { [string]$p.wartungVon } else { "" })
+            letzterRamNeustart = $(if ($RamNeustartStand["ark:$n"]) { $RamNeustartStand["ark:$n"].ToString("s") } else { $null }) } } }
+    foreach ($s in @($SpielServer)) { if (-not (Test-Modul $s.spiel)) { continue }; $l = Get-SpielLauf $s.id; $p = Get-Pflege $s.id
+        $liste += [ordered]@{ key = [string]$s.id; name = $s.name; spiel = $s.spiel; online = [bool]$l.online; ramGB = $l.ramGB; spieler = @($l.spieler | Where-Object { $_ }).Count
+            soll = [string]$s.soll; ramGrenze = $(if ($p) { [double]$p.ramGB } else { 0 }); wartung = [bool]($p -and $p.wartung); wartungText = $(if ($p) { [string]$p.wartungText } else { "" }); wartungSeit = $(if ($p) { $p.wartungSeit } else { $null }); wartungVon = $(if ($p) { [string]$p.wartungVon } else { "" })
+            letzterRamNeustart = $(if ($RamNeustartStand[[string]$s.id]) { $RamNeustartStand[[string]$s.id].ToString("s") } else { $null }) } }
+    $liste
+}
+function Send-ServerNachricht($key, $text) {
+    if ($key -like "ark:*") { $i = Get-ServerInfo $key.Substring(4); if ($i) { try { [void](Invoke-Rcon -Port $i.RconPort -Password $i.RconPw -Command "ServerChat $text") } catch {} }; return }
+    $s = @($SpielServer | Where-Object { [string]$_.id -eq $key })[0]; if ($s) { Send-SpielNachricht $s $text }
+}
+# RAM-Neustart: ueber der Grenze und niemand online -> sofort neu starten. Mit Spielern nur nachts (RamNeustartFenster, Standard 04-06 Uhr) mit 15 min Vorwarnung.
+# Hoechstens alle 6 Stunden je Server, nie im Wartungsmodus oder waehrend der Server startet, stoppt oder aktualisiert.
+$RamNeustartStand = @{}
+function Invoke-RamNeustarts {
+    if (-not $K.Pflege) { return }
+    $jetzt = Get-Date; $fenster = [string](Get-KonfigWert "RamNeustartFenster" "04-06"); $von = 4; $bis = 6
+    if ($fenster -match '^(\d{1,2})-(\d{1,2})$') { $von = [int]$Matches[1]; $bis = [int]$Matches[2] }
+    $nachts = if ($von -le $bis) { $jetzt.Hour -ge $von -and $jetzt.Hour -lt $bis } else { $jetzt.Hour -ge $von -or $jetzt.Hour -lt $bis }
+    foreach ($e in @($K.Pflege.PSObject.Properties)) { $key = $e.Name; $c = $e.Value
+        $grenze = [double]$c.ramGB; if ($grenze -le 0 -or $c.wartung) { continue }
+        if ($RamNeustartStand[$key] -and ($jetzt - $RamNeustartStand[$key]).TotalHours -lt 6) { continue }
+        if ($key -like "ark:*") { $n = $key.Substring(4); $v = $Verwaltet[$n]; $st = $Status[$n]
+            if (-not $v -or $v.phase -or $v.soll -ne "an" -or -not $st -or -not $st.online -or $null -eq $st.ramGB -or [double]$st.ramGB -lt $grenze) { continue }
+            if ($script:UpdateLauf -and $script:UpdateLauf.name -eq $n) { continue }
+            $spieler = [int]$st.anzahl; if ($spieler -gt 0 -and -not $nachts) { continue }
+            $RamNeustartStand[$key] = $jetzt; $min = if ($spieler -gt 0) { 15 } else { 0 }
+            Write-Log "RAM-Neustart: $n nutzt $($st.ramGB) GB (Grenze $grenze GB), Neustart in $min min"
+            try { [void](Request-EigenerStopp $n $min "RAM-Neustart"); $v.danachStart = $true } catch { Write-Log "RAM-Neustart $n fehlgeschlagen: $($_.Exception.Message)" }
+            continue }
+        $s = @($SpielServer | Where-Object { [string]$_.id -eq $key })[0]; if (-not $s -or -not (Test-Modul $s.spiel)) { continue }
+        $l = Get-SpielLauf $s.id
+        if ($l.phase -or $s.soll -ne "an" -or -not $l.online -or $null -eq $l.ramGB -or [double]$l.ramGB -lt $grenze -or $l.updateProz) { continue }
+        $spieler = @($l.spieler | Where-Object { $_ }).Count; if ($spieler -gt 0 -and -not $nachts) { continue }
+        $RamNeustartStand[$key] = $jetzt; $min = if ($spieler -gt 0) { 15 } else { 0 }
+        Write-Log "RAM-Neustart: $($s.name) nutzt $($l.ramGB) GB (Grenze $grenze GB), Neustart in $min min"
+        try { [void](Request-SpielStopp $s $min "RAM-Neustart" -danachStart) } catch { Write-Log "RAM-Neustart $($s.name) fehlgeschlagen: $($_.Exception.Message)" }
+    }
+}
+function Invoke-PflegeApi($ctx, $ich, $darf) {
+    if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
+    if ($ctx.Request.HttpMethod -eq "GET") { Send-Json $ctx @{ server = @(Get-PflegeListe); fenster = [string](Get-KonfigWert "RamNeustartFenster" "04-06") }; return }
+    $b = Read-Body $ctx
+    if ($null -ne $b.fenster) { $f = ([string]$b.fenster).Trim(); if ($f -notmatch '^(\d{1,2})-(\d{1,2})$' -or [int]$Matches[1] -gt 23 -or [int]$Matches[2] -gt 24) { Send-Text $ctx 400 "Zeitfenster bitte als Stunden von-bis, z. B. 04-06"; return }
+        Set-Wert $K "RamNeustartFenster" $f; Save-Konfig; Write-Log "RAM-Neustart-Zeitfenster $f (von $ich)"; Send-Json $ctx @{ meldung = "Zeitfenster gespeichert" }; return }
+    $key = [string]$b.key; $eintrag = @(Get-PflegeListe | Where-Object { $_.key -eq $key })[0]
+    if (-not $eintrag) { Send-Text $ctx 404 "Server nicht gefunden"; return }
+    if ($null -ne $b.ramGB) { $g = [math]::Round([double]$b.ramGB, 1); if ($g -lt 0 -or $g -gt 1024) { Send-Text $ctx 400 "RAM-Grenze: 0 (aus) bis 1024 GB"; return }
+        Set-Pflege $key @{ ramGB = $g }; Write-Log "RAM-Neustart $($eintrag.name): $(if ($g -gt 0) { "ab $g GB" } else { 'aus' }) (von $ich)"
+        Send-Json $ctx @{ meldung = $(if ($g -gt 0) { "$($eintrag.name) wird ab $g GB RAM neu gestartet" } else { "RAM-Neustart für $($eintrag.name) ist aus" }) }; return }
+    if ($null -ne $b.wartung) { $an = [bool]$b.wartung
+        $text = ([string]$b.text).Trim() -replace '[\r\n]+', ' '; if ($text.Length -gt 200) { $text = $text.Substring(0, 200) }
+        if ($an) { if (-not $text) { $text = "Wartungsarbeiten: Der Server wird gleich gewartet. Danke für eure Geduld!" }
+            Set-Pflege $key @{ wartung = $true; wartungText = $text; wartungSeit = (Get-Date).ToString("s"); wartungVon = $ich }
+            if ($eintrag.online) { Send-ServerNachricht $key $text }
+            Write-Log "Wartung an: $($eintrag.name) (von $ich)"; $script:StatusCache = $null
+            Send-Json $ctx @{ meldung = "$($eintrag.name) ist im Wartungsmodus. Absturz-Neustart, Hänger-Erkennung und RAM-Neustart pausieren." }; return }
+        Set-Pflege $key @{ wartung = $false; wartungSeit = $null; wartungVon = "" }
+        Write-Log "Wartung aus: $($eintrag.name) (von $ich)"; $script:StatusCache = $null
+        Send-Json $ctx @{ meldung = "Wartungsmodus für $($eintrag.name) ist aus" }; return }
+    Send-Text $ctx 400 "Nichts zu ändern"
+}
+
+# ---------- Wochenbericht (an/aus in config.json -> Wochenbericht): Spieler, Online-Zeit, Abstuerze, Haenger, Updates der letzten 7 Tage ----------
+function Get-WochenberichtKonfig { $c = $K.Wochenbericht; if (-not $c) { return [pscustomobject]@{ an = $false; tag = 1; zeit = "09:00"; discord = $true } }; $c }
+function Get-Wochenbericht([datetime]$bis) {
+    $von = $bis.AddDays(-7); $srv = [ordered]@{}; $proMinute = @{}
+    $namen = @{}; foreach ($s in @($SpielServer)) { $namen[[string]$s.id] = $s }
+    $eintrag = { param($key, $name, $spiel) if (-not $srv.Contains($key)) { $srv[$key] = [ordered]@{ key = $key; name = $name; spiel = $spiel; spitze = 0; spitzeZeit = $null; spielerMinuten = 0.0; onlineMinuten = 0; messungen = 0; abstuerze = 0; haenger = 0; updates = 0; updateFehler = 0; ramNeustarts = 0 } }; $srv[$key] }
+    for ($d = $von.Date; $d -le $bis.Date; $d = $d.AddDays(1)) {
+        foreach ($ord in "zaehlung", "zaehlung_spiele") {
+            $f = Join-Path $Daten ("{0}\{1:yyyy-MM-dd}.csv" -f $ord, $d); if (-not (Test-Path -LiteralPath $f)) { continue }
+            foreach ($z in [IO.File]::ReadAllLines($f)) { $t = $z.Split(';'); if ($t.Count -lt 3) { continue }
+                $zeit = [datetime]::MinValue; if (-not [datetime]::TryParseExact($t[0], "yyyy-MM-dd HH:mm", $null, "None", [ref]$zeit)) { continue }
+                if ($zeit -lt $von -or $zeit -ge $bis) { continue }
+                if ($ord -eq "zaehlung") { $e = & $eintrag "ark:$($t[1])" $t[1] "ark" }
+                else { $s = $namen[$t[1]]; if (-not $s) { continue }; $e = & $eintrag ([string]$s.id) $s.name $s.spiel }
+                $n = [int]$t[2]; $on = if ($t.Count -ge 4) { $t[3] -eq "1" } else { $n -gt 0 }
+                $e.messungen++; if ($on) { $e.onlineMinuten++ }; $e.spielerMinuten += $n
+                if ($n -gt $e.spitze) { $e.spitze = $n; $e.spitzeZeit = $zeit.ToString("s") }
+                $proMinute[$t[0]] = [int]$proMinute[$t[0]] + $n } } }
+    # Ereignisse aus dem Protokoll
+    $ereignisse = @()
+    foreach ($lf in @("$LogDatei.alt", $LogDatei)) { if (-not (Test-Path -LiteralPath $lf)) { continue }
+        foreach ($z in [IO.File]::ReadAllLines($lf)) { if ($z.Length -lt 22 -or $z[0] -ne '[') { continue }
+            $zeit = [datetime]::MinValue; if (-not [datetime]::TryParseExact($z.Substring(1, 19), "yyyy-MM-dd HH:mm:ss", $null, "None", [ref]$zeit)) { continue }
+            if ($zeit -lt $von -or $zeit -ge $bis) { continue }; $txt = $z.Substring(22)
+            $art = $null; $name = $null; $ark = $false
+            if ($txt -match '^Absturz: (.+?) laeuft nicht') { $art = "abstuerze"; $name = $Matches[1]; $ark = $true }
+            elseif ($txt -match '^Spiel-Absturz/Autostart: (.+?) laeuft nicht') { $art = "abstuerze"; $name = $Matches[1] }
+            elseif ($txt -match '^Haenger: (\S+) antwortet') { $art = "haenger"; $name = $Matches[1]; $ark = $true }
+            elseif ($txt -match '^Spiel-Haenger: (.+?) antwortet') { $art = "haenger"; $name = $Matches[1] }
+            elseif ($txt -match '^Update: (\S+) fertig') { $art = "updates"; $name = $Matches[1]; $ark = $true }
+            elseif ($txt -match '^Update: (\S+) FEHLGESCHLAGEN') { $art = "updateFehler"; $name = $Matches[1]; $ark = $true }
+            elseif ($txt -match '^Spiel-Update: (.+?) fertig') { $art = "updates"; $name = $Matches[1] }
+            elseif ($txt -match '^Spiel-Update: (.+?) FEHLGESCHLAGEN') { $art = "updateFehler"; $name = $Matches[1] }
+            elseif ($txt -match '^RAM-Neustart: (.+?) nutzt') { $art = "ramNeustarts"; $name = $Matches[1] }
+            if (-not $art) { continue }
+            if ($ark) { $e = & $eintrag "ark:$name" $name "ark" }
+            else {   # Spiel-Server (und RAM-Neustart) ueber den Namen finden
+                $s = @($SpielServer | Where-Object { $_.name -eq $name })[0]
+                if ($s) { $e = & $eintrag ([string]$s.id) $s.name $s.spiel } elseif ($Verwaltet[$name]) { $e = & $eintrag "ark:$name" $name "ark" } else { continue } }
+            $e[$art] = [int]$e[$art] + 1
+            if ($art -ne "updates") { $ereignisse += [ordered]@{ zeit = $zeit.ToString("s"); art = $art; server = $e.name; text = $txt } } } }
+    # Gesamtwerte und Stunden des Tages (durchschnittliche Spieler aller Server)
+    $summe = New-Object double[] 24; $anzahl = New-Object int[] 24; $spitze = 0; $spitzeZeit = $null
+    foreach ($m in $proMinute.Keys) { $zeit = [datetime]::ParseExact($m, "yyyy-MM-dd HH:mm", $null); $summe[$zeit.Hour] += $proMinute[$m]; $anzahl[$zeit.Hour]++
+        if ($proMinute[$m] -gt $spitze) { $spitze = $proMinute[$m]; $spitzeZeit = $zeit.ToString("s") } }
+    $stunden = @(for ($h = 0; $h -lt 24; $h++) { if ($anzahl[$h]) { [math]::Round($summe[$h] / $anzahl[$h], 1) } else { 0 } })
+    $beste = 0; for ($h = 1; $h -lt 24; $h++) { if ($stunden[$h] -gt $stunden[$beste]) { $beste = $h } }
+    $liste = @($srv.Values | ForEach-Object { [ordered]@{ key = $_.key; name = $_.name; spiel = $_.spiel; spitze = $_.spitze; spitzeZeit = $_.spitzeZeit
+        spielerStunden = [math]::Round($_.spielerMinuten / 60, 1); onlineStunden = [math]::Round($_.onlineMinuten / 60, 1)
+        schnitt = $(if ($_.onlineMinuten) { [math]::Round($_.spielerMinuten / $_.onlineMinuten, 1) } else { 0 })
+        abstuerze = $_.abstuerze; haenger = $_.haenger; updates = $_.updates; updateFehler = $_.updateFehler; ramNeustarts = $_.ramNeustarts } } | Sort-Object @{ Expression = { $_.spielerStunden }; Descending = $true }, @{ Expression = { $_.name } })
+    # Spieler (ARK): wer war in der Woche da, wer ist neu
+    $aktiv = 0; $neu = 0
+    if (Test-Path -LiteralPath $SpielerDatei) { try { $sp = Get-Content -LiteralPath $SpielerDatei -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($p in @($sp.PSObject.Properties)) { $zu = [datetime]::MinValue; if ([datetime]::TryParse([string]$p.Value.Zuletzt, [ref]$zu) -and $zu -ge $von) { $aktiv++ }
+            $er = [datetime]::MinValue; if ([datetime]::TryParse([string]$p.Value.Erst, [ref]$er) -and $er -ge $von -and $er -lt $bis) { $neu++ } } } catch {} }
+    $sh = 0.0; $ab = 0; $ha = 0; $up = 0; foreach ($x in $liste) { $sh += $x.spielerStunden; $ab += $x.abstuerze; $ha += $x.haenger; $up += $x.updates }
+    [ordered]@{ von = $von.ToString("s"); bis = $bis.ToString("s"); erstellt = (Get-Date).ToString("s")
+        gesamt = [ordered]@{ spielerStunden = [math]::Round($sh, 1); spitze = $spitze; spitzeZeit = $spitzeZeit; besteStunde = $beste
+            abstuerze = $ab; haenger = $ha; updates = $up; arkSpieler = $aktiv; arkNeu = $neu }
+        stunden = $stunden; server = $liste; ereignisse = @($ereignisse | Select-Object -Last 50) }
+}
+function Format-WochenberichtText($b) {
+    $g = $b.gesamt; $zeilen = @()
+    $zeilen += "Spielerstunden: **$($g.spielerStunden)** · Höchststand: **$($g.spitze)** gleichzeitig$(if ($g.spitzeZeit) { ' (' + ([datetime]$g.spitzeZeit).ToString('ddd dd.MM. HH:mm', [Globalization.CultureInfo]'de-DE') + ')' })"
+    $zeilen += "Meiste Spieler um $('{0:00}' -f $g.besteStunde) Uhr · ARK: $($g.arkSpieler) Spieler, davon $($g.arkNeu) neu"
+    $zeilen += "Abstürze: $($g.abstuerze) · Hänger: $($g.haenger) · Updates: $($g.updates)"
+    $zeilen += ""
+    foreach ($s in @($b.server | Select-Object -First 15)) { $x = "**$($s.name)**: $($s.spielerStunden) Spielerstunden, max. $($s.spitze), online $($s.onlineStunden) h"
+        if ($s.abstuerze) { $x += ", $($s.abstuerze) Abstürze" }; if ($s.haenger) { $x += ", $($s.haenger) Hänger" }; if ($s.updates) { $x += ", $($s.updates) Updates" }; $zeilen += $x }
+    $zeilen -join "`n"
+}
+function Save-Wochenbericht($grund) {
+    $bis = (Get-Date).Date.AddHours((Get-Date).Hour); $b = Get-Wochenbericht $bis
+    $d = Join-Path $Daten "berichte"; if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    $datei = Join-Path $d ("{0:yyyy-MM-dd}.json" -f $bis)
+    [IO.File]::WriteAllText($datei, (ConvertTo-Json -InputObject $b -Depth 6 -Compress), (New-Object Text.UTF8Encoding $false))
+    Get-ChildItem -LiteralPath $d -Filter "*.json" | Sort-Object Name -Descending | Select-Object -Skip 52 | Remove-Item -Force -ErrorAction SilentlyContinue
+    Write-Log "Wochenbericht erstellt ($grund)"
+    $c = Get-WochenberichtKonfig
+    if ($c.discord -and (Test-Pro) -and (Get-Command Send-Discord -ErrorAction SilentlyContinue) -and (Get-DiscordKonfig).url) {
+        try { Send-Discord ("Wochenbericht {0:dd.MM.} bis {1:dd.MM.yyyy}" -f ([datetime]$b.von), $bis.AddMinutes(-1)) (Format-WochenberichtText $b) 3447003; return "Bericht erstellt und an Discord gesendet" } catch { Write-Log "Wochenbericht Discord: $($_.Exception.Message)" } }
+    "Bericht erstellt"
+}
+function Invoke-Wochenbericht {
+    $c = Get-WochenberichtKonfig; if (-not $c.an) { return }
+    $jetzt = Get-Date; if ([int]$jetzt.DayOfWeek -ne [int]$c.tag) { return }
+    $zt = [datetime]::MinValue; if (-not [datetime]::TryParseExact("$($jetzt.ToString('yyyy-MM-dd')) $($c.zeit)", "yyyy-MM-dd HH:mm", $null, "None", [ref]$zt)) { return }
+    if ($jetzt -lt $zt -or $jetzt -ge $zt.AddHours(2)) { return }
+    $schl = $jetzt.ToString("yyyy-MM-dd"); if ([string]$c.letzter -eq $schl) { return }
+    Set-Wert $c "letzter" $schl; if (-not $K.PSObject.Properties["Wochenbericht"]) { Set-Wert $K "Wochenbericht" $c }; Save-Konfig
+    try { [void](Save-Wochenbericht "Zeitplan") } catch { Write-Log "Wochenbericht Fehler: $($_.Exception.Message)" }
+}
+function Invoke-WochenberichtApi($ctx, $ich, $darf) {
+    if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return }
+    $d = Join-Path $Daten "berichte"
+    if ($ctx.Request.HttpMethod -eq "GET") {
+        $c = Get-WochenberichtKonfig
+        $alte = @(if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Filter "*.json" | Sort-Object Name -Descending | ForEach-Object { $_.BaseName } })
+        $datum = [string]$ctx.Request.QueryString["datum"]
+        $bericht = $null
+        if ($c.an) { if ($datum -and $alte -contains $datum) { $bericht = Get-Content -LiteralPath (Join-Path $d "$datum.json") -Raw -Encoding UTF8 | ConvertFrom-Json } else { $bericht = Get-Wochenbericht (Get-Date) } }
+        Send-Json $ctx @{ konfig = [ordered]@{ an = [bool]$c.an; tag = [int]$c.tag; zeit = [string]$c.zeit; discord = [bool]$c.discord }; bericht = $bericht; gespeichert = $alte; discordMoeglich = [bool]((Test-Pro) -and (Get-Command Get-DiscordKonfig -ErrorAction SilentlyContinue) -and (Get-DiscordKonfig).url) }; return }
+    $b = Read-Body $ctx
+    if ($b.aktion -eq "jetzt") { if (-not (Get-WochenberichtKonfig).an) { Send-Text $ctx 400 "Der Wochenbericht ist ausgeschaltet"; return }; Send-Json $ctx @{ meldung = (Save-Wochenbericht "von $ich") }; return }
+    $alt = Get-WochenberichtKonfig; $zeit = ([string]$b.zeit).Trim(); if (-not $zeit) { $zeit = [string]$alt.zeit }
+    if ($zeit -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { Send-Text $ctx 400 "Uhrzeit bitte als HH:MM"; return }
+    $tag = if ($null -ne $b.tag) { [int]$b.tag } else { [int]$alt.tag }; if ($tag -lt 0 -or $tag -gt 6) { Send-Text $ctx 400 "Wochentag ungültig"; return }
+    $c = [pscustomobject][ordered]@{ an = $(if ($null -ne $b.an) { [bool]$b.an } else { [bool]$alt.an }); tag = $tag; zeit = $zeit; discord = $(if ($null -ne $b.discord) { [bool]$b.discord } else { [bool]$alt.discord }); letzter = [string]$alt.letzter }
+    Set-Wert $K "Wochenbericht" $c; Save-Konfig; Write-Log "Wochenbericht $(if ($c.an) { 'an' } else { 'aus' }) (von $ich)"
+    Send-Json $ctx @{ meldung = $(if ($c.an) { "Wochenbericht ist an" } else { "Wochenbericht ist aus" }) }
+}
+# regelmaessig aus der Hauptschleife (alle 10 s)
+function Invoke-FunktionenAufsicht {
+    try { Save-SpielZaehlung } catch { Write-Log "Spielerzaehlung Fehler: $($_.Exception.Message)" }
+    try { Invoke-RamNeustarts } catch { Write-Log "RAM-Neustart Fehler: $($_.Exception.Message)" }
+    try { Invoke-Wochenbericht } catch { Write-Log "Wochenbericht Fehler: $($_.Exception.Message)" }
+    if (-not $script:ZaehlAufraeumen -or (Get-Date) -ge $script:ZaehlAufraeumen) { $script:ZaehlAufraeumen = (Get-Date).AddHours(12)
+        $d = Join-Path $Daten "zaehlung_spiele"; $grenze = (Get-Date).AddDays(-[math]::Max(14, [int]$K.VerlaufTage))
+        if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -File | Where-Object { $_.LastWriteTime -lt $grenze } | Remove-Item -Force -ErrorAction SilentlyContinue } }
+}
+
 # ---------- Routen dieser Datei (nach der Anmeldung). $true = beantwortet ----------
 function Invoke-FunktionenApi($ctx, $pfad, $ich, $darf) {
     switch ($pfad) {
@@ -250,6 +495,8 @@ function Invoke-FunktionenApi($ctx, $pfad, $ich, $darf) {
         "/api/2fa" { Invoke-ZweiFaktorApi $ctx $ich; return $true }
         "/api/ports" { try { Invoke-PortApi $ctx $ich $darf } catch { Send-Text $ctx 400 $_.Exception.Message }; return $true }
         "/api/statusseite" { Invoke-StatusSeitenApi $ctx $ich $darf; return $true }
+        "/api/pflege" { Invoke-PflegeApi $ctx $ich $darf; return $true }
+        "/api/wochenbericht" { Invoke-WochenberichtApi $ctx $ich $darf; return $true }
     }
     $false
 }

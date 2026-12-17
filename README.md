@@ -78,7 +78,9 @@ Licenses are sold through our Discord server. Activate the key in the manager un
 
 ## Roadmap
 
-Planned, roughly in this order. Ideas and votes are welcome in the issues.
+The detailed plan with versions, target dates and what each release brings is in **[ROADMAP.md](ROADMAP.md)**. Ideas and votes are welcome in the issues.
+
+Already done:
 
 **More games**
 - [x] Valheim
@@ -88,7 +90,7 @@ Planned, roughly in this order. Ideas and votes are welcome in the issues.
 - [x] V Rising and Conan Exiles (RCON)
 - [x] Rust (RCON, wipe scheduler)
 - [x] Valheim mods (BepInEx / Thunderstore) and Rust plugins (uMod / Oxide)
-- [ ] Later: Soulmask, Terraria (TShock), Factorio, Core Keeper, Arma Reforger
+- [ ] 1.13: Soulmask, Terraria (TShock), Factorio, Core Keeper, Arma Reforger
 
 **Free features**
 - [x] Public status page: servers, players and online status to share or embed on a website

@@ -163,6 +163,9 @@ struct MainView: View {
         case .arkManage: ArkManageView()
         case .users: ProGate(feature: L("Users", "Benutzer")) { UsersView() }
         case .rootRestart: ProGate(feature: L("Root restart", "Root-Neustart")) { RootRestartView() }
+        case .maintenance: MaintenanceView()
+        case .weeklyReport: WeeklyReportView()
+        case .updates: UpdateView()
         }
     }
 }
@@ -204,7 +207,16 @@ struct Sidebar: View {
                 Section("Admin") {
                     adminRow(L("Users", "Benutzer"), "person.3", .users)
                     adminRow(L("Root restart", "Root-Neustart"), "power", .rootRestart)
+                    if model.backend.supports("wartung") {
+                        Label(L("Maintenance & RAM", "Wartung & RAM"), systemImage: "wrench.adjustable").tag(SidebarItem.maintenance)
+                    }
+                    if model.backend.supports("wochenbericht") {
+                        Label(L("Weekly report", "Wochenbericht"), systemImage: "calendar.badge.clock").tag(SidebarItem.weeklyReport)
+                    }
                 }
+            }
+            Section("App") {
+                Label(L("Updates", "Updates"), systemImage: "arrow.down.circle").tag(SidebarItem.updates)
             }
         }
         .listStyle(.sidebar)

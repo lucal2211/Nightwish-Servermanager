@@ -37,8 +37,9 @@ public partial class MainWindow : Window
         SettingsButton.ToolTip = Loc.L("Settings", "Einstellungen");
         _model.ServersChanged += OnServersChanged;
         _model.PropertyChanged += OnModelChanged;
+        AppUpdate.Changed += OnAppUpdate;
         Closing += OnClosing;
-        Closed += (_, _) => { _model.ServersChanged -= OnServersChanged; _model.PropertyChanged -= OnModelChanged; _page?.Leave(); };
+        Closed += (_, _) => { AppUpdate.Changed -= OnAppUpdate; _model.ServersChanged -= OnServersChanged; _model.PropertyChanged -= OnModelChanged; _page?.Leave(); };
         PreviewKeyDown += OnKey;
         MouseUp += (_, e) => { if (e.ChangedButton == MouseButton.XButton1) GoBack(); };
         ShowSignedInState();
@@ -91,6 +92,8 @@ public partial class MainWindow : Window
         UpdateStatusLine();
     }
 
+    private void OnAppUpdate() => Dispatcher.Invoke(() => { if (_model.SignedIn) BuildNav(); });
+
     private void UpdateStatusLine()
     {
         ErrorText.Text = _model.LastError ?? "";
@@ -134,7 +137,11 @@ public partial class MainWindow : Window
         Add("activity", "", Loc.L("Activity", "Aktivität"));
         if (p.IsAdmin && _model.Backend.Pro) Add("users", "", Loc.L("Users", "Benutzer"));   // several users are a Pro feature
 
-        AvatarText.Text = _model.Me.Length > 0 ? _model.Me[..1].ToUpperInvariant() : "?";
+        if (p.IsAdmin && _model.Backend.Features.Contains("wartung")) Add("maintenance", "", Loc.L("Maintenance & RAM", "Wartung & RAM"));
+        if (p.IsAdmin && _model.Backend.Features.Contains("wochenbericht")) Add("report", "", Loc.L("Weekly report", "Wochenbericht"));
+        Add("updates", "", Loc.L("Updates", "Updates"), AppUpdate.Available ? Loc.L("new", "neu") : null);
+
+        AvatarText.Text =_model.Me.Length > 0 ? _model.Me[..1].ToUpperInvariant() : "?";
         AccountName.Text = _model.Me;
         AccountRole.Text = (p.IsAdmin ? Loc.L("Administrator", "Administrator") : Loc.L("User", "Benutzer"))
                            + (_model.Backend.Pro ? " · Pro" : "");
@@ -200,6 +207,9 @@ public partial class MainWindow : Window
             "ark:all" => new ArkAllPage(),
             "activity" => new ActivityPage(),
             "users" => new UsersPage(),
+            "maintenance" => new MaintenancePage(),
+            "report" => new WeeklyReportPage(),
+            "updates" => new UpdatesPage(),
             "settings" => new SettingsPage(),
             _ when target.StartsWith("game:") => new ServerListPage(target[5..]),
             _ when target.StartsWith("server:") && _model.Server(target[7..]) is not null => new ServerPage(target[7..]),

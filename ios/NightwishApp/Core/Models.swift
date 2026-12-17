@@ -110,6 +110,8 @@ struct GameServer: Identifiable, Hashable {
     let updateStatus: String
     /// What the Servermanager keeps the server at: "an", "aus", or empty when it does not manage it (Servermanager 1.8+ for ARK).
     var wanted: String = ""
+    /// Maintenance mode (Servermanager 1.10): crash restart, hang detection and RAM restart pause.
+    var maintenance: Bool = false
 }
 
 /// Navigation target for a server detail page. Only the id, so the page always shows fresh data.
@@ -218,7 +220,7 @@ extension GameServer {
         return GameServer(id: "ark:\(name)", game: "ark", key: name, name: name, online: online, responding: rcon, phase: "",
                           players: int(d["anzahl"]) ?? 0, maxPlayers: int(d["max"]),
                           detail: [str(d["map"]), str(d["port"]).isEmpty ? "" : "Port \(str(d["port"]))"].filter { !$0.isEmpty }.joined(separator: " · "),
-                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: str(d["updateStatus"]), wanted: str(d["soll"]))
+                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: str(d["updateStatus"]), wanted: str(d["soll"]), maintenance: bool(d["wartung"]))
     }
 
     static func fromGame(_ d: [String: Any], game: String) -> GameServer {
@@ -228,7 +230,7 @@ extension GameServer {
         return GameServer(id: id, game: game, key: id, name: str(d["name"]), online: online, responding: (d["rcon"] as? Bool) ?? false,
                           phase: str(d["phase"]), players: online ? players : 0, maxPlayers: int(d["max"]),
                           detail: [str(d["karte"]), str(d["port"]).isEmpty ? "" : "Port \(str(d["port"]))"].filter { !$0.isEmpty }.joined(separator: " · "),
-                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: "", wanted: str(d["soll"]))
+                          uptimeSince: online ? parseDate(d["seit"]) : nil, version: str(d["version"]), updateStatus: "", wanted: str(d["soll"]), maintenance: bool(d["wartung"]))
     }
 }
 

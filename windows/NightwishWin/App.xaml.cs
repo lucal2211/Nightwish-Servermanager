@@ -92,6 +92,7 @@ public partial class App : Application
         var resumed = await model.TryResume();
         if (!Flag("--tray") || !resumed) ShowMain();
         new ServerWatcher(model, Tray);
+        _ = NightwishWin.Pages.AppUpdate.Check();   // shows "new" next to Updates in the sidebar
     }
 
     public void ShowMain()

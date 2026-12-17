@@ -70,7 +70,7 @@ struct StatusDot: View {
     }
 
     private var color: Color {
-        if !server.phase.isEmpty { return .orange }
+        if !server.phase.isEmpty || server.maintenance { return .orange }
         if !server.online { return .red }
         return server.responding ? .green : .orange
     }
@@ -78,6 +78,7 @@ struct StatusDot: View {
 
 func serverSubtitle(_ s: GameServer) -> String {
     var parts: [String] = []
+    if s.maintenance { parts.append(L("maintenance", "Wartung")) }
     if !s.phase.isEmpty { parts.append(s.phase == "startet" ? L("starting…", "startet …") : L("stopping…", "stoppt …")) }
     if s.online { parts.append("\(s.players)\(s.maxPlayers.map { " / \($0)" } ?? "") " + L("players", "Spieler")) } else if s.phase.isEmpty { parts.append(L("offline", "aus")) }
     if !s.detail.isEmpty { parts.append(s.detail) }

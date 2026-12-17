@@ -39,7 +39,7 @@ public static class SelfTest
             try { await bad.Login(user, "wrong-password-123"); Fail("wrong password was accepted"); }
             catch (ApiException e) { Ok($"wrong password refused ({e.Code}): {e.Message}"); }
 
-            foreach (var path in new[] { "api/system", "api/verlauf?stunden=24", "api/spieler", "api/aktionen?n=20", "api/benutzer" })
+            foreach (var path in new[] { "api/system", "api/verlauf?stunden=24", "api/spieler", "api/aktionen?n=20", "api/benutzer", "api/pflege", "api/wochenbericht", "api/managerupdate" })
             {
                 try { var r = await model.Get(path); Ok($"{path}: {Short(r.ToJsonString())}"); }
                 catch (Exception e) when (e.Message.Contains("Pro-Version") || e.Message.Contains("Pro version")) { Ok($"{path}: Pro only ({e.Message})"); }
@@ -48,7 +48,7 @@ public static class SelfTest
 
             var w = new MainWindow();
             w.Show();
-            var pages = new List<string> { "dashboard", "ark:history", "ark:players", "ark:message", "ark:all", "activity", "users", "settings" };
+            var pages = new List<string> { "dashboard", "ark:history", "ark:players", "ark:message", "ark:all", "activity", "users", "settings", "maintenance", "report", "updates" };
             pages.AddRange(model.GamesShown.Select(g => "game:" + g));
             pages.AddRange(model.Servers.Select(s => "server:" + s.Id));
             foreach (var p in pages)
@@ -57,7 +57,7 @@ public static class SelfTest
                 w.Navigate(p);
                 await Task.Delay(1500);
                 if (p.StartsWith("server:"))
-                    foreach (var tab in new[] { "Players", "Console", "Backups", "Logs" })
+                    foreach (var tab in new[] { "Players", "History", "Verlauf", "Console", "Backups", "Logs" })
                     {
                         w.SelectServerTab(tab);
                         await Task.Delay(1500);
@@ -65,6 +65,14 @@ public static class SelfTest
                 if (errors.Count > before) Fail($"page {p}: {string.Join(" | ", errors.Skip(before))}");
                 else Ok($"page {p}: {(model.LastError is null ? "no error" : "status line: " + model.LastError)}");
             }
+
+            foreach (var s in model.Servers.Where(s => !s.IsArk).Take(1))
+            {
+                try { var r = await model.Get($"api/spiel/verlauf?id={J.Q(s.Key)}&stunden=24"); Ok($"history {s.Name}: {Short(r.ToJsonString())}"); }
+                catch (Exception e) { Fail($"history {s.Name}: {e.Message}"); }
+            }
+            await NightwishWin.Pages.AppUpdate.Check();
+            if (NightwishWin.Pages.AppUpdate.Latest is null) Fail("app update check: no answer from GitHub"); else Ok($"app update check: latest {NightwishWin.Pages.AppUpdate.Latest}, this {AppInfo.Version}, newer: {NightwishWin.Pages.AppUpdate.Available}");
 
             // a harmless action through the app's control path: "updatecheck" on the first ARK server
             if (model.Servers.FirstOrDefault(s => s.IsArk) is GameServer ark)

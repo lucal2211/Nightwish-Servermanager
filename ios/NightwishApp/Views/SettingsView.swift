@@ -33,6 +33,12 @@ struct SettingsView: View {
                         if model.permissions.isAdmin {
                             adminLink(L("Users", "Benutzer"), "person.3") { UsersView() }
                             adminLink(L("Root restart", "Root-Neustart"), "power") { RootRestartView() }
+                            if model.backend.supports("wartung") {
+                                NavigationLink { MaintenanceView() } label: { Label(L("Maintenance & RAM", "Wartung & RAM"), systemImage: "wrench.adjustable") }
+                            }
+                            if model.backend.supports("wochenbericht") {
+                                NavigationLink { WeeklyReportView() } label: { Label(L("Weekly report", "Wochenbericht"), systemImage: "calendar.badge.clock") }
+                            }
                         }
                     } header: {
                         Text(L("Administration", "Verwaltung"))
@@ -49,6 +55,7 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+                    NavigationLink { UpdateView() } label: { Label(L("Updates", "Updates"), systemImage: "arrow.down.circle") }
                     LabeledContent(L("Interface", "Schnittstelle"), value: model.backend.api > 0 ? "v\(model.backend.api)" : L("old (please update)", "alt (bitte aktualisieren)"))
                     Link("GitHub", destination: URL(string: "https://github.com/lucal2211/Nightwish-Servermanager")!)
                 } footer: { Text("Nightwish Servermanager · by Lucania") }

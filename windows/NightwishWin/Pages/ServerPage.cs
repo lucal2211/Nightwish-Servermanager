@@ -42,6 +42,7 @@ public sealed class ServerPage : UserControl, IPage
 
         AddTab(Loc.L("Overview", "Übersicht"), Ui.Scroll(_overview), null);
         if (caps.Players && p.CanSeePlayers(_s.Game)) { var t = new PlayersTab(this); AddTab(Loc.L("Players", "Spieler"), t, t); }
+        if (!_s.IsArk && _model.Backend.Features.Contains("spielverlauf")) AddTab(Loc.L("History", "Verlauf"), new GameHistoryPanel(_s), null);
         if (caps.Console && p.CanManage(_s.Game)) { var t = new ConsoleTab(this); AddTab(Loc.L("Console", "Konsole"), t, t); }
         if (p.CanManage(_s.Game)) { var t = new BackupsTab(this); AddTab(Loc.L("Backups", "Backups"), t, t); }
         if (p.CanManage(_s.Game)) { var t = new LogsTab(this); AddTab(Loc.L("Logs", "Logs"), t, t); }
@@ -101,6 +102,7 @@ public sealed class ServerPage : UserControl, IPage
         _overview.Children.Add(Ui.Section(Loc.L("Status", "Status")));
         Info("\uE7FC", Loc.L("Game", "Spiel"), Games.Title(_s.Game));
         Info("\uE9D9", Loc.L("State", "Zustand"), _s.StatusText, _s.StatusKind);
+        if (_s.Maintenance) Info("\uE90F", Loc.L("Maintenance mode", "Wartungsmodus"), Loc.L("On: crash restart, hang detection and RAM restart pause", "An: Absturz-Neustart, H\u00E4nger-Erkennung und RAM-Neustart pausieren"), "busy");
         if (_s.Online) Info("\uE716", Loc.L("Players", "Spieler"), _s.PlayersText);
         if (_s.Detail.Length > 0) Info("\uE707", _s.IsArk ? Loc.L("Map · Port", "Karte · Port") : Loc.L("Details · Port", "Details · Port"), _s.Detail);
         if (_s.Version.Length > 0) Info("\uE946", "Version", _s.Version + (_s.UpdateStatus == "update" ? Loc.L("  ·  update available", "  ·  Update verfügbar") : _s.UpdateStatus == "neustart" ? Loc.L("  ·  update installed, restart needed", "  ·  Update installiert, Neustart nötig") : ""));

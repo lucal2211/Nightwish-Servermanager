@@ -55,7 +55,7 @@ Name: "{userdesktop}\Nightwish Servermanager"; Filename: "{app}\NightwishServerm
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Nightwish Servermanager"; ValueData: """{app}\NightwishServermanager.exe"" --tray"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\NightwishServermanager.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NightwishServermanager.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall
 
 [UninstallRun]
 Filename: "taskkill"; Parameters: "/IM NightwishServermanager.exe /F"; Flags: runhidden; RunOnceId: "StopApp"

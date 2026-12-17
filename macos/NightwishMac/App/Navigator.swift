@@ -6,7 +6,7 @@ enum SidebarItem: Hashable {
     /// Server list of one game (for ARK: "Overview").
     case game(String)
     case arkHistory, arkPlayers, arkMessage, arkManage
-    case users, rootRestart
+    case users, rootRestart, maintenance, weeklyReport, updates
 }
 
 /// What the main window shows: the sidebar selection and the pages opened from it.
@@ -54,12 +54,13 @@ extension GameServer {
     var statusText: String {
         if phase == "startet" { return L("Starting…", "Startet …") }
         if !phase.isEmpty { return L("Stopping…", "Stoppt …") }
+        if maintenance { return L("Maintenance", "Wartung") }
         if !online { return L("Offline", "Aus") }
         return responding ? L("Online", "Online") : L("Not responding", "Antwortet nicht")
     }
 
     var statusColor: Color {
-        if !phase.isEmpty { return .orange }
+        if !phase.isEmpty || maintenance { return .orange }
         if !online { return .secondary }
         return responding ? .green : .orange
     }

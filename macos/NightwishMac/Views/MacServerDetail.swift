@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum DetailTab: String, CaseIterable, Identifiable {
-    case overview, players, console, backups, settings, mods, files, logs
+    case overview, history, players, console, backups, settings, mods, files, logs
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .overview: return L("Overview", "Übersicht")
+        case .history: return L("History", "Verlauf")
         case .players: return L("Players", "Spieler")
         case .console: return L("Console", "Konsole")
         case .backups: return "Backups"
@@ -60,6 +61,7 @@ struct MacServerDetail: View {
         return DetailTab.allCases.filter { t in
             switch t {
             case .overview: return true
+            case .history: return s.game != "ark" && model.backend.supports("spielverlauf")
             case .players: return caps.players && p.canSeePlayers(s.game)
             case .console: return caps.console && manage
             case .backups: return caps.backups && manage
@@ -74,6 +76,7 @@ struct MacServerDetail: View {
     @ViewBuilder private func page(_ s: GameServer, _ t: DetailTab) -> some View {
         switch t {
         case .overview: ServerOverview(server: s)
+        case .history: GameHistoryView(server: s)
         case .players: PlayersView(server: s)
         case .console: ConsoleView(server: s)
         case .backups: BackupsView(server: s)
@@ -133,6 +136,12 @@ struct ServerOverview: View {
                 .padding(.vertical, 4)
             }
 
+            if s.maintenance {
+                Section {
+                    Label(L("Maintenance mode is on: crash restart, hang detection and RAM restart pause.", "Wartungsmodus ist an: Absturz-Neustart, Hänger-Erkennung und RAM-Neustart pausieren."), systemImage: "wrench.adjustable")
+                        .foregroundStyle(.orange)
+                }
+            }
             Section(L("Status", "Status")) {
                 LabeledContent(L("Game", "Spiel"), value: Games.title(s.game))
                 LabeledContent(L("Players", "Spieler"), value: s.playersText)

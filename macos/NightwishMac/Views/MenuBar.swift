@@ -113,7 +113,7 @@ final class ServerWatcher: ObservableObject {
         defer { known = Dictionary(servers.map { ($0.id, $0.online) }, uniquingKeysWith: { a, _ in a }) }
         guard !known.isEmpty, UserDefaults.standard.bool(forKey: "notifyServerDown") else { return }
         // only servers the Servermanager should keep running: a stop from the web, the app or the schedule sets them to "aus" first
-        for s in servers where known[s.id] == true && !s.online && s.wanted == "an" {
+        for s in servers where known[s.id] == true && !s.online && s.wanted == "an" && !s.maintenance {
             Self.post(title: L("\(s.name) is offline", "\(s.name) ist offline"),
                       body: L("\(Games.title(s.game)) server stopped without being stopped from the Servermanager.",
                               "Der \(Games.title(s.game))-Server ist ausgegangen, ohne dass er über den Servermanager gestoppt wurde."))

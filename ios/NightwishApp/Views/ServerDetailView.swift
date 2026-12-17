@@ -34,6 +34,7 @@ struct ServerDetailView: View {
                         Text(serverSubtitle(s)).font(.subheadline)
                     }
                 }
+                if s.maintenance { Label(L("Maintenance mode is on", "Wartungsmodus ist an"), systemImage: "wrench.adjustable").foregroundStyle(.orange) }
                 if !s.version.isEmpty { LabeledContent("Version", value: s.version) }
                 if s.updateStatus == "update" { Label(L("Update available", "Update verfügbar"), systemImage: "arrow.down.circle").foregroundStyle(.orange) }
                 if s.updateStatus == "neustart" { Label(L("Restart needed for the update", "Neustart für das Update nötig"), systemImage: "arrow.clockwise.circle").foregroundStyle(.orange) }
@@ -51,6 +52,7 @@ struct ServerDetailView: View {
 
             Section {
                 if caps.players && perm.canSeePlayers { link(L("Players", "Spieler"), "person.2") { PlayersView(server: s) } }
+                if s.game != "ark" && model.backend.supports("spielverlauf") { link(L("History", "Verlauf"), "chart.xyaxis.line") { GameHistoryView(server: s).navigationTitle(L("History", "Verlauf")) } }
                 if caps.console && perm.canManage { link(L("Console", "Konsole"), "terminal") { ConsoleView(server: s) } }
                 if caps.backups && perm.canManage { link("Backups", "externaldrive") { BackupsView(server: s) } }
                 if caps.settings && perm.canManage { link(L("Settings", "Einstellungen"), "slider.horizontal.3") { ServerSettingsView(server: s) } }

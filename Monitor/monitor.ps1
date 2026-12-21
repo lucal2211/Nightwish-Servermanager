@@ -1111,7 +1111,7 @@ function Invoke-Oeffentlich($ctx, $pfad) {
         # Fuer die iPhone/iPad-App: Version der Schnittstelle und welche Funktionen dieses Backend kann.
         # Neue App-Funktionen hier eintragen, damit die App sie bei aelteren Backends ausblendet.
         "/api/info" { $proBis = $null; if ($K.Lizenz -and $K.Lizenz.geprueft -and -not $K.ProFreigabe) { try { $proBis = if ([string]$K.Lizenz.typ -eq "signiert") { if ([string]$K.Lizenz.bis -eq "unbegrenzt") { $null } else { ([datetime]::ParseExact([string]$K.Lizenz.bis, "yyyy-MM-dd", $null)).ToString("s") } } else { ([datetime]$K.Lizenz.geprueft).AddDays(14).ToString("s") } } catch {} }
-            Send-Json $ctx @{ produkt = "Nightwish Servermanager"; version = (Get-ManagerVersion); api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl", "zweifaktor", "geplant", "statusseite", "ports", "aktionen", "wartung", "wochenbericht", "spielverlauf", "managerupdate"); spiele = @($SpielRechte) }; return $true }
+            Send-Json $ctx @{ produkt = "Nightwish Servermanager"; version = (Get-ManagerVersion); api = 1; pro = [bool](Test-Pro); proBis = $proBis; edition = $(if (Get-Command Invoke-LizenzApi -ErrorAction SilentlyContinue) { "pro" } else { "free" }); funktionen = @("status", "steuerung", "spiele", "backups", "einstellungen", "mods", "dateien", "benutzer", "verlauf", "arkspieler", "arkbefehl", "zweifaktor", "geplant", "statusseite", "ports", "aktionen", "wartung", "wochenbericht", "spielverlauf", "managerupdate", "api"); spiele = @($SpielRechte) }; return $true }
         "/api/login" {
             $b = Read-Body $ctx; $name = ([string]$b.name).Trim(); $nameKey = $name.ToLower()
             if (($sperrIp -and (Test-Gesperrt $Fehlversuche $sperrIp 5)) -or (Test-Gesperrt $FehlNamen $nameKey 10)) {
@@ -1162,15 +1162,22 @@ function Invoke-Anfrage($ctx) {
     # Schutz gegen fremde Webseiten, die im Browser heimlich Befehle abschicken (CSRF):
     # eigene Kopfzeile erzwingt beim Browser eine Vorab-Pruefung, die wir nie erlauben.
     # Ausnahme: die durchgereichte FS25-Weboberflaeche (/fs25web/) schickt normale Formulare; das Login-Cookie ist SameSite=Strict.
-    if ($ctx.Request.HttpMethod -eq "POST" -and $ctx.Request.Headers["X-ARK-Monitor"] -ne "1" -and $ctx.Request.Url.AbsolutePath -notlike "/fs25web/*") { Send-Text $ctx 403 "Verboten"; return }
-    $script:BodyCtx = $null; $script:BodyText = $null
+    # Ebenso Anfragen mit API-Schluessel (Authorization: Bearer nwk_... / X-Api-Key): die Kopfzeile kann eine fremde Seite nicht setzen.
+    if ($ctx.Request.HttpMethod -eq "POST" -and $ctx.Request.Headers["X-ARK-Monitor"] -ne "1" -and $ctx.Request.Url.AbsolutePath -notlike "/fs25web/*" -and -not (Get-ApiToken $ctx)) { Send-Text $ctx 403 "Verboten"; return }
+    $script:BodyCtx = $null; $script:BodyText = $null; $script:ApiAktiv = $null
     if ($ctx.Request.HttpMethod -eq "POST" -and ([string]$ctx.Request.ContentType) -like "application/json*") { [void](Read-Body $ctx) }   # fuer das Aktionsprotokoll merken
     if (Invoke-Oeffentlich $ctx $pfad) { return }
     $ich = Get-Angemeldet $ctx
+    if (-not $ich) { $ich = Get-ApiAngemeldet $ctx }   # API-Schluessel (andere Apps, Skripte)
     if (-not $ich) {
         if ($pfad -like "/api/*") { Send-Text $ctx 401 "Anmeldung erforderlich" }
         else { $ctx.Response.Redirect("/login"); $ctx.Response.Close() }
         return
+    }
+    if ($script:ApiAktiv) {   # mit API-Schluessel: nur die Schnittstelle, keine Konto-Einstellungen
+        if ($pfad -notlike "/api/*") { Send-Text $ctx 404 "Nicht gefunden"; return }
+        if ($pfad -match '^/api/(apischluessel|passwort|2fa|logout|benutzer)$') { Send-Text $ctx 403 "Mit einem API-Schlüssel nicht erlaubt"; return }
+        if ($script:ApiAktiv.nurLesen -and $ctx.Request.HttpMethod -ne "GET") { if ($pfad -like "/api/v1*") { Send-ApiFehler $ctx 403 "This API key is read-only" } else { Send-Text $ctx 403 "Dieser API-Schlüssel darf nur lesen" }; return }
     }
     $darf = @{}; foreach ($r in $AlleRechte) { $darf[$r] = [bool](Get-Recht $ich $r) }
     foreach ($m in $SpielRechte) { if (-not (Test-Modul $m)) { $darf[$m] = $false } }
@@ -1186,7 +1193,7 @@ function Invoke-Anfrage($ctx) {
     $darf.spieler = $maxStufe -ge 1; $darf.nachricht = $maxStufe -ge 2; $darf.steuern = $maxStufe -ge 2; $darf.servermanager = $maxStufe -ge 3
     # Pro-Funktionen: ohne gueltige Lizenz gesperrt (in der Free-Version fehlen sie ganz)
     if ($pfad -match '^/api/(discord|discordbot|rootneustart|modsuche|benutzer|extern|rechner|fernzugang)$|^/api/spiel/modsuche$|^/api/fern/' -and -not (Test-Pro)) { Send-Text $ctx 402 "Diese Funktion gibt es in der Pro-Version."; return }
-    if ($ctx.Request.HttpMethod -eq "POST") { Add-Aktion $ctx $ich $pfad }
+    if ($ctx.Request.HttpMethod -eq "POST") { Add-Aktion $ctx $(if ($script:ApiAktiv) { "$ich (API: $($script:ApiAktiv.name))" } else { $ich }) $pfad }
     if (Invoke-FunktionenApi $ctx $pfad $ich $darf) { return }
     if ($pfad -like "/api/spiel/*") { Invoke-SpielApi $ctx $pfad $ich $darf $q; return }
     if ($ctx.Request.Url.AbsolutePath -like "/fs25web*") { Set-DarfSpiel $darf "fs25"; if (-not ($darf.fs25 -and $darf.servermanager)) { Send-Text $ctx 403 "Dafür brauchst du die Rechte FS25 und Verwalten"; return }; Invoke-FsProxy $ctx $ich; return }

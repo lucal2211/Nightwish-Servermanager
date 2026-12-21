@@ -486,9 +486,130 @@ function Invoke-FunktionenAufsicht {
         if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -File | Where-Object { $_.LastWriteTime -lt $grenze } | Remove-Item -Force -ErrorAction SilentlyContinue } }
 }
 
+# ---------- Oeffentliche Schnittstelle: API-Schluessel und /api/v1 (fuer andere Apps, Skripte, Home Assistant, Discord-Bots ...) ----------
+# Ein Schluessel gehoert zu einem Benutzer und hat genau dessen Rechte, optional nur lesend. Gespeichert wird nur der SHA-256-Hash.
+# Anmeldung per Kopfzeile "Authorization: Bearer nwk_..." oder "X-Api-Key: nwk_...". Browser koennen diese Kopfzeilen fremden Seiten nicht unterschieben.
+$ApiSchluesselDatei = Join-Path $Daten "apischluessel.json"
+$ApiSchluessel = New-Object System.Collections.ArrayList
+if (Test-Path -LiteralPath $ApiSchluesselDatei) { try { foreach ($e in @(Get-Content -LiteralPath $ApiSchluesselDatei -Raw -Encoding UTF8 | ConvertFrom-Json)) { if ($e -and $e.hash) { [void]$ApiSchluessel.Add($e) } } } catch { Write-Log "API-Schlüssel nicht lesbar: $($_.Exception.Message)" } }
+function Save-ApiSchluessel { [IO.File]::WriteAllText($ApiSchluesselDatei, (ConvertTo-Json -InputObject @($ApiSchluessel) -Depth 4), (New-Object Text.UTF8Encoding $false)) }
+function Get-ApiToken($ctx) {
+    $a = [string]$ctx.Request.Headers["Authorization"]; if ($a -match '^\s*Bearer\s+(nwk_[A-Za-z0-9]{20,64})\s*$') { return $Matches[1] }
+    $x = ([string]$ctx.Request.Headers["X-Api-Key"]).Trim(); if ($x -match '^nwk_[A-Za-z0-9]{20,64}$') { return $x }
+    $null
+}
+function Get-ApiAngemeldet($ctx) {
+    $script:ApiAktiv = $null
+    $t = Get-ApiToken $ctx; if (-not $t) { return $null }
+    $ip = Get-ClientIp $ctx; $sperre = "api:$ip"
+    if (Test-Gesperrt $Fehlversuche $sperre 10) { return $null }
+    $h = Get-Hash $t; $e = @($ApiSchluessel | Where-Object { $_.hash -eq $h })[0]
+    if (-not $e) { Add-Fehlversuch $Fehlversuche $sperre; Write-Log "API: ungültiger Schlüssel von $ip"; return $null }
+    $b = $Benutzer[[string]$e.benutzer]; if (-not $b -or -not $b.aktiv) { return $null }
+    $jetzt = Get-Date
+    if (-not $e.zuletzt -or ($jetzt - [datetime]$e.zuletzt).TotalMinutes -ge 5 -or [string]$e.zuletztIp -ne $ip) { Set-Wert $e "zuletzt" $jetzt.ToString("s"); Set-Wert $e "zuletztIp" $ip; Save-ApiSchluessel }
+    $script:ApiAktiv = $e; [string]$e.benutzer
+}
+function Invoke-ApiSchluesselApi($ctx, $ich, $darf) {
+    $sicht = { param($e) [ordered]@{ id = [string]$e.id; name = [string]$e.name; benutzer = [string]$e.benutzer; anfang = [string]$e.anfang; nurLesen = [bool]$e.nurLesen; erstellt = $e.erstellt; zuletzt = $e.zuletzt; zuletztIp = $e.zuletztIp } }
+    if ($ctx.Request.HttpMethod -eq "GET") {
+        $l = @($ApiSchluessel | Where-Object { $darf.admin -or [string]$_.benutzer -eq $ich } | ForEach-Object { & $sicht $_ })
+        Send-Json $ctx @{ liste = $l; admin = [bool]$darf.admin }; return }
+    $b = Read-Body $ctx
+    switch ([string]$b.aktion) {
+        "neu" {
+            $name = ([string]$b.name).Trim(); if (-not $name -or $name.Length -gt 40) { Send-Text $ctx 400 "Bitte einen Namen mit höchstens 40 Zeichen angeben, z. B. Home Assistant"; return }
+            if (@($ApiSchluessel | Where-Object { [string]$_.benutzer -eq $ich }).Count -ge 20) { Send-Text $ctx 400 "Höchstens 20 API-Schlüssel je Benutzer"; return }
+            $zeichen = [char[]]"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+            $tok = "nwk_" + -join ((New-Zufall 40) | ForEach-Object { $zeichen[$_ % $zeichen.Length] })
+            $e = [pscustomobject]@{ id = -join ((New-Zufall 6) | ForEach-Object { $_.ToString("x2") }); name = $name; benutzer = $ich; hash = (Get-Hash $tok); anfang = $tok.Substring(0, 9); nurLesen = [bool]$b.nurLesen; erstellt = (Get-Date).ToString("s"); zuletzt = $null; zuletztIp = $null }
+            [void]$ApiSchluessel.Add($e); Save-ApiSchluessel; Write-Log "API-Schlüssel '$name' angelegt (von $ich$(if ($e.nurLesen) { ', nur lesen' }))"
+            Send-Json $ctx @{ schluessel = $tok; eintrag = (& $sicht $e); meldung = "API-Schlüssel angelegt" }; return }
+        "loeschen" {
+            $e = @($ApiSchluessel | Where-Object { [string]$_.id -eq [string]$b.id })[0]
+            if (-not $e -or (-not $darf.admin -and [string]$e.benutzer -ne $ich)) { Send-Text $ctx 404 "Schlüssel nicht gefunden"; return }
+            $ApiSchluessel.Remove($e); Save-ApiSchluessel; Write-Log "API-Schlüssel '$($e.name)' von $($e.benutzer) gelöscht (von $ich)"
+            Send-Json $ctx @{ meldung = "API-Schlüssel gelöscht" }; return }
+    }
+    Send-Text $ctx 400 "Unbekannte Aktion"
+}
+# Benutzer weg oder umbenannt -> seine Schluessel mitnehmen (aus der Benutzerverwaltung aufrufbar)
+function Remove-ApiSchluesselVon($name) { $alt = @($ApiSchluessel | Where-Object { [string]$_.benutzer -eq $name }); foreach ($e in $alt) { $ApiSchluessel.Remove($e) }; if ($alt.Count) { Save-ApiSchluessel } }
+
+# /api/v1: einheitliche Sicht auf alle Server aller Spiele, englische Feldnamen, Fehler als JSON {"error": "..."}
+function Send-ApiFehler($ctx, $code, $text) { Send-Antwort $ctx $code "application/json; charset=utf-8" (ConvertTo-Json -InputObject @{ error = [string]$text } -Compress) }
+function Get-ApiServer($darf, [switch]$details) {
+    $l = @()
+    if ((Test-Modul "ark") -and $darf.ark) { foreach ($s in @(Get-ServerDefinitionen)) { $st = $Status[$s.Name]; $v = $Verwaltet[$s.Name]
+        $e = [ordered]@{ id = "ark:$($s.Name)"; game = "ark"; name = $s.Name; online = [bool]($st -and $st.online); players = $(if ($st) { [int]$st.anzahl } else { 0 }); maxPlayers = $s.Max
+            state = $(if ($v -and $v.phase) { [string]$v.phase } elseif ($st -and $st.online) { "online" } else { "offline" }); wanted = $(if ($v) { $(if ($v.soll -eq "an") { "on" } else { "off" }) } else { $null }); managed = [bool]$v
+            maintenance = (Test-Wartung "ark:$($s.Name)"); ramGB = $(if ($st) { $st.ramGB } else { $null }); cpu = $(if ($st) { $st.cpu } else { $null }); onlineSince = $(if ($st) { $st.seit } else { $null }); map = $s.Map; version = $(if ($st) { $st.version } else { $null }); port = $s.Port }
+        if ($details) { $e.playerList = @($(if ($st) { @($st.spieler | ForEach-Object { $p = [ordered]@{ name = $_.name; since = $_.seit }; if ($darf.spieler) { $p.id = $_.id }; $p }) })) }
+        $l += $e } }
+    foreach ($s in @($SpielServer)) { if (-not (Test-Modul $s.spiel) -or -not $darf[$s.spiel]) { continue }; $lf = Get-SpielLauf $s.id
+        $e = [ordered]@{ id = [string]$s.id; game = $s.spiel; name = $s.name; online = [bool]$lf.online; players = @($lf.spieler | Where-Object { $_ }).Count; maxPlayers = $lf.max
+            state = $(if ($lf.phase) { [string]$lf.phase } elseif ($lf.online) { "online" } else { "offline" }); wanted = $(if ($s.soll -eq "an") { "on" } else { "off" }); managed = $true
+            maintenance = (Test-Wartung $s.id); ramGB = $lf.ramGB; cpu = $null; onlineSince = $(if ($lf.seit) { $lf.seit.ToString("s") } else { $null }); map = $lf.karte; version = $lf.version; port = $s.port }
+        if ($details) { $e.playerList = @(@($lf.spieler | Where-Object { $_ }) | ForEach-Object { [ordered]@{ name = [string]$_ } }) }
+        $l += $e }
+    $l
+}
+function Invoke-ApiV1($ctx, $pfad, $ich, $darf) {
+    $q = $ctx.Request.QueryString; $post = $ctx.Request.HttpMethod -eq "POST"
+    $teile = @($pfad.Substring(7).Trim('/') -split '/' | Where-Object { $_ } | ForEach-Object { [Uri]::UnescapeDataString($_) })
+    if ($teile.Count -eq 0) {
+        Send-Json $ctx ([ordered]@{ product = "Nightwish Servermanager"; version = (Get-ManagerVersion); api = 1; user = $ich; readOnly = [bool]($script:ApiAktiv -and $script:ApiAktiv.nurLesen)
+            endpoints = @("GET /api/v1", "GET /api/v1/system", "GET /api/v1/servers", "GET /api/v1/servers/{id}", "GET /api/v1/servers/{id}/history?hours=24", "POST /api/v1/servers/{id}/start", "POST /api/v1/servers/{id}/stop {minutes}", "POST /api/v1/servers/{id}/restart {minutes}", "POST /api/v1/servers/{id}/save", "POST /api/v1/servers/{id}/backup", "POST /api/v1/servers/{id}/update {minutes}", "POST /api/v1/servers/{id}/message {text}", "POST /api/v1/servers/{id}/command {command}")
+            docs = "https://github.com/lucal2211/Nightwish-Servermanager/blob/main/API.md" }); return }
+    if ($teile[0] -eq "system" -and $teile.Count -eq 1) { if (-not $System) { Update-System }; $x = [ordered]@{}; foreach ($k0 in $System.Keys) { if ($k0 -ne "verlauf") { $x[$k0] = $System[$k0] } }; Send-Json $ctx $x; return }
+    if ($teile[0] -ne "servers") { Send-ApiFehler $ctx 404 "Unknown endpoint. See GET /api/v1"; return }
+    if ($teile.Count -eq 1) { Send-Json $ctx @{ servers = @(Get-ApiServer $darf) }; return }
+    $id = $teile[1]; $srv = @(Get-ApiServer $darf -details | Where-Object { $_.id -eq $id })[0]
+    if (-not $srv) { Send-ApiFehler $ctx 404 "Server not found or no permission: $id"; return }
+    Set-DarfSpiel $darf $srv.game
+    if ($teile.Count -eq 2) { if ($post) { Send-ApiFehler $ctx 405 "Use GET"; return }; Send-Json $ctx $srv; return }
+    $aktion = $teile[2].ToLower(); $ark = $srv.game -eq "ark"; $n = if ($ark) { $id.Substring(4) } else { $null }; $s = if ($ark) { $null } else { Get-SpielServer $id }
+    if ($aktion -eq "history") {
+        $h = 24; if ($q["hours"]) { $h = [math]::Min(24 * 90, [math]::Max(1, [double]$q["hours"])) }
+        $pkt = if ($ark) { $v0 = Get-Verlauf $h; @($v0[$n]) } else { @((Get-SpielVerlauf $id $h).punkte) }
+        Send-Json $ctx ([ordered]@{ id = $id; hours = $h; points = @($pkt | Where-Object { $_ } | ForEach-Object { [ordered]@{ time = $_[0]; players = $_[1] } }) }); return }
+    if (-not $post) { Send-ApiFehler $ctx 405 "Use POST for $aktion"; return }
+    $b = Read-Body $ctx; $min = if ($b -and $null -ne $b.minutes) { [math]::Max(0, [math]::Min(30, [int]$b.minutes)) } else { 5 }
+    $wer = "API von $ich"
+    try {
+        $txt = switch ($aktion) {
+            { $_ -in "start", "stop", "restart", "save", "backup", "update" } { if (-not $darf.steuern) { Send-ApiFehler $ctx 403 "No permission to control $($srv.game) servers"; return }
+                if ($ark -and -not $Verwaltet.ContainsKey($n)) { Send-ApiFehler $ctx 409 "This ARK server is not managed by the Servermanager"; return }
+                Write-Log "API-Steuerung: $aktion $($srv.name) (von $ich)" }
+            "start" { if ($ark) { Start-EigenerServer $n $wer } else { Start-Spiel $s $wer } }
+            "stop" { if ($ark) { Request-EigenerStopp $n $min $wer } else { Request-SpielStopp $s $min $wer } }
+            "restart" { if ($ark) { $t0 = Request-EigenerStopp $n $min "Neustart $wer"; if ($t0 -eq "war schon aus") { Start-EigenerServer $n "Neustart $wer" } else { $Verwaltet[$n].danachStart = $true; "Neustart: $t0" } }
+                else { if (Get-SpielProzess $s) { Request-SpielStopp $s $min "Neustart $wer" -danachStart } else { Start-Spiel $s $wer } } }
+            "save" { if ($ark) { $i = Get-ServerInfo $n; [void](Invoke-Rcon -Port $i.RconPort -Password $i.RconPw -Command "SaveWorld" -TimeoutMs 30000) }
+                elseif (Test-SdSpiel $s.spiel) { Save-SdWelt $s } elseif ($s.spiel -eq "subnautica") { Send-NxBefehl $s "save" } elseif ($s.spiel -eq "7d2d") { [void](Invoke-7dTelnet $s "saveworld" 4000) } elseif ($s.spiel -eq "palworld") { [void](Invoke-PalRest $s "save" $null "POST") } else { [void](Invoke-SpielRcon $s "save-all" 30000) }
+                "Welt gespeichert" }
+            "backup" { if ($ark) { Request-Backup "welt" $n $wer } else { Request-SpielBackup $s $wer } }
+            "update" { if ($ark) { Request-EigenesUpdate $n $min $wer } else { Start-SpielUpdate $s $wer } }
+            "message" { if (-not $darf.nachricht) { Send-ApiFehler $ctx 403 "No permission to send messages"; return }
+                $t1 = ([string]$b.text).Trim() -replace '[\r\n]+', ' '; if (-not $t1 -or $t1.Length -gt 300) { Send-ApiFehler $ctx 400 "text is missing or longer than 300 characters"; return }
+                if (-not $srv.online) { Send-ApiFehler $ctx 409 "Server is offline"; return }
+                Send-ServerNachricht $id $t1; Write-Log "API-Nachricht an $($srv.name) von ${ich}: $t1"; "Nachricht gesendet" }
+            "command" { if (-not ($darf.servermanager -and $darf.steuern)) { Send-ApiFehler $ctx 403 "No permission for console commands"; return }
+                $c = ([string]$b.command).Trim().TrimStart('/'); if (-not $c -or $c.Length -gt 500 -or $c -match '[\r\n]') { Send-ApiFehler $ctx 400 "command is missing or invalid"; return }
+                Write-Log "API-Befehl $($srv.name) von ${ich}: $c"
+                $a = if ($ark) { $i = Get-ServerInfo $n; [string](Invoke-Rcon -Port $i.RconPort -Password $i.RconPw -Command $c -TimeoutMs 15000) } else { [string](Invoke-SpielKonsolenBefehl $s $c) }
+                Send-Json $ctx ([ordered]@{ ok = $true; response = (($a -replace '§.', '').Trim()) }); return }
+            default { Send-ApiFehler $ctx 404 "Unknown action '$aktion'. See GET /api/v1"; return }
+        }
+        Send-Json $ctx ([ordered]@{ ok = $true; message = [string](@($txt) -join " ") })
+    } catch { Send-ApiFehler $ctx 400 $_.Exception.Message }
+}
+
 # ---------- Routen dieser Datei (nach der Anmeldung). $true = beantwortet ----------
 function Invoke-FunktionenApi($ctx, $pfad, $ich, $darf) {
+    if ($pfad -eq "/api/v1" -or $pfad -like "/api/v1/*") { try { Invoke-ApiV1 $ctx $pfad $ich $darf } catch { Send-ApiFehler $ctx 500 $_.Exception.Message }; return $true }
     switch ($pfad) {
+        "/api/apischluessel" { Invoke-ApiSchluesselApi $ctx $ich $darf; return $true }
         "/api/aktionen" { if (-not $darf.admin) { Send-Text $ctx 403 "Nur für Admins"; return $true }
             $n = [math]::Max(10, [math]::Min(2000, [int]$ctx.Request.QueryString["n"])); if (-not [int]$ctx.Request.QueryString["n"]) { $n = 300 }
             Send-Json $ctx @{ liste = @(Get-Aktionen $n ([string]$ctx.Request.QueryString["filter"])) }; return $true }

@@ -147,7 +147,7 @@ nav .ark-sub button { padding:7px 12px; font-size:13px; }
     <div><b id="kSpitze">–</b><span>Spitze 24 h</span></div>
     <div><b id="kZeit">–</b><span>Stand</span></div>
   </div>
-  <div class="nutzer"><button class="b primaer versteckt" id="updateKnopf" title="Neue Version des Servermanagers verfügbar">Update verfügbar</button><span id="ichName"></span><select id="spracheWahl" class="kein-i18n" title="Sprache / Language" style="padding:4px 6px"><option value="de">DE</option><option value="en">EN</option></select><button class="b" id="zweiFaktor" title="Zwei-Faktor-Anmeldung">2FA</button><button class="b" id="pwAendern">Passwort</button><button class="b" id="abmelden">Abmelden</button></div>
+  <div class="nutzer"><button class="b primaer versteckt" id="updateKnopf" title="Neue Version des Servermanagers verfügbar">Update verfügbar</button><span id="ichName"></span><select id="spracheWahl" class="kein-i18n" title="Sprache / Language" style="padding:4px 6px"><option value="de">DE</option><option value="en">EN</option></select><button class="b" id="zweiFaktor" title="Zwei-Faktor-Anmeldung">2FA</button><button class="b" id="apiKnopf" title="API-Schlüssel für andere Apps und Skripte">API</button><button class="b" id="pwAendern">Passwort</button><button class="b" id="abmelden">Abmelden</button></div>
 </header>
 <nav>
   <button data-seite="dashboard" class="aktiv">Dashboard</button>
@@ -603,6 +603,35 @@ $("#zweiFaktor").onclick = async () => {
   $("#tfCode").onkeydown = e => { if (e.key === "Enter") ok(); };
 };
 
+// ---------- API-Schlüssel (für andere Apps, Skripte, Home Assistant …) ----------
+$("#apiKnopf").onclick = () => zeigeApi();
+async function zeigeApi(neu) {
+  let d; try { d = await api("api/apischluessel"); } catch (e) { meldung(e.message, true); return; }
+  document.querySelectorAll(".modal.api-modal").forEach(x => x.remove());
+  const m = document.createElement("div"); m.className = "modal api-modal"; m.style.zIndex = 55;
+  const basis = location.origin;
+  m.innerHTML = `<div class="panel" style="width:min(720px,96vw);max-height:90vh;overflow:auto"><h3 style="margin-top:0">API-Schlüssel</h3>
+    <div class="klein" style="margin-bottom:8px">Mit einem API-Schlüssel können andere Apps, Skripte, Home Assistant oder ein Discord-Bot den Servermanager benutzen. Ein Schlüssel hat genau deine Rechte, auf Wunsch nur zum Lesen. Schick ihn mit jeder Anfrage als Kopfzeile <code>Authorization: Bearer nwk_…</code>. Anleitung und alle Befehle: <a href="https://github.com/lucal2211/Nightwish-Servermanager/blob/main/API.md" target="_blank" rel="noopener" style="color:var(--accent)">API.md</a></div>
+    ${neu ? `<div class="panel" style="border-color:var(--green)"><b>Neuer Schlüssel „${esc(neu.eintrag.name)}“</b><div class="klein" style="margin:4px 0">Jetzt kopieren. Er wird nur dieses eine Mal angezeigt.</div>
+      <code class="sm-befehl" id="apiNeu" style="font-size:14px;word-break:break-all">${esc(neu.schluessel)}</code>
+      <div style="display:flex;gap:8px;margin-top:6px"><button class="b primaer" id="apiKopieren">Kopieren</button></div>
+      <div class="klein" style="margin-top:8px">Test: <code style="word-break:break-all">curl -H "Authorization: Bearer ${esc(neu.schluessel)}" ${esc(basis)}/api/v1/servers</code></div></div>` : ""}
+    <div class="sm-zeile" style="align-items:center;gap:8px;flex-wrap:wrap"><input id="apiName" placeholder="Name, z. B. Home Assistant" maxlength="40" style="flex:1;min-width:180px"><label class="klein"><input type="checkbox" id="apiLesen"> nur lesen</label><button class="b primaer" id="apiNeuKnopf">Schlüssel erstellen</button></div>
+    <table style="margin-top:10px"><thead><tr><th>Name</th>${d.admin ? "<th>Benutzer</th>" : ""}<th>Schlüssel</th><th>Rechte</th><th>Erstellt</th><th>Zuletzt benutzt</th><th></th></tr></thead><tbody>
+    ${d.liste.map(k => `<tr><td><b>${esc(k.name)}</b></td>${d.admin ? `<td>${esc(k.benutzer)}</td>` : ""}<td><code>${esc(k.anfang)}…</code></td><td>${k.nurLesen ? "nur lesen" : "wie der Benutzer"}</td><td class="klein">${esc(zeit(k.erstellt))}</td><td class="klein">${k.zuletzt ? esc(zeit(k.zuletzt)) + (k.zuletztIp ? " · " + esc(k.zuletztIp) : "") : "noch nie"}</td><td><button class="b rot" data-apiweg="${esc(k.id)}" data-name="${esc(k.name)}">Löschen</button></td></tr>`).join("") || `<tr><td colspan="7" class="klein">Noch keine API-Schlüssel.</td></tr>`}
+    </tbody></table>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="b" id="apiZu">Schließen</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick = async e => {
+    const t = e.target;
+    if (t === m || t.id === "apiZu") { m.remove(); return; }
+    if (t.id === "apiKopieren") { try { await navigator.clipboard.writeText($("#apiNeu").textContent); meldung("Schlüssel kopiert"); } catch (err) { meldung("Bitte von Hand markieren und kopieren", true); } return; }
+    if (t.id === "apiNeuKnopf") { const name = $("#apiName").value.trim(); if (!name) { meldung("Bitte einen Namen angeben", true); return; }
+      try { const r = await post("api/apischluessel", { aktion: "neu", name, nurLesen: $("#apiLesen").checked }); zeigeApi(r); } catch (err) { meldung(err.message, true); } return; }
+    if (t.dataset.apiweg) { if (!(await frage(`API-Schlüssel „${t.dataset.name}“ löschen? Apps, die ihn benutzen, haben danach keinen Zugriff mehr.`))) return;
+      try { meldung((await post("api/apischluessel", { aktion: "loeschen", id: t.dataset.apiweg })).meldung); zeigeApi(); } catch (err) { meldung(err.message, true); } }
+  };
+}
 // ---------- Root-Auslastung ----------
 function balken(p) { return `<div class="balken"><i class="${p >= 90 ? "krit" : p >= 75 ? "warn" : ""}" style="width:${Math.min(100, p)}%"></i></div>`; }
 function linie(werte, farbe) { if (werte.length < 2) return ""; const B = 248, H = 36;

@@ -6,7 +6,7 @@ enum SidebarItem: Hashable {
     /// Server list of one game (for ARK: "Overview").
     case game(String)
     case arkHistory, arkPlayers, arkMessage, arkManage
-    case users, rootRestart, maintenance, weeklyReport, updates
+    case users, rootRestart, maintenance, weeklyReport, updates, apiKeys
 }
 
 /// What the main window shows: the sidebar selection and the pages opened from it.

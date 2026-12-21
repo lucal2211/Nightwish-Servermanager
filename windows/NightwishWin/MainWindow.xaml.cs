@@ -138,6 +138,7 @@ public partial class MainWindow : Window
         if (p.IsAdmin && _model.Backend.Pro) Add("users", "", Loc.L("Users", "Benutzer"));   // several users are a Pro feature
 
         if (p.IsAdmin && _model.Backend.Features.Contains("wartung")) Add("maintenance", "", Loc.L("Maintenance & RAM", "Wartung & RAM"));
+        if (_model.Backend.Features.Contains("api")) Add("apikeys", "\uE8D7", Loc.L("API keys", "API-Schlüssel"));
         if (p.IsAdmin && _model.Backend.Features.Contains("wochenbericht")) Add("report", "", Loc.L("Weekly report", "Wochenbericht"));
         Add("updates", "", Loc.L("Updates", "Updates"), AppUpdate.Available ? Loc.L("new", "neu") : null);
 
@@ -210,6 +211,7 @@ public partial class MainWindow : Window
             "maintenance" => new MaintenancePage(),
             "report" => new WeeklyReportPage(),
             "updates" => new UpdatesPage(),
+            "apikeys" => new ApiKeysPage(),
             "settings" => new SettingsPage(),
             _ when target.StartsWith("game:") => new ServerListPage(target[5..]),
             _ when target.StartsWith("server:") && _model.Server(target[7..]) is not null => new ServerPage(target[7..]),

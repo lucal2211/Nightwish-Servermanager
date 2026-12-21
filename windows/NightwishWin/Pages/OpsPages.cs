@@ -102,6 +102,102 @@ public sealed class MaintenancePage : UserControl, IPage
     }
 }
 
+/// <summary>API keys for other apps and scripts (every user; admins see all keys). Servermanager 1.12.</summary>
+public sealed class ApiKeysPage : UserControl, IPage
+{
+    private readonly AppModel _model = AppModel.Shared;
+    private readonly StackPanel _list = new();
+    private readonly TextBox _name = new() { Width = 220 };
+    private readonly CheckBox _readOnly = new() { Content = Loc.L("read only", "nur lesen"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
+    private string? _newKey;
+    private string _newName = "";
+
+    public string Title => Loc.L("API keys", "API-Schlüssel");
+    public string Subtitle => Loc.L("Let other apps, scripts or Home Assistant use the Servermanager", "Andere Apps, Skripte oder Home Assistant mit dem Servermanager verbinden");
+    public FrameworkElement? Toolbar => null;
+
+    public ApiKeysPage()
+    {
+        Content = Ui.Scroll(_list);
+        Loaded += async (_, _) => await Load();
+    }
+
+    public void ServersChanged() { }
+    public void Leave() { _newKey = null; }
+
+    private async Task Load()
+    {
+        _list.Children.Clear();
+        _list.Children.Add(Ui.Caption(Loc.L("A key has exactly your permissions, or read only. Send it with every request as the header \"Authorization: Bearer nwk_…\". All endpoints are described in API.md on GitHub.",
+                                            "Ein Schlüssel hat genau deine Rechte, auf Wunsch nur zum Lesen. Schick ihn mit jeder Anfrage als Kopfzeile „Authorization: Bearer nwk_…“. Alle Befehle stehen in API.md auf GitHub."), wrap: true));
+        _list.Children.Add(Ui.Row(Ui.Button(Loc.L("Open guide", "Anleitung öffnen"), () => { Process.Start(new ProcessStartInfo("https://github.com/lucal2211/Nightwish-Servermanager/blob/main/API.md") { UseShellExecute = true }); return Task.CompletedTask; }, "")));
+        _list.Children.Add(new Border { Height = 10 });
+        if (_newKey is not null)
+        {
+            var box = Ui.Mono(); box.Text = _newKey; box.Height = double.NaN; box.MinHeight = 0;
+            var p = new StackPanel();
+            p.Children.Add(Ui.Text(Loc.L($"New key \"{_newName}\"", $"Neuer Schlüssel „{_newName}“"), bold: true));
+            p.Children.Add(Ui.Caption(Loc.L("Copy it now. It is shown only this once.", "Jetzt kopieren. Er wird nur dieses eine Mal angezeigt.")));
+            p.Children.Add(new Border { Height = 6 });
+            p.Children.Add(box);
+            p.Children.Add(new Border { Height = 6 });
+            var key = _newKey;
+            p.Children.Add(Ui.Row(Ui.Button(Loc.L("Copy", "Kopieren"), () => { Clipboard.SetText(key); Ui.Message(Loc.L("Key copied", "Schlüssel kopiert")); return Task.CompletedTask; }, "", accent: true)));
+            _list.Children.Add(Ui.Card(p, new Thickness(0, 0, 0, 10)));
+        }
+        _list.Children.Add(Ui.SettingRow(Loc.L("New key", "Neuer Schlüssel"), Loc.L("Name, e.g. Home Assistant", "Name, z. B. Home Assistant"),
+            Ui.Row(_name, _readOnly, Ui.Button(Loc.L("Create", "Erstellen"), Create, "", accent: true)), ""));
+        if (_model.Demo) return;
+        try
+        {
+            var r = await _model.Get("api/apischluessel");
+            var admin = J.Bool(r["admin"]);
+            var keys = J.Objects(r["liste"]);
+            _list.Children.Add(Ui.Section(Loc.L("Keys", "Schlüssel")));
+            if (keys.Count == 0) _list.Children.Add(Ui.Caption(Loc.L("No API keys yet.", "Noch keine API-Schlüssel.")));
+            foreach (var k in keys)
+            {
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var left = new StackPanel();
+                left.Children.Add(Ui.Text(J.Str(k["name"]) + "   " + J.Str(k["anfang"]) + "…", bold: true));
+                var info = new List<string>();
+                if (admin) info.Add(Loc.L("user ", "Benutzer ") + J.Str(k["benutzer"]));
+                info.Add(J.Bool(k["nurLesen"]) ? Loc.L("read only", "nur lesen") : Loc.L("same permissions as the user", "Rechte wie der Benutzer"));
+                info.Add(Loc.L("created ", "erstellt ") + (J.Date(k["erstellt"])?.ToString("g", Loc.Culture) ?? ""));
+                info.Add(J.Date(k["zuletzt"]) is DateTime z ? Loc.L("last used ", "zuletzt benutzt ") + z.ToString("g", Loc.Culture) + (J.Str(k["zuletztIp"]) is { Length: > 0 } ip ? " · " + ip : "") : Loc.L("never used", "noch nie benutzt"));
+                left.Children.Add(Ui.Caption(string.Join(" · ", info), wrap: true));
+                g.Children.Add(left);
+                var id = J.Str(k["id"]); var name = J.Str(k["name"]);
+                var del = Ui.Button(Loc.L("Delete", "Löschen"), async () =>
+                {
+                    if (!Ui.Confirm(Loc.L($"Delete the API key \"{name}\"? Apps that use it lose access.", $"API-Schlüssel „{name}“ löschen? Apps, die ihn benutzen, haben danach keinen Zugriff mehr."))) return;
+                    Ui.Message(await _model.Send("api/apischluessel", new() { ["aktion"] = "loeschen", ["id"] = id }));
+                    await Load();
+                }, "");
+                Grid.SetColumn(del, 1);
+                g.Children.Add(del);
+                _list.Children.Add(Ui.Card(g, new Thickness(0, 0, 0, 4)));
+            }
+        }
+        catch (Exception e) { _list.Children.Add(Ui.Text(AppModel.Message(e), wrap: true)); }
+    }
+
+    private async Task Create()
+    {
+        var name = _name.Text.Trim();
+        if (name.Length == 0) { Ui.Message(Loc.L("Please enter a name.", "Bitte einen Namen angeben.")); return; }
+        try
+        {
+            var r = await _model.Post("api/apischluessel", new() { ["aktion"] = "neu", ["name"] = name, ["nurLesen"] = _readOnly.IsChecked == true });
+            _newKey = J.Str(r["schluessel"]); _newName = name; _name.Text = ""; _readOnly.IsChecked = false;
+        }
+        catch (Exception e) { Ui.Message(AppModel.Message(e)); }
+        await Load();
+    }
+}
+
 /// <summary>The weekly report (admins): can be switched on and off; shows the last 7 days of all servers.</summary>
 public sealed class WeeklyReportPage : UserControl, IPage
 {

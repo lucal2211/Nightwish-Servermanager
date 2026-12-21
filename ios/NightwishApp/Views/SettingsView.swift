@@ -49,6 +49,9 @@ struct SettingsView: View {
                     LabeledContent(L("Server", "Server"), value: model.serverURL)
                     LabeledContent(L("User", "Benutzer"), value: model.userName)
                     NavigationLink(L("Change password", "Passwort ändern")) { PasswordView() }
+                    if model.backend.supports("api") {
+                        NavigationLink { ApiKeysView() } label: { Label(L("API keys", "API-Schlüssel"), systemImage: "key") }
+                    }
                     Toggle(L("Unlock with Face ID", "Mit Face ID entsperren"), isOn: $model.useFaceID)
                     Button(L("Sign out", "Abmelden"), role: .destructive) { confirmLogout = true }
                 }

@@ -39,7 +39,7 @@ public static class SelfTest
             try { await bad.Login(user, "wrong-password-123"); Fail("wrong password was accepted"); }
             catch (ApiException e) { Ok($"wrong password refused ({e.Code}): {e.Message}"); }
 
-            foreach (var path in new[] { "api/system", "api/verlauf?stunden=24", "api/spieler", "api/aktionen?n=20", "api/benutzer", "api/pflege", "api/wochenbericht", "api/managerupdate" })
+            foreach (var path in new[] { "api/system", "api/verlauf?stunden=24", "api/spieler", "api/aktionen?n=20", "api/benutzer", "api/pflege", "api/wochenbericht", "api/managerupdate", "api/apischluessel", "api/v1/servers" })
             {
                 try { var r = await model.Get(path); Ok($"{path}: {Short(r.ToJsonString())}"); }
                 catch (Exception e) when (e.Message.Contains("Pro-Version") || e.Message.Contains("Pro version")) { Ok($"{path}: Pro only ({e.Message})"); }
@@ -48,7 +48,7 @@ public static class SelfTest
 
             var w = new MainWindow();
             w.Show();
-            var pages = new List<string> { "dashboard", "ark:history", "ark:players", "ark:message", "ark:all", "activity", "users", "settings", "maintenance", "report", "updates" };
+            var pages = new List<string> { "dashboard", "ark:history", "ark:players", "ark:message", "ark:all", "activity", "users", "settings", "maintenance", "report", "updates", "apikeys" };
             pages.AddRange(model.GamesShown.Select(g => "game:" + g));
             pages.AddRange(model.Servers.Select(s => "server:" + s.Id));
             foreach (var p in pages)

@@ -117,6 +117,105 @@ struct MaintenanceView: View {
     }
 }
 
+// MARK: - API keys (every user; Servermanager 1.12)
+
+struct ApiKeysView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var keys: [JSON] = []
+    @State private var admin = false
+    @State private var name = ""
+    @State private var readOnly = false
+    @State private var newKey: String?
+    @State private var newName = ""
+    @State private var error: String?
+    @State private var message: String?
+    @State private var deleting: JSON?
+
+    var body: some View {
+        Form {
+            if let e = error { ErrorRow(text: e) }
+            Section {
+                Text(L("With an API key, other apps, scripts, Home Assistant or a Discord bot can use the Servermanager. A key has exactly your permissions, or read only. Send it with every request as the header \"Authorization: Bearer nwk_…\".",
+                       "Mit einem API-Schlüssel können andere Apps, Skripte, Home Assistant oder ein Discord-Bot den Servermanager benutzen. Ein Schlüssel hat genau deine Rechte, auf Wunsch nur zum Lesen. Schick ihn mit jeder Anfrage als Kopfzeile „Authorization: Bearer nwk_…“."))
+                    .font(.callout).foregroundStyle(.secondary)
+                Link(L("Guide and all endpoints (API.md)", "Anleitung und alle Befehle (API.md)"), destination: URL(string: "https://github.com/lucal2211/Nightwish-Servermanager/blob/main/API.md")!)
+            }
+            if let k = newKey {
+                Section {
+                    Text(k).font(.callout.monospaced()).textSelection(.enabled)
+                    Button(L("Copy", "Kopieren")) { copyToClipboard(k); message = L("Key copied", "Schlüssel kopiert") }
+                } header: {
+                    Text(L("New key \"\(newName)\"", "Neuer Schlüssel „\(newName)“"))
+                } footer: {
+                    Text(L("Copy it now. It is shown only this once.", "Jetzt kopieren. Er wird nur dieses eine Mal angezeigt."))
+                }
+            }
+            Section(L("New key", "Neuer Schlüssel")) {
+                TextField(L("Name, e.g. Home Assistant", "Name, z. B. Home Assistant"), text: $name)
+                Toggle(L("Read only", "Nur lesen"), isOn: $readOnly)
+                Button(L("Create key", "Schlüssel erstellen")) { create() }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            Section(L("Keys", "Schlüssel")) {
+                if keys.isEmpty { Text(L("No API keys yet.", "Noch keine API-Schlüssel.")).foregroundStyle(.secondary) }
+                ForEach(keys.indices, id: \.self) { i in
+                    let k = keys[i]
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(str(k["name"])).font(.body.weight(.medium))
+                            Text(str(k["anfang"]) + "…").font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Text(info(k)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(L("Delete", "Löschen"), role: .destructive) { deleting = k }
+                            .buttonStyle(.bordered).controlSize(.small)
+                    }
+                }
+            }
+        }
+        .navigationTitle(L("API keys", "API-Schlüssel"))
+        .task { await load() }
+        .refreshable { await load() }
+        .confirmationDialog(L("Delete this API key? Apps that use it lose access.", "Diesen API-Schlüssel löschen? Apps, die ihn benutzen, haben danach keinen Zugriff mehr."),
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button(L("Delete", "Löschen"), role: .destructive) {
+                if let k = deleting {
+                    Task { message = await model.send("api/apischluessel", ["aktion": "loeschen", "id": str(k["id"])]); await load() }
+                }
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        }
+        .messageAlert($message)
+    }
+
+    private func info(_ k: JSON) -> String {
+        var p: [String] = []
+        if admin { p.append(L("user ", "Benutzer ") + str(k["benutzer"])) }
+        p.append(bool(k["nurLesen"]) ? L("read only", "nur lesen") : L("same permissions as the user", "Rechte wie der Benutzer"))
+        p.append(str(k["zuletzt"]).isEmpty ? L("never used", "noch nie benutzt") : L("last used ", "zuletzt benutzt ") + dateText(k["zuletzt"]))
+        return p.joined(separator: " · ")
+    }
+
+    private func load() async {
+        do {
+            let r = try await model.getJSON("api/apischluessel")
+            keys = objects(r["liste"])
+            admin = bool(r["admin"])
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func create() {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        Task {
+            do {
+                let r = try await model.postJSON("api/apischluessel", ["aktion": "neu", "name": n, "nurLesen": readOnly])
+                newKey = str(r["schluessel"]); newName = n; name = ""; readOnly = false
+            } catch { message = error.localizedDescription }
+            await load()
+        }
+    }
+}
 // MARK: - Weekly report (admin)
 
 struct WeeklyReportView: View {

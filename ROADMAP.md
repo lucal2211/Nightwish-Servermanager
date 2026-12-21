@@ -4,39 +4,22 @@ What is planned for the Nightwish Servermanager, in the order it is meant to shi
 
 **Guiding rule:** every new feature ships in the web interface **and** in all apps (Windows, Mac, iPhone/iPad) in the same release.
 
-*Last updated: 17 December 2026 · current version: 1.10.0*
+*Last updated: 21 December 2026 · current version: 1.12.0*
 
 ## Overview
 
 | Version | Theme | Target | Status |
 | --- | --- | --- | --- |
-| 1.11 | Apps catch up, app updates | December 2026 | in progress |
-| 1.12 | Watching the host | January 2027 | planned |
-| 1.13 | Five new games | February 2027 | planned |
-| 1.14 | Community features | March 2027 | planned |
+| 1.13 | Watching the host | January 2027 | planned |
+| 1.14 | Five new games | February 2027 | planned |
+| 1.15 | Community features | March 2027 | planned |
 | later | Bigger projects | 2027 | ideas |
 
 ---
 
-## 1.11 – Apps catch up, app updates *(in progress)*
+## 1.13 – Watching the host *(planned)*
 
-Everything from 1.10 also in the apps, plus a way to update the apps and the Servermanager from inside them.
-
-| Feature | Windows | Mac | iPhone/iPad |
-| --- | --- | --- | --- |
-| Maintenance mode on/off with message to the players | ✓ | ✓ | ✓ |
-| RAM restart limit and night window per server | ✓ | ✓ | ✓ |
-| Weekly report: switch on/off, schedule, read saved reports | ✓ | ✓ | ✓ |
-| History tab (player count) for every game, not only ARK | ✓ | ✓ | ✓ |
-| Previous players per server (games that report names) | ✓ | ✓ | ✓ |
-| "Maintenance" shown in server lists, no crash notification during maintenance | ✓ | ✓ | ✓ |
-| Update the Servermanager on the server (admins) | ✓ | ✓ | ✓ |
-| App update: checks GitHub, shows "new" | ✓ | ✓ | – |
-| App update: download and install with one click | ✓ (silent setup, reopens) | download of the new DMG | via the App Store / TestFlight once available |
-
-## 1.12 – Watching the host *(planned)*
-
-The manager already watches the game servers. 1.12 also watches the machine they run on.
+The manager already watches the game servers. 1.13 also watches the machine they run on.
 
 - **Host alerts** (free): warning in the web interface and a notification in the apps when
   - a drive drops below 10 % free space (limit adjustable),
@@ -48,7 +31,7 @@ The manager already watches the game servers. 1.12 also watches the machine they
 - **ARK mod updates:** detect when a CurseForge mod of an ARK server gets an update, warn the players and restart, like the Workshop auto-update for Conan Exiles and Project Zomboid.
 - **Weekly report:** host alerts of the week as an extra section.
 
-## 1.13 – Five new games *(planned)*
+## 1.14 – Five new games *(planned)*
 
 Each game gets the same set as the existing ones: install via SteamCMD or the official download, start/stop/restart with warnings, crash and hang detection, backups, settings, files, logs, history, maintenance mode and RAM restart.
 
@@ -62,7 +45,7 @@ Each game gets the same set as the existing ones: install via SteamCMD or the of
 
 The apps get the new games in the same release.
 
-## 1.14 – Community features *(planned)*
+## 1.15 – Community features *(planned)*
 
 - **Welcome message:** a configurable message in the game when someone joins a server for the first time (games that report player names).
 - **Server templates:** save a set-up server (settings, mods, schedule, backups) as a template and create another server from it with one click.
@@ -82,6 +65,8 @@ The apps get the new games in the same release.
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| 1.12.0 | 21 Dec 2026 | public API with API keys ([API.md](API.md)), key management in the web interface and all apps |
+| 1.11.0 | 17 Dec 2026 | all apps: maintenance & RAM, weekly report, history for every game; updates page, Windows app updates itself |
 | 1.10.0 | 17 Dec 2026 | weekly report (switchable), maintenance mode, RAM restart, history and previous players for all games |
 | 1.9.0 | 17 Dec 2026 | native Windows app, app download links in the manager |
 | 1.8.0 | 16 Dec 2026 | native Mac app, iPhone/iPad app improvements |
@@ -101,8 +86,8 @@ The full list of changes is on the [releases page](https://github.com/lucal2211/
 
 Jede neue Funktion kommt im selben Release ins Webinterface **und** in alle Apps (Windows, Mac, iPhone/iPad).
 
-- **1.11 (Dezember 2026, in Arbeit):** Wartung & RAM, Wochenbericht, Verlauf und bisherige Spieler für alle Spiele auch in den Apps. Update-Funktion: Die Windows-App aktualisiert sich selbst, die Mac-App lädt die neue Version, alle Apps können den Servermanager aktualisieren.
-- **1.12 (Januar 2027):** Warnungen für den Rechner (Festplatte fast voll, RAM oder CPU dauerhaft am Limit) in Weboberfläche und Apps, mit Pro auch auf Discord. Backups werden nach dem Erstellen geprüft. Automatischer Neustart bei Updates von ARK-Mods.
-- **1.13 (Februar 2027):** Soulmask, Terraria (TShock), Factorio, Core Keeper und Arma Reforger.
-- **1.14 (März 2027):** Begrüßung neuer Spieler, Server-Vorlagen, Spielerseite mit Whitelist-Anfrage, Kalender aller geplanten Neustarts und Updates.
+- **Fertig:** 1.11 (alle Funktionen in den Apps, Update-Funktion) und 1.12 (API für andere Apps, siehe API.md).
+- **1.13 (Januar 2027):** Warnungen für den Rechner (Festplatte fast voll, RAM oder CPU dauerhaft am Limit) in Weboberfläche und Apps, mit Pro auch auf Discord. Backups werden nach dem Erstellen geprüft. Automatischer Neustart bei Updates von ARK-Mods.
+- **1.14 (Februar 2027):** Soulmask, Terraria (TShock), Factorio, Core Keeper und Arma Reforger.
+- **1.15 (März 2027):** Begrüßung neuer Spieler, Server-Vorlagen, Spielerseite mit Whitelist-Anfrage, Kalender aller geplanten Neustarts und Updates.
 - **Später:** Push-Mitteilungen aufs iPhone, signierte Mac-App, iPhone-App im App Store. Dafür braucht es ein Apple-Entwicklerkonto.

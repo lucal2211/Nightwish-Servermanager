@@ -99,6 +99,7 @@ Already done:
 - [x] Two-factor sign-in
 - [x] Port check: listening ports and Windows firewall (router forwarding cannot be seen from inside)
 - [x] Self-update from inside the manager (checks GitHub, installs on click, checksum verified)
+- [x] HTTP API with API keys for other apps, scripts and Home Assistant ([API.md](API.md))
 
 **Pro features**
 - [x] Automatic Steam Workshop mod updates with player warning and restart

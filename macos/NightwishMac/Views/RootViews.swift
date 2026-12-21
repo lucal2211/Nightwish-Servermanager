@@ -166,6 +166,7 @@ struct MainView: View {
         case .maintenance: MaintenanceView()
         case .weeklyReport: WeeklyReportView()
         case .updates: UpdateView()
+        case .apiKeys: ApiKeysView()
         }
     }
 }
@@ -217,6 +218,9 @@ struct Sidebar: View {
             }
             Section("App") {
                 Label(L("Updates", "Updates"), systemImage: "arrow.down.circle").tag(SidebarItem.updates)
+                if model.backend.supports("api") {
+                    Label(L("API keys", "API-Schlüssel"), systemImage: "key").tag(SidebarItem.apiKeys)
+                }
             }
         }
         .listStyle(.sidebar)
